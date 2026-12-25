@@ -1027,7 +1027,7 @@
     }
   ],
   "back": {
-    "alt": "Back of KU Cards. A rosette of fifty-two engraved petals on near-black, one for each card, in four rings, one for each suit. One petal is blank.",
+    "alt": "Back of KU Cards. On near-black, a rosette of fifty-two engraved petals, one for each card, in four rings, one for each suit. It runs off the edges, and one petal is blank.",
     "files": {
       "svg": "dist/svg/back.svg",
       "png": "dist/png/back.png"
