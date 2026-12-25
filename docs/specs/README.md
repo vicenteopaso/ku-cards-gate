@@ -25,8 +25,8 @@ The process is defined in [`../SDD_GUIDE.md`](../SDD_GUIDE.md). Start a new spec
 | #   | Title | Status | Tier | Links |
 | --- | ----- | ------ | ---- | ----- |
 | 0001 | [Find the answers in a description](./0001-find-the-answers/spec.md) | draft | 1 | ADR-0007 |
-| 0002 | [Detect what the diff contains](./0002-detect-what-changed/spec.md) | draft | 1 | ADR-0006 |
-| 0003 | [Judge the answers next to the diff](./0003-judge-the-answers/spec.md) | draft | 1 | ADR-0006, ADR-0007 |
+| 0002 | [Detect what the diff contains](./0002-detect-what-changed/spec.md) | draft | 1 | ADR-0006, ADR-0010 |
+| 0003 | [Judge the answers next to the diff](./0003-judge-the-answers/spec.md) | draft | 1 | ADR-0006, ADR-0007, ADR-0010 |
 | 0004 | [Show the answers to the reviewer](./0004-show-the-answers/spec.md) | draft | 1 | ADR-0009 |
 | 0005 | [Settings and modes](./0005-settings-and-modes/spec.md) | draft | 2 | ADR-0008 |
 | 0006 | [Untrusted input and failing closed](./0006-untrusted-input-and-failing-closed/spec.md) | draft | 2 | ADR-0005, ADR-0008 |

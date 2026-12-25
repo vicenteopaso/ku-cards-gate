@@ -23,6 +23,7 @@ export const pullRequest = ({
   author = "ana",
   labels = [],
   fork = false,
+  base = "main",
   changed = files.length,
 }) => ({
   action: "opened",
@@ -38,7 +39,7 @@ export const pullRequest = ({
     author_association: fork ? "FIRST_TIME_CONTRIBUTOR" : "MEMBER",
     labels: labels.map((name) => ({ name })),
     head: { ref: "feature/export", sha: "a".repeat(40), repo: repo(fork ? "stranger/shop" : "acme/shop", fork) },
-    base: { ref: "main", sha: "b".repeat(40), repo: repo("acme/shop") },
+    base: { ref: base, sha: "b".repeat(40), repo: repo("acme/shop") },
     changed_files: changed,
   },
   repository: repo("acme/shop"),
