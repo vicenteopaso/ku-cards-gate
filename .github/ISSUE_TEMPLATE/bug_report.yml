@@ -1,0 +1,85 @@
+name: Bug report
+description: The gate missed something, asked for no reason, or broke
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. A reproducible report is the fastest path to a fix.
+        **Security issue?** Do not file it here. See SECURITY.md.
+
+  - type: dropdown
+    id: kind
+    attributes:
+      label: What happened?
+      options:
+        - The gate asked although the diff does not contain it (false alarm)
+        - The gate did not ask although the diff contains it (missed)
+        - A good answer was not accepted
+        - The comment or the check looks wrong
+        - The gate failed or could not read the diff
+    validations:
+      required: true
+
+  - type: textarea
+    id: diff
+    attributes:
+      label: The lines of the diff that matter
+      description: A few lines with the file name are enough. Redact secrets and private names.
+      render: diff
+    validations:
+      required: true
+
+  - type: textarea
+    id: answer
+    attributes:
+      label: The answer in the pull request description
+      description: As Markdown, if the problem is about an answer.
+      render: markdown
+
+  - type: textarea
+    id: output
+    attributes:
+      label: What the gate said
+      description: The comment, or the lines from the log of the check.
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+      description: Check docs/DETECTION.md first. Known gaps are listed there. Name the requirement ID if there is one.
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: The tag or commit in your workflow.
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before submitting
+      options:
+        - label: I searched existing issues and this is not a duplicate
+          required: true
+        - label: I removed secrets and personal data from this report
+          required: true
+
+  - type: markdown
+    attributes:
+      value: |
+        ---
+        ### For whoever fixes this (human or AI agent)
+
+        Read `AGENTS.md`, then:
+
+        1. **Reproduce** the bug and **state the root cause** before changing code.
+        2. Add a **regression test** that fails without the fix (cite the requirement ID if there is one).
+        3. If the bug reveals the spec was wrong or silent, update the spec in the same PR.
+        4. Run `pnpm verify`. Do not skip, weaken, or delete tests.
+        5. Open a PR with the template; list anything you could not verify.

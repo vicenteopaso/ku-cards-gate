@@ -1,0 +1,268 @@
+// Finds the answers in a pull request description. People and agents write them in
+// many ways, so the reader is forgiving about form: a heading, a bullet, bold text
+// or "KU-14:" at the start of a line all work.
+
+import { visible } from "./text.mjs";
+
+/** @typedef {import("../../types/index.d.ts").AnswerKind} AnswerKind */
+/** @typedef {import("../../types/index.d.ts").Card} Card */
+
+/** @param {string} s */
+const escape = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/** KU-01, KU-1, KU 01, KU_01 and ku01 all mean the same card, also with a longer dash. @param {{ id: string }} card */
+const idPattern = ({ id }) => {
+  const m = /^(.*?)-0*(\d+)$/.exec(id);
+  return m ? `${escape(m[1] ?? "")}[-_ \\u2010-\\u2015]?0*${m[2]}(?!\\d)` : `${escape(id)}(?![\\w-])`;
+};
+
+/** @param {string} s */
+const squash = (s) =>
+  s
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim();
+
+/** Drop comments: GitHub does not show them, so the reviewer cannot read them either. @param {string} text */
+const withoutComments = (text) => {
+  /** @type {string | null} */
+  let fence = null;
+  let comment = false;
+  const out = [];
+  for (const line of text.split("\n")) {
+    if (!comment) {
+      const mark = /^\s{0,3}(`{3,}|~{3,})/.exec(line)?.[1];
+      if (mark && !fence) fence = mark;
+      else if (mark && fence && mark[0] === fence[0] && mark.length >= fence.length) fence = null;
+    }
+    if (fence) {
+      out.push({ text: line, fenced: true });
+      continue;
+    }
+    let rest = line;
+    let kept = "";
+    while (rest) {
+      const at = rest.indexOf(comment ? "-->" : "<!--");
+      if (at < 0) {
+        if (!comment) kept += rest;
+        break;
+      }
+      if (!comment) kept += rest.slice(0, at);
+      rest = rest.slice(at + (comment ? 3 : 4));
+      comment = !comment;
+    }
+    out.push({ text: kept, fenced: false });
+  }
+  return out;
+};
+
+const LAYOUT =
+  /(`[^`\n]*`)|<\/?(?:br|p|div|span|details|summary|b|strong|i|em|u|s|sub|sup|kbd|ul|ol|li|h[1-6]|hr|center|blockquote)(?:\s[^<>]{0,200})?\/?>/gi;
+
+/**
+ * Drop tags that only arrange text, and link definitions such as "[//]: # (note)",
+ * which GitHub does not show. Any other tag stays, so the reviewer sees it in the comment.
+ *
+ * @param {string} text
+ */
+const withoutLayout = (text) =>
+  text.replace(LAYOUT, (_, code) => code ?? " ").replace(/^\s{0,3}\[[^\]\n]{1,200}\]:.*$/gm, "");
+
+/** What may stand between the number and the answer: "**KU-14:** ", "KU-14 - ", "| KU-14 | ". @param {string} text */
+const withoutSeparator = (text) => text.replace(/^[*_\]]{0,3}\s*[:.)|–—-]*[*_]{0,3}(?=\s|$)\s*/, "");
+
+/**
+ * After the number people often repeat the title or the question. That is not an answer.
+ * A title counts only when it stands alone, since an answer may well start with those words.
+ *
+ * @param {string} text @param {Card} card
+ */
+const withoutQuestion = (text, card) => {
+  let rest = text.trimStart();
+  for (let again = true; again;) {
+    again = false;
+    for (const known of [card.question, card.title]) {
+      const words = squash(known).split(" ").map(escape).join("[^\\p{L}\\p{N}]+");
+      const end = known === card.title ? "(?=\\s*(?:[:.)*_\\]–—|-]|\\n|$))" : "(?![\\p{L}\\p{N}])";
+      const m = new RegExp(`^${words}${end}[?:.)*_\\]–—| \\t-]*`, "iu").exec(rest);
+      if (m) {
+        rest = rest.slice(m[0].length).replace(/^\n+/, "");
+        again = true;
+      }
+    }
+  }
+  return rest;
+};
+
+/**
+ * Does this line start an answer? A bare number needs a separator after it.
+ *
+ * @param {{ card: Card, marked: RegExp }[]} starts @param {string} line
+ */
+const findStart = (starts, line) => {
+  for (const { card, marked } of starts) {
+    const m = marked.exec(line);
+    if (m && (m[1] || m[3] || /^\s*([:.)–—]|-\s|$)/.test(m[4] ?? ""))) return { card, m };
+  }
+  return null;
+};
+
+/**
+ * @param {string} body the description, straight from the event
+ * @param {Card[]} cards every card that may be answered, built in or custom
+ * @returns {Map<string, string>} card id to answer text; a card that is named but left empty maps to ""
+ */
+export const parseAnswers = (body, cards) => {
+  const starts = cards.map((card) => ({
+    card,
+    // decoration, the id, more decoration; a bare id needs a separator so that
+    // "KU-03 says ..." inside an answer does not start a new one
+    marked: new RegExp(
+      `^\\s{0,3}(?:>\\s?)*(#{1,6}\\s+|[-*+]\\s+|\\d+[.)]\\s+|\\|\\s*)?(\\[[ xX]\\]\\s+)?([*_]{1,3}|\\[)?${idPattern(card)}(.*)$`,
+      "i",
+    ),
+  }));
+  /** @type {Map<string, string>} */
+  const answers = new Map();
+  /** @type {{ id: string, level: number, bullet: boolean, blank?: boolean } | null} */
+  let open = null;
+  /** @param {string} id @param {string} line */
+  const push = (id, line) => answers.set(id, `${answers.get(id) ?? ""}\n${line}`);
+
+  for (const { text, fenced } of withoutComments(visible(body))) {
+    if (!fenced) {
+      const hit = findStart(starts, text);
+      if (hit) {
+        const { card, m } = hit;
+        const rest = m[4] ?? "";
+        open = { id: card.id, level: /^#+/.exec(m[1] ?? "")?.[0].length ?? 0, bullet: /^[-*+\d]/.test(m[1] ?? "") };
+        if (!answers.has(card.id)) answers.set(card.id, "");
+        const row = m[1]?.startsWith("|"); // a table row holds the whole answer
+        push(card.id, withoutQuestion(withoutSeparator(row ? rest.replace(/\|\s*$/, "") : rest), card));
+        if (row) open = null;
+        continue;
+      }
+      const heading = /^\s{0,3}(#{1,6})\s/.exec(text)?.[1];
+      if (heading && open && (!open.level || heading.length <= open.level)) open = null;
+      if (open?.bullet) {
+        // a bullet ends at a blank line followed by text that is not indented
+        if (!text.trim()) open.blank = true;
+        else if (open.blank && !/^(\s{2,}|\t)/.test(text)) open = null;
+        else open.blank = false;
+      }
+    }
+    if (open) push(open.id, text);
+  }
+  for (const card of cards) {
+    const text = answers.get(card.id);
+    if (text !== undefined) answers.set(card.id, withoutQuestion(withoutLayout(text).trim(), card).trim());
+  }
+  return answers;
+};
+
+const PLACEHOLDER = new Set([
+  "todo",
+  "to do",
+  "tbd",
+  "tba",
+  "tbc",
+  "to be done",
+  "to be determined",
+  "to be confirmed",
+  "fixme",
+  "xxx",
+  "wip",
+  "n a",
+  "na",
+  "not applicable",
+  "does not apply",
+  "doesn t apply",
+  "your answer",
+  "your answer here",
+  "answer",
+  "answer here",
+  "placeholder",
+  "lorem ipsum",
+  "fill in",
+  "fill this in",
+  "see above",
+  "see below",
+  "see diff",
+  "see the diff",
+  "see code",
+  "see description",
+  "same as above",
+  "as above",
+  "pending",
+  "later",
+]);
+
+const NOTHING = new Set([
+  "nothing",
+  "none",
+  "no",
+  "nope",
+  "nil",
+  "null",
+  "zero",
+  "nobody",
+  "no one",
+  "nothing at all",
+  "none at all",
+  "nothing new",
+  "nothing here",
+  "nothing to report",
+  "nothing to declare",
+  "nothing to add",
+  "nothing else",
+  "nothing that i know of",
+  "none that i know of",
+  "not that i know of",
+  "nothing i am aware of",
+  "nothing i m aware of",
+  "no assumptions",
+  "no assumptions made",
+  "no assumption",
+  "i assumed nothing",
+  "assumed nothing",
+  "i added nothing",
+  "added nothing",
+  "nothing extra",
+  "no extras",
+  "no additions",
+  "nothing was added",
+  "nothing was assumed",
+]);
+
+const VAGUE = new Set([
+  "yes",
+  "ok",
+  "okay",
+  "done",
+  "sure",
+  "fine",
+  "all good",
+  "good",
+  "lgtm",
+  "handled",
+  "fixed",
+  "yes and yes",
+  "unknown",
+  "idk",
+]);
+
+/**
+ * What kind of text is this, before anyone looks at the diff?
+ *
+ * @param {string} text @param {Card} card
+ * @returns {AnswerKind}
+ */
+export const kindOfAnswer = (text, card) => {
+  const plain = squash(text.replace(/<[a-z/][^<>]{0,500}>/gi, " "));
+  if (!plain) return text.trim() ? "placeholder" : "empty";
+  if (PLACEHOLDER.has(plain)) return "placeholder";
+  if ([card.question, card.good, card.weak].some((t) => t && squash(t) === plain)) return "copied";
+  if (NOTHING.has(plain)) return "nothing";
+  if (VAGUE.has(plain)) return "vague";
+  return "text";
+};

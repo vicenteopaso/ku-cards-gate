@@ -1,0 +1,76 @@
+# SPEC-0004: Show the answers to the reviewer
+
+| Field      | Value |
+| ---------- | ----- |
+| Status     | draft: built and tested, waiting for the owner's review |
+| Tier       | 1 |
+| Owner      | @vicenteopaso |
+| Created    | 2026-12-24 |
+| Related    | ADR-0009 |
+
+> Written after the first version of the code, to put its intent on record ([ADR-0004](../../adr/0004-fit-the-template-to-a-github-action.md)).
+
+## 1. Problem
+
+The point of the gate is not the red cross. It is that the reviewer reads what is not known about a change before reading the code. A long, noisy or repeated comment would not be read.
+
+## 2. Goals and non-goals
+
+**Goals**
+
+- Put the answers in front of the reviewer
+- Say what is missing and what to do about it
+- One comment that stays current
+
+**Non-goals** (deliberately out of scope)
+
+- Inline comments on lines
+- Editing the description for the author
+
+## 3. User stories
+
+| ID    | Priority | Story |
+| ----- | -------- | ----- |
+| US-01 | P1 | As a reviewer, I want one short comment with the known unknowns, so that I know where to look. |
+| US-02 | P1 | As an author, I want to read exactly what to add. |
+| US-03 | P2 | As someone who uses a screen reader or blocks images, I want the same information as everyone else. |
+
+## 4. Requirements
+
+- REQ-0004-01: There MUST be one comment for each pull request. Later runs replace its text, leave it alone when nothing changed, and never add a second one.
+- REQ-0004-02: The comment MUST show the answers first, those with content before a bare "nothing", then the open cards, then one suggestion for the reviewer and, for a release, one for the people who ship it (REQ-0005-12).
+- REQ-0004-03: For each open card the comment MUST say what is wrong and, for triggered cards, what the diff contains and where. At most three pictures are shown.
+- REQ-0004-04: The comment MUST say that the gate cannot see whether an answer is true.
+- REQ-0004-05: A failing check MUST print one line for each open card, with the number and the reason.
+- REQ-0004-06: If the token may not comment, the same text MUST go to the job summary, and the result MUST NOT change.
+- REQ-0004-07: The comment MUST stay below what GitHub accepts. Long answers are cut and marked as cut.
+- REQ-0004-08: The comment MUST meet WCAG 2.1 AA as far as the gate controls it: headings in order, a text for each picture, a name for each link, and nothing that is said by a picture or a colour alone.
+
+## 5. Acceptance criteria
+
+- AC-0004-01 (REQ-0004-01): Given three runs with two different results, when they are done, then there is one comment and it was changed once.
+- AC-0004-02 (REQ-0004-02): Given two answered and one open card, when the comment is written, then the answers come before the heading "Still open".
+- AC-0004-03 (REQ-0004-03): Given seven open cards, when the comment is written, then it shows three pictures and seven explanations.
+- AC-0004-04 (REQ-0004-04): Given any result, when the comment is written, then it contains that sentence.
+- AC-0004-05 (REQ-0004-05): Given an open KU-01, when the check fails, then the log says "KU-01 New dependency: The diff adds date-fns. There is no answer yet."
+- AC-0004-06 (REQ-0004-06): Given a pull request from a fork, when an answer is missing, then the check fails and the job summary holds the full text.
+- AC-0004-07 (REQ-0004-07): Given 60 long answers, when the comment is written, then it has fewer than 65,536 characters.
+- AC-0004-08 (REQ-0004-08): Given the comment without its pictures, when it is read, then every question, reason and instruction is still there.
+
+## 6. Cross-cutting concerns
+
+- **Accessibility:** See REQ-0004-08. Colours, focus and contrast belong to GitHub.
+- **Security:** Untrusted text is made safe, see SPEC-0006.
+- **Privacy:** The comment repeats what the description of the same pull request already shows.
+- **Performance:** See REQ-0004-07.
+- **Error states:** If the comment cannot be posted, the log says so and the job summary has the text.
+- **i18n / localization:** N/A: English only, see the [Constitution](../../CONSTITUTION.md#optional-invariants).
+- **SEO:** N/A: no public pages.
+
+## 7. Open questions
+
+None.
+
+## 8. References
+
+[Comment](../../components/pull-request-comment.md) · [`src/ui/comment.mjs`](../../../src/ui/comment.mjs)

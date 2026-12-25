@@ -1,0 +1,175 @@
+// The optional .github/ku-cards.json of the repository that uses the gate.
+// A mistake in it stops the gate with a clear message: a setting that is silently
+// ignored would look like a gate that works.
+
+import { isObject } from "./event.mjs";
+
+/** @typedef {import("../../types/index.d.ts").Card} Card */
+/** @typedef {import("../../types/index.d.ts").Config} Config */
+/** @typedef {import("../../types/index.d.ts").Deck} Deck */
+/** @typedef {import("../../types/index.d.ts").Filter} Filter */
+
+/** @type {Config} */
+export const DEFAULTS = {
+  cards: {},
+  custom: [],
+  ignore: [],
+  only: { labels: [], authors: [] },
+  skip: { labels: [], authors: ["dependabot[bot]", "renovate[bot]"] },
+  images: true,
+  release: { branches: [], labels: [], cards: [] },
+};
+
+export class ConfigError extends Error {}
+
+/** @param {string} message @returns {never} */
+const fail = (message) => {
+  throw new ConfigError(message);
+};
+/** @param {unknown} v @returns {v is string[]} */
+const isTexts = (v) => Array.isArray(v) && v.every((x) => typeof x === "string" && x.trim());
+
+/** @param {unknown} v @param {string} what @returns {string} */
+const shortText = (v, what) =>
+  typeof v === "string" && v.trim() && v.length <= 200 ? v : fail(`${what} must be a text of up to 200 characters`);
+
+/** @param {unknown} value @param {string[]} allowed @param {string} where */
+const onlyKeys = (value, allowed, where) => {
+  if (!isObject(value)) return fail(`${where} must be an object`);
+  const extra = Object.keys(value).find((k) => !allowed.includes(k));
+  if (extra) fail(`${where} has an unknown setting "${extra}". Known: ${allowed.join(", ")}`);
+  return value;
+};
+
+/** @param {unknown} v @param {string} what @param {string[]} otherwise @returns {string[]} */
+const texts = (v, what, otherwise) => {
+  if (v === undefined) return otherwise;
+  return isTexts(v) ? v : fail(`${what} must be a list of texts`);
+};
+
+/** @param {unknown} v @param {string} what @param {boolean} otherwise @returns {boolean} */
+const yesOrNo = (v, what, otherwise) => {
+  if (v === undefined) return otherwise;
+  return typeof v === "boolean" ? v : fail(`${what} must be true or false`);
+};
+
+/** @param {unknown} value @param {string} where @param {Filter} defaults @returns {Filter} */
+const filter = (value, where, defaults) => {
+  if (value === undefined) return defaults;
+  const { labels, authors } = onlyKeys(value, ["labels", "authors"], where);
+  return {
+    labels: texts(labels, `${where}.labels`, defaults.labels),
+    authors: texts(authors, `${where}.authors`, defaults.authors),
+  };
+};
+
+/** @param {unknown} value @param {Deck} deck @returns {Card[]} */
+const custom = (value, deck) => {
+  if (value === undefined) return [];
+  if (!Array.isArray(value)) return fail("custom must be a list of cards");
+  const taken = new Set(deck.cards.map((c) => c.id.toLowerCase()));
+  return value.map((entry, i) => {
+    const where = `custom[${i}]`;
+    const { id, title, question, paths, nothing } = onlyKeys(
+      entry,
+      ["id", "title", "question", "paths", "nothing"],
+      where,
+    );
+    if (typeof id !== "string" || !/^[A-Za-z][A-Za-z0-9]*-\d{1,4}$/.test(id))
+      return fail(`${where}.id must look like TEAM-01`);
+    if (taken.has(id.toLowerCase())) fail(`${where}.id "${id}" is already taken`);
+    if (id.toUpperCase().startsWith(`${deck.prefix}-`))
+      fail(`${where}.id: numbers that start with ${deck.prefix}- belong to ${deck.name}`);
+    taken.add(id.toLowerCase());
+    if (Array.isArray(paths) && !paths.length) fail(`${where}.paths must not be empty`);
+    return {
+      id,
+      title: shortText(title, `${where}.title`),
+      question: shortText(question, `${where}.question`),
+      kind: "custom",
+      ...(paths === undefined ? {} : { paths: texts(paths, `${where}.paths`, []) }),
+      ...(yesOrNo(nothing, `${where}.nothing`, false) ? { nothing: "accepted" } : {}),
+    };
+  });
+};
+
+/** @param {unknown} value @param {Deck} deck */
+const cardSettings = (value, deck) => {
+  if (!isObject(value)) return fail(`cards must be an object such as { "${deck.cards[0].id}": "off" }`);
+  const ids = new Map(deck.cards.map((c) => [c.id.toUpperCase(), c.id]));
+  /** @type {Record<string, string>} */
+  const settings = {};
+  for (const [name, setting] of Object.entries(value)) {
+    const id =
+      ids.get(name.toUpperCase()) ?? fail(`cards has "${name}", which is not a card in ${deck.name} ${deck.version}`);
+    if (setting !== "on" && setting !== "off" && setting !== "required")
+      return fail(`cards.${name} must be "on", "off" or "required"`);
+    settings[id] = setting;
+  }
+  return settings;
+};
+
+/** @param {unknown} value @param {Deck} deck @returns {Config["release"]} */
+const releaseSettings = (value, deck) => {
+  if (value === undefined) return DEFAULTS.release;
+  const { branches, labels, cards } = onlyKeys(value, ["branches", "labels", "cards"], "release");
+  const settings = {
+    branches: texts(branches, "release.branches", []),
+    labels: texts(labels, "release.labels", []),
+    cards: texts(cards, "release.cards", []).map((name) => {
+      const card = deck.cards.find((c) => c.id.toUpperCase() === name.toUpperCase());
+      if (!card || card.kind !== "release") {
+        return fail(`release.cards has "${name}", which is not a card for releases in ${deck.name} ${deck.version}`);
+      }
+      return card.id;
+    }),
+  };
+  if (!settings.branches.length && !settings.labels.length)
+    fail("release needs branches or labels, to know what a release is");
+  return settings;
+};
+
+/**
+ * @param {string | null} text the file, or null when there is none
+ * @param {Deck} deck
+ * @returns {Config}
+ */
+export const parseConfig = (text, deck) => {
+  if (text === null) return structuredClone(DEFAULTS);
+  /** @type {unknown} */
+  let parsed;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    return fail("it is not valid JSON");
+  }
+  const value = onlyKeys(parsed, ["$schema", ...Object.keys(DEFAULTS)], "the file");
+  return {
+    cards: cardSettings(value.cards ?? {}, deck),
+    custom: custom(value.custom, deck),
+    ignore: texts(value.ignore, "ignore", DEFAULTS.ignore),
+    only: filter(value.only, "only", DEFAULTS.only),
+    skip: filter(value.skip, "skip", DEFAULTS.skip),
+    images: yesOrNo(value.images, "images", DEFAULTS.images),
+    release: releaseSettings(value.release, deck),
+  };
+};
+
+/** @param {string[]} list */
+const lower = (list) => list.map((x) => x.toLowerCase());
+
+/**
+ * Why this pull request is not checked, or null when it is.
+ *
+ * @param {Pick<Config, "only" | "skip">} config
+ * @param {{ author: string, labels: string[] }} pr
+ */
+export const reasonToSkip = ({ only, skip }, { author, labels }) => {
+  const [who, has] = [author.toLowerCase(), lower(labels)];
+  if (lower(skip.authors).includes(who)) return `pull requests by ${author} are skipped`;
+  const label = skip.labels.find((l) => has.includes(l.toLowerCase()));
+  if (label) return `it has the label "${label}"`;
+  if (!only.labels.length && !only.authors.length) return null;
+  const wanted = lower(only.authors).includes(who) || lower(only.labels).some((l) => has.includes(l));
+  return wanted ? null : "it has none of the labels or authors that the gate is limited to";
+};

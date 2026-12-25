@@ -1,0 +1,135 @@
+name: CI
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+# Job names are the status-check IDs referenced in sdd.yaml (devex.ci.required-checks).
+jobs:
+  test-coverage-check:
+    name: test-coverage-check
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    if: github.event_name == 'pull_request' && github.actor != 'dependabot[bot]'
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Require test changes alongside code changes
+        env:
+          GITHUB_BASE_REF: ${{ github.base_ref }}
+          CODE_PATHS: src/
+        run: node scripts/check-pr-tests.mjs
+
+  sdd-check:
+    name: sdd-check
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: ".nvmrc"
+
+      - name: Validate sdd.yaml against its schema
+        run: npx --yes ajv-cli@5.0.0 validate --spec=draft7 -s sdd.schema.json -d sdd.yaml
+
+      - name: Check Constitution traceability and file references
+        run: node scripts/check-sdd-refs.mjs
+
+      - name: Check relative links in markdown
+        run: node scripts/check-doc-links.mjs
+
+      - name: Test the governance scripts
+        run: node --test "scripts/__tests__/*.test.mjs"
+
+  version-sync:
+    name: version-sync
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    if: startsWith(github.ref, 'refs/tags/v')
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Check tag, package.json, and CHANGELOG.md agree
+        run: node scripts/check-version-sync.mjs
+
+  audit-secrets:
+    name: audit-secrets
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Scan tracked files for secrets
+        run: node scripts/scan-secrets.mjs
+
+  verify:
+    name: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup application
+        uses: ./.github/actions/setup-app
+
+      - name: Lint
+        run: pnpm lint
+
+      - name: Typecheck
+        run: pnpm typecheck
+
+      - name: Tests with coverage thresholds
+        run: pnpm coverage
+
+      # The action has no build. What is generated here is documentation: samples, templates, README parts.
+      - name: Generated files and vendored cards are up to date
+        run: pnpm check
+
+  test-e2e:
+    name: test-e2e
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup application
+        uses: ./.github/actions/setup-app
+
+      - name: The real entry point against a local GitHub
+        run: pnpm test:e2e
+
+  test-a11y:
+    name: test-a11y
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup application
+        uses: ./.github/actions/setup-app
+
+      - name: Structure of the comment
+        run: pnpm test:a11y

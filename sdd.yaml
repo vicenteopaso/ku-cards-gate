@@ -1,0 +1,271 @@
+# System Design & Development Spec (SDD)
+#
+# Machine-readable source of truth for this system. Subordinate only to
+# docs/CONSTITUTION.md. Validated against sdd.schema.json and cross-checked by
+# scripts/check-sdd-refs.mjs in CI.
+
+version: 1
+name: "ku-cards-gate"
+description: >
+  A GitHub Action that asks a pull request what it does not know, and shows the answers to the reviewer.
+status: draft # nothing has been released yet
+
+principles:
+  - spec-first
+  - clean-code
+  - accessibility
+  - security-first
+  - test-driven-changes
+  - fails-closed
+  - fewer-false-alarms-over-completeness
+  - tool-agnostic-governance
+
+# ---------------------------------------------------------------------------
+# Constitution traceability
+# Every CONSTITUTION-NN invariant MUST list at least one enforcement mechanism.
+# Vocabulary: ci:<check-id> | lint | hook | review | codeowners | script:<name>
+# ---------------------------------------------------------------------------
+constitution:
+  path: docs/CONSTITUTION.md
+  enforcement:
+    CONSTITUTION-01: [review, ci:pr-template-check]
+    CONSTITUTION-02: [review, ci:pr-template-check, ci:known-unknowns]
+    CONSTITUTION-03: [ci:sdd-check, script:check-sdd-refs]
+    CONSTITUTION-04: [lint, review]
+    CONSTITUTION-05: [lint, review]
+    CONSTITUTION-06: [lint, ci:verify, review]
+    CONSTITUTION-07: [codeowners, review, ci:pr-template-check]
+    CONSTITUTION-08: [codeowners, review, ci:codeql, ci:test-e2e]
+    CONSTITUTION-09: [hook, ci:audit-secrets]
+    CONSTITUTION-10: [ci:verify, review]
+    CONSTITUTION-11: [lint, ci:test-e2e, review]
+    CONSTITUTION-12: [ci:test-a11y]
+    CONSTITUTION-13: [ci:test-coverage-check, ci:verify, review]
+    CONSTITUTION-14: [codeowners, review]
+    # CONSTITUTION-15 is retired (ADR-0004): there is no website.
+    CONSTITUTION-16: [ci:sdd-check, ci:verify, review]
+    CONSTITUTION-17: [codeowners, review]
+    CONSTITUTION-18: [ci:verify, review]
+    CONSTITUTION-19: [ci:test-e2e]
+    CONSTITUTION-20: [ci:verify, review]
+    CONSTITUTION-21: [ci:verify, review]
+    CONSTITUTION-22: [ci:verify, lint]
+
+# ---------------------------------------------------------------------------
+# Stack
+# ---------------------------------------------------------------------------
+stack:
+  runtime: node24 # runs.using in action.yml; .nvmrc pins the same major for development
+  package-manager: pnpm # development only: the action installs nothing
+  framework: none
+  language: javascript-esm-checked-by-typescript # strict checkJs, types in types/index.d.ts
+  runtime-dependencies: [] # CONSTITUTION-22
+  validation: hand-written-parsers # src/domain/event.mjs and src/domain/config.mjs, see ADR-0005
+  testing:
+    unit: node-test
+    e2e: node-test-with-a-local-github # the real entry point in its own process
+    a11y: node-test # structure of the comment
+    component: not-applicable # no components: the comment is covered by unit tests
+    visual: not-applicable # GitHub renders the comment, see ADR-0004
+  distribution: git-tag # users refer to a tag or a commit, there is no hosting
+
+# ---------------------------------------------------------------------------
+# Standards
+# ---------------------------------------------------------------------------
+standards:
+  coding:
+    languages: [js]
+    linting:
+      command: pnpm lint
+      config: eslint.config.mjs
+    formatting:
+      command: pnpm format
+      tool: prettier
+    typechecking:
+      command: pnpm typecheck
+  architecture:
+    patterns:
+      - pure-logic-in-domain
+      - validated-boundaries
+      - one-module-reads-the-environment
+      - untrusted-text-through-one-module
+    # Layer contract, enforced by no-restricted-imports in eslint.config.mjs.
+    layers:
+      ui:
+        paths: ["src/ui"]
+        may-import: [domain]
+        must-not-import: [app, infra]
+        rules: "Builds the comment from data. No I/O, no environment. Untrusted text goes through src/domain/text.mjs."
+      app:
+        paths: ["src/app", "src/main.mjs"]
+        may-import: [ui, domain, infra]
+        must-not-import: []
+        rules: "Runs the gate once, in order. Holds no detection rules and does no I/O of its own."
+      domain:
+        paths: ["src/domain"]
+        may-import: []
+        must-not-import: [ui, app, infra]
+        rules: "Pure functions with unit tests: parse, detect, judge, make text safe. The same input always gives the same result."
+      infra:
+        paths: ["src/infra"]
+        may-import: [domain]
+        must-not-import: [ui, app]
+        rules: "GitHub API, runner and vendored cards. src/infra/runner.mjs is the only module that reads the environment and the token."
+    prohibited:
+      - module state that changes between calls
+      - cross-layer imports that violate the layer contract
+      - showing text from a pull request without src/domain/text.mjs
+      - starting a process from src/
+
+accessibility:
+  targets: [wcag-2.1-aa] # for the parts of the comment we control: structure, link names, alt text
+  checks:
+    manual: [read-the-comment-without-images]
+    automated:
+      - "pnpm test:a11y (headings, alt text, link names, meaning without pictures or colour)"
+
+performance:
+  budgets:
+    runtime-dependencies: 0
+    comment-characters: 60000 # GitHub refuses more than 65536
+    pictures-in-a-comment: 3
+    hostile-input-milliseconds: 4000 # longest a unit test lets the detectors take on hostile lines
+
+security:
+  secrets-management:
+    - "No secrets in the repo; the token comes from the workflow and is read in src/infra/runner.mjs only."
+    - "Secret scanning runs in CI (scripts/scan-secrets.mjs) and in the pre-commit hook."
+    - "docs/CONFIGURATION.md is the inventory of every input and variable."
+  rules:
+    - "Never use pull_request_target with a checkout of the pull request."
+    - "Never put text from a pull request into a shell, a log line or a comment without the functions in src/domain/text.mjs."
+    - "Validate every external input at the boundary: the event, the settings and the API responses."
+  external-services:
+    - name: GitHub API of the repository the action runs in
+      receives: "The comment, which quotes the answers from the pull request description."
+    - name: raw.githubusercontent.com
+      receives: "Nothing from the action. GitHub loads the pictures of the cards when it shows the comment. The setting images=false turns them off."
+
+# ---------------------------------------------------------------------------
+# Developer experience and CI
+# ---------------------------------------------------------------------------
+devex:
+  commands:
+    # No dev, build or test-visual command: the action runs from source and has no screens (ADR-0004).
+    test-unit: pnpm test
+    test-e2e: pnpm test:e2e
+    test-a11y: pnpm test:a11y
+    coverage: pnpm coverage
+    lint: pnpm lint
+    typecheck: pnpm typecheck
+    generate: pnpm generate # sample comments, templates, README parts
+    check-generated: pnpm check
+    verify: pnpm verify # everything CI runs, except CodeQL, the pull request checks and the schema of this file
+    check-docs: pnpm check:docs
+  ci:
+    # Each ID is a CI job name (the `name:` of a job in .github/workflows) and is
+    # referenced as ci:<id> in constitution.enforcement. Mirror this list in your
+    # branch protection rules (Settings > Branches > Require status checks).
+    required-checks:
+      - pr-template-check # PR title/body match the template; ADR linked when required
+      - test-coverage-check # code changes include test changes
+      - sdd-check # sdd.yaml schema, constitution traceability, doc links
+      - audit-secrets # secret scan of tracked files
+      - verify # lint, typecheck, all tests + coverage, generated files
+      - test-e2e # the real entry point against a local GitHub
+      - test-a11y # structure of the comment
+      - codeql # static security analysis
+      - known-unknowns # this gate, on its own pull requests
+    coverage-thresholds:
+      lines: 90
+      statements: 90
+      branches: 85
+      functions: 90
+      enforcement: fail-on-violation
+      config-file: .c8rc.json
+    ai-guardrails:
+      test-coverage-check: "Code changes under code-paths require test changes (scripts/check-pr-tests.mjs)."
+      pr-template-check: "PR title and body must match the PR template; architecture-change PRs must link an ADR (scripts/check-pr-body.mjs)."
+      known-unknowns: "The answers in the PR description must name what the diff contains (.github/workflows/ku-cards.yml)."
+  pr:
+    template: .github/PULL_REQUEST_TEMPLATE.md
+    title-format: "type: summary  (feat|fix|chore|docs|refactor|test|perf|ci)"
+    adr-required-for: [architecture-change, constitution-amendment]
+
+# ---------------------------------------------------------------------------
+# Spec-driven development
+# ---------------------------------------------------------------------------
+specs:
+  directory: docs/specs
+  template: docs/specs/_template
+  naming: "NNNN-short-slug"
+  statuses: [draft, approved, implemented, superseded]
+  required-for:
+    - behavior-change
+    - architecture-change
+    - security-change
+  exempt:
+    - typo-and-copy-fixes
+    - dependency-patch-updates
+    - refactors-without-behavior-change
+adr:
+  directory: docs/adr
+  template: docs/adr/0000-adr-template.md
+  statuses: [proposed, accepted, deprecated, superseded]
+
+# ---------------------------------------------------------------------------
+# AI governance
+# ---------------------------------------------------------------------------
+ai-governance:
+  entry-points: [AGENTS.md, CLAUDE.md, .github/copilot-instructions.md]
+  sources-of-truth:
+    - ./docs/CONSTITUTION.md
+    - ./sdd.yaml
+    - ./docs/SDD_GUIDE.md
+    - ./docs/ARCHITECTURE.md
+    - ./docs/DETECTION.md
+    - ./docs/AI_GUARDRAILS.md
+    - ./docs/FORBIDDEN_PATTERNS.md
+    - ./.github/ku-cards.md
+  autonomy:
+    autonomous:
+      - "Implement an approved spec within its stated scope"
+      - "Add or update tests, docs, and types for that work"
+      - "Run lint, typecheck, tests, and pnpm generate"
+    ask-first:
+      - "Add a development dependency or change a major version"
+      - "Change the inputs, outputs, settings, answer format or sdd.yaml"
+      - "Make a rule stricter, because it can turn a green check red for users"
+      - "Touch CI config, permission scopes, or src/domain/text.mjs"
+      - "Delete files or data outside the task's own changes"
+    never:
+      - "Add a runtime dependency"
+      - "Weaken a security control, quality gate, or test to make a change pass"
+      - "Commit secrets or push directly to main"
+      - "Present a partial or placeholder deliverable as finished"
+  decision-criteria:
+    code-placement: |
+      A rule about a diff or an answer belongs in the domain layer.
+      Wording and layout of the comment belong in the ui layer.
+      Anything that reads or writes outside the process belongs in the infra layer.
+    testing-expectations: |
+      Coverage thresholds are enforced in CI (see devex.ci.coverage-thresholds).
+      A detector change needs one test that triggers it and one lookalike that must not.
+      Tests reference the spec requirement IDs they verify.
+    architecture-decisions: |
+      PRs labeled 'architecture-change' must link an ADR from docs/adr/.
+      Use docs/adr/0000-adr-template.md: context, options, decision, consequences.
+  rules:
+    - "Read the Constitution, sdd.yaml, and the relevant feature spec before changing code."
+    - "Prefer existing patterns and files over new abstractions."
+    - "Justify every new development dependency in the PR description."
+    - "Answer the KU Cards in the PR description (.github/ku-cards.md)."
+    - "Keep docs/DETECTION.md true when a detector changes."
+    - "Keep diffs scoped to the request; propose unrelated improvements separately."
+    - "When modifying sdd.yaml, ARCHITECTURE.md, or ERROR_HANDLING.md, keep all three consistent."
+    - "Reproduce and diagnose a bug before fixing it; state the root cause in the PR."
+    - "Use async/await; avoid .then() chains unless necessary."
+  safety:
+    - "Never hard-code secrets or tokens."
+    - "Never print a value from a diff that may be a secret; print names."
+    - "Stop and escalate if a request conflicts with the Constitution."

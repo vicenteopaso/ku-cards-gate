@@ -1,0 +1,10 @@
+{
+  "repository": "vicenteopaso/ku-cards",
+  "tag": "v0.1.0",
+  "version": "0.1.0",
+  "sha256": {
+    "cards.json": "c60bfa5e6f249963b59ae0c8f7488f113b180d18de18c005bec0e8dc429fefc8",
+    "ADDITIONAL-PERMISSION.md": "00dba4a2f02f5bf064270d55920ffe2098cd4914860a3c99111d96a7cc8ebacc",
+    "CC-BY-NC-4.0.txt": "41003d4a74749c0220e33dd415042164b5a1093ed401f36277234f772d22d3d0"
+  }
+}

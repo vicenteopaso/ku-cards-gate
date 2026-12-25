@@ -1,0 +1,24 @@
+name: KU Cards gate
+description: Asks a pull request what it does not know, checks the answers against the diff, and shows them to the reviewer. No AI calls.
+author: Vicente Opaso
+branding:
+  icon: help-circle
+  color: yellow
+inputs:
+  mode:
+    description: '"block" fails the check when an answer is missing or contradicted. "advise" only comments and never fails.'
+    default: block
+  config-path:
+    description: Path of the optional settings file. It is read from the base branch.
+    default: .github/ku-cards.json
+  github-token:
+    description: Token used to read the diff and to write the comment.
+    default: ${{ github.token }}
+outputs:
+  result:
+    description: '"pass", "fail", "advise" (open questions in advise mode), "skipped" or "error" (the diff or the settings could not be read).'
+  open:
+    description: Numbers of the cards that still need an answer, separated by commas.
+runs:
+  using: node24
+  main: src/main.mjs

@@ -1,0 +1,160 @@
+// The comment, the same text for the job summary, and the message of a failing check.
+
+import { MUST_NAME } from "../domain/judge.mjs";
+import { code, inert, oneLine, quote } from "../domain/text.mjs";
+
+/** @typedef {import("../../types/index.d.ts").Card} Card */
+/** @typedef {import("../../types/index.d.ts").Config} Config */
+/** @typedef {import("../../types/index.d.ts").Deck} Deck */
+/** @typedef {import("../../types/index.d.ts").Finding} Finding */
+/** @typedef {import("../../types/index.d.ts").Judgement} Judgement */
+/** @typedef {import("../../types/index.d.ts").Mode} Mode */
+/** @typedef {import("../../types/index.d.ts").Row} Row */
+/** @typedef {{ deck: Deck, config: Config, result: Judgement, mode: Mode, notes?: string[] }} CommentInput */
+/** @typedef {(text: string, max?: number) => string} Show prints one name, as code or as plain text */
+
+export const MARKER = "<!-- ku-cards-gate -->";
+const TITLE = "## Known unknowns for this PR";
+const MAX_IMAGES = 3; // more would push the text off the screen
+const MAX_NAMES = MUST_NAME;
+
+/** @param {Deck} deck @param {{ files?: { png: string } }} card */
+const imageUrl = (deck, card) =>
+  `${deck.repository.replace("https://github.com/", "https://raw.githubusercontent.com/")}/${deck.tag}/${card.files?.png}`;
+
+/** @param {Deck} deck @param {Card} card */
+const cardUrl = (deck, card) => `${deck.repository}/blob/${deck.tag}/${card.source}`;
+
+/** @param {number} n @param {string} one */
+const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+/** @param {string[]} items */
+const list = (items) => (items.length > 1 ? `${items.slice(0, -1).join(", ")} and ${items.at(-1)}` : items.join(""));
+
+/** Groups findings by what they do: "adds a and b, and calls c". @param {Finding[]} findings @param {Show} show */
+const describe = (findings, show, { places = false } = {}) => {
+  /** @type {Map<string, string[]>} */
+  const groups = new Map();
+  const shown = findings.slice(0, MAX_NAMES);
+  for (const f of shown) {
+    const at = places && f.path ? ` (${show(`${f.path}${f.line ? `:${f.line}` : ""}`, 120)})` : "";
+    groups.set(f.does, [...(groups.get(f.does) ?? []), `${show(f.name)}${at}`]);
+  }
+  const text = list([...groups].map(([does, names]) => `${does} ${list(names)}`));
+  const rest = findings.length - shown.length;
+  return rest ? `${text} (and ${rest} more)` : text;
+};
+
+/** A name in plain text, in quotes when it has spaces and would run into the sentence. @type {Show} */
+const plainText = (s, max) => {
+  const text = oneLine(s, max);
+  return /\s/.test(text) && !text.startsWith('"') ? `"${text}"` : text;
+};
+
+/** What is wrong with an open card, and what to do. @param {Row} row @param {Show} show @param {{ places?: boolean }} [options] */
+const explain = ({ status, findings, unnamed = [] }, show, options) => {
+  const diff = (/** @type {Finding[]} */ f) => `the diff ${describe(f, show, options)}`;
+  const upper = (/** @type {string} */ s) => s.charAt(0).toUpperCase() + s.slice(1);
+  const why = findings.length ? `${upper(diff(findings))}. ` : "";
+  switch (status) {
+    case "missing":
+      return `${why}There is no answer yet.`;
+    case "placeholder":
+      return `${why}The answer is a placeholder.`;
+    case "copied":
+      return `${why}The answer repeats the card or its example.`;
+    case "vague":
+      return !findings.length
+        ? "One word is not enough here. Write a sentence, even if it is that you do not know."
+        : `${why}One word is not enough here.`;
+    case "contradicted":
+      return `The answer says nothing, but ${diff(unnamed)}.`;
+    default: {
+      const enough = findings.length > MAX_NAMES ? ` Name at least ${MAX_NAMES} of the ${findings.length}.` : "";
+      return `${upper(diff(unnamed))}, and the answer does not name ${unnamed.length === 1 ? "it" : "them"}.${enough}`;
+    }
+  }
+};
+
+/** @param {Row} row @param {number} chars */
+const answeredBlock = ({ card, answer, findings, nothing }, chars) => {
+  const seen = findings.length
+    ? `. In the diff: ${findings
+        .slice(0, MAX_NAMES)
+        .map((f) => code(f.name))
+        .join(", ")}${findings.length > MAX_NAMES ? ` and ${findings.length - MAX_NAMES} more` : ""}`
+    : "";
+  return `**${inert(card.question)}** <sub>${card.id}${seen}</sub>\n${nothing ? "> Nothing." : quote(answer ?? "", { chars })}`;
+};
+
+/** @param {Row} row */
+const openText = (row) => `**${row.card.id}: ${inert(row.card.question)}**\n\n${explain(row, code, { places: true })}`;
+
+/** The first open cards with their picture, the others as text. The text alone says everything. @param {Row[]} open @param {{ deck: Deck, images: boolean }} options */
+const openBlocks = (open, { deck, images }) => {
+  const pictured = images ? open.filter((r) => r.card.files).slice(0, MAX_IMAGES) : [];
+  const rows = pictured.map((row) => {
+    const { card } = row;
+    const picture = `<a href="${cardUrl(deck, card)}"><img src="${imageUrl(deck, card)}" width="160" alt="Card ${card.id}"></a>`;
+    return `<tr><td width="186">${picture}</td><td>\n\n${openText(row)}\n\n</td></tr>`;
+  });
+  const table = rows.length ? [`<table>\n${rows.join("\n")}\n</table>`] : [];
+  return [...table, ...open.filter((r) => !pictured.includes(r)).map(openText)];
+};
+
+/** @param {Judgement} result */
+const headline = ({ answered, open }) => {
+  const total = answered.length + open.length;
+  if (!total) return "No card applies to this pull request.";
+  if (!open.length) return total === 1 ? "The question is answered." : `All ${total} questions are answered.`;
+  return `${answered.length} of ${plural(total, "question")} answered. Still open: ${list(open.map((r) => `**${r.card.id}**`))}.`;
+};
+
+/** @param {Deck} deck */
+const footer = (deck) =>
+  `<sub>This check sees that each question has an answer and that the answer names what the diff contains. It cannot see whether the answer is true. That part is for the reviewer. [${deck.name}](${deck.repository}/tree/${deck.tag}) ${deck.version} by ${deck.author}, ${deck.licence.name}.</sub>`;
+
+const MAX_COMMENT = 60_000; // GitHub refuses more than 65,536 characters
+
+/** @param {CommentInput} input */
+export const renderComment = (input) => {
+  const sizes = [600, 200, 60].map((chars) => () => render(input, chars));
+  let text = "";
+  for (const size of sizes) {
+    text = size();
+    if (text.length <= MAX_COMMENT) return text;
+  }
+  return text;
+};
+
+/** @param {CommentInput} input @param {number} chars */
+const render = ({ deck, config, result, mode, notes = [] }, chars) => {
+  const { answered, open, suggestion, beforeRelease } = result;
+  const parts = [MARKER, TITLE, headline(result)];
+  for (const n of notes) parts.push(`**Note:** ${n}`);
+  // answers with something in them first: that is what a reviewer came for
+  const order = [...answered].sort((a, b) => Number(Boolean(a.nothing)) - Number(Boolean(b.nothing)));
+  parts.push(...order.map((row) => answeredBlock(row, chars)));
+  if (open.length) {
+    parts.push("### Still open");
+    parts.push(...openBlocks(open, { deck, images: config.images }));
+    parts.push(
+      `To answer, edit the description of this pull request and write under a heading such as \`### ${open[0]?.card.id}\`. The check then runs again.${mode === "advise" ? " It only advises here and does not block." : ""}`,
+    );
+  }
+  if (suggestion) {
+    parts.push("### For the reviewer to ask", `**${inert(suggestion.question)}** <sub>${suggestion.id}</sub>`);
+  }
+  if (beforeRelease) {
+    parts.push("### Before it ships", `**${inert(beforeRelease.question)}** <sub>${beforeRelease.id}</sub>`);
+  }
+  parts.push(footer(deck));
+  return `${parts.join("\n\n")}\n`;
+};
+
+/** Shown when the diff could not be read, so nobody mistakes silence for a pass. @param {{ deck: Deck, reason: string }} input */
+export const renderNotChecked = ({ deck, reason }) =>
+  `${[MARKER, TITLE, `**Not checked.** ${inert(oneLine(reason, 400))}`, footer(deck)].join("\n\n")}\n`;
+
+/** One line for each open card, for the check itself. @param {Row} row */
+export const failureMessage = (row) => `${row.card.id} ${oneLine(row.card.title)}: ${explain(row, plainText)}`;

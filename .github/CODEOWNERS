@@ -1,0 +1,32 @@
+# Code owners are automatically requested for review, and with branch protection
+# "Require review from Code Owners" their approval is mandatory.
+# Replace the handle with real users or teams (for example @acme/platform).
+
+# Default owner
+*                         @vicenteopaso
+
+# Governance: changes here alter what every other change is held to
+/docs/CONSTITUTION.md     @vicenteopaso
+/sdd.yaml                 @vicenteopaso
+/sdd.schema.json          @vicenteopaso
+/docs/adr/                @vicenteopaso
+/AGENTS.md                @vicenteopaso
+/CLAUDE.md                @vicenteopaso
+/.claude/                 @vicenteopaso
+
+# Gates and automation: a PR must not be able to quietly weaken its own checks
+/.github/                 @vicenteopaso
+/scripts/                 @vicenteopaso
+/.husky/                  @vicenteopaso
+
+# Security-sensitive
+/SECURITY.md              @vicenteopaso
+/docs/SECURITY_POLICY.md  @vicenteopaso
+/src/domain/text.mjs      @vicenteopaso
+/src/infra/               @vicenteopaso
+/action.yml               @vicenteopaso
+
+# Licences
+/LICENSE                  @vicenteopaso
+/LICENSE-NOTES.md         @vicenteopaso
+/vendor/                  @vicenteopaso

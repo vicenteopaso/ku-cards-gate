@@ -1,0 +1,83 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+
+import { ApiError, createApi } from "../../src/infra/github.mjs";
+
+/** An API client whose answers are given in order. Waiting is noted, not done. */
+const client = (...answers) => {
+  const calls = [];
+  const waits = [];
+  const fetch = async (url, init) => {
+    calls.push({ url, method: init.method, body: init.body });
+    const next = answers.shift();
+    if (next instanceof Error) throw next;
+    return next;
+  };
+  const api = createApi({
+    url: "https://api.test",
+    token: "t",
+    repo: "acme/shop",
+    fetch,
+    wait: async (ms) => void waits.push(ms),
+  });
+  return { api, calls, waits };
+};
+const json = (value, status = 200, headers = {}) => new Response(JSON.stringify(value), { status, headers });
+
+test("REQ-0006-06: waits as long as GitHub asks, but not forever", async () => {
+  const { api, waits } = client(
+    json({}, 429, { "retry-after": "7" }),
+    json({}, 503, { "retry-after": "900" }),
+    json({ changed_files: 3 }),
+  );
+  assert.equal(await api.changedFiles(1), 3);
+  assert.deepEqual(waits, [7000, 30_000]);
+});
+
+test("REQ-0006-06: tries again when the limit is used up or nobody answers", async () => {
+  const { api, waits } = client(
+    json({}, 403, { "x-ratelimit-remaining": "0" }),
+    new TypeError("fetch failed"),
+    json({ changed_files: 1 }),
+  );
+  assert.equal(await api.changedFiles(1), 1);
+  assert.deepEqual(waits, [1000, 2000]);
+});
+
+test("REQ-0006-06: gives up after three tries, and at once when trying again is pointless", async () => {
+  const down = client(json({}, 500), json({}, 500), json({}, 500));
+  await assert.rejects(down.api.changedFiles(1), (e) => e instanceof ApiError && e.status === 500);
+  const refused = client(json({}, 403));
+  await assert.rejects(refused.api.changedFiles(1), /answered 403 to GET \/repos\/acme\/shop\/pulls\/1/);
+  assert.equal(refused.calls.length, 1);
+});
+
+test("REQ-0006-06: never repeats a request that adds a comment", async () => {
+  const { api, calls } = client(json({}, 502));
+  await assert.rejects(api.createComment(1, "text"), ApiError);
+  assert.equal(calls.length, 1);
+});
+
+test("REQ-0006-08: does not take an odd answer for an empty one", async () => {
+  await assert.rejects(client(json({ message: "moved" })).api.files(1), /not a list/);
+  await assert.rejects(client(json({ message: "moved" })).api.findComment(1, "x"), /list of comments/);
+  await assert.rejects(client(json([])).api.changedFiles(1), /did not say how many/);
+});
+
+test("REQ-0006-05: file text by commit: missing, binary and too large", async () => {
+  const text = client(new Response("a\nb"));
+  assert.equal(await text.api.raw("src/a b#.ts", "main"), "a\nb");
+  assert.equal(text.calls[0].url, "https://api.test/repos/acme/shop/contents/src/a%20b%23.ts?ref=main");
+  assert.equal(await client(json({}, 404)).api.optional("x", "main"), null);
+  await assert.rejects(client(json({}, 403)).api.optional("x", "main"), ApiError);
+  assert.equal(await client(new Response(new Uint8Array([80, 0, 1]))).api.raw("x.png", "main"), "");
+  await assert.rejects(client(new Response("x".repeat(5_000_001))).api.raw("x", "main"), /too large/);
+});
+
+test("REQ-0006-07: skips comments by people and odd entries when it looks for its own", async () => {
+  const mine = { id: 3, user: { type: "Bot" }, body: "MARK three" };
+  const { api } = client(
+    json([null, { id: 1, user: null, body: "MARK" }, { id: 2, user: { type: "User" }, body: "MARK" }, mine]),
+  );
+  assert.deepEqual(await api.findComment(1, "MARK"), { id: 3, body: "MARK three" });
+});

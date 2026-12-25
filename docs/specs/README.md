@@ -1,0 +1,34 @@
+# Feature Specs
+
+One folder per feature or significant change: `docs/specs/NNNN-short-slug/` containing `spec.md`, `plan.md`, and `tasks.md`.
+
+The process is defined in [`../SDD_GUIDE.md`](../SDD_GUIDE.md). Start a new spec by copying [`_template/`](./_template/) (or run `/new-spec` in Claude Code).
+
+## Rules
+
+- Numbers are sequential and never reused. The next number is the highest number in the index below plus one.
+- Tier 0 changes (typos, patch bumps, no-behavior refactors) do not need a spec.
+- Tier 2 changes also need an ADR; link it from the plan.
+- Set the status in the spec header when it changes, and update the index in the same PR.
+
+## Statuses
+
+| Status        | Meaning                                              |
+| ------------- | ---------------------------------------------------- |
+| `draft`       | Being written; open questions allowed               |
+| `approved`    | Clarified and reviewed; ready to plan or implement  |
+| `implemented` | Shipped; acceptance criteria demonstrated           |
+| `superseded`  | Replaced by a later spec (link to it in the header) |
+
+## Index
+
+| #   | Title | Status | Tier | Links |
+| --- | ----- | ------ | ---- | ----- |
+| 0001 | [Find the answers in a description](./0001-find-the-answers/spec.md) | draft | 1 | ADR-0007 |
+| 0002 | [Detect what the diff contains](./0002-detect-what-changed/spec.md) | draft | 1 | ADR-0006 |
+| 0003 | [Judge the answers next to the diff](./0003-judge-the-answers/spec.md) | draft | 1 | ADR-0006, ADR-0007 |
+| 0004 | [Show the answers to the reviewer](./0004-show-the-answers/spec.md) | draft | 1 | ADR-0009 |
+| 0005 | [Settings and modes](./0005-settings-and-modes/spec.md) | draft | 2 | ADR-0008 |
+| 0006 | [Untrusted input and failing closed](./0006-untrusted-input-and-failing-closed/spec.md) | draft | 2 | ADR-0005, ADR-0008 |
+
+All six describe the first version. They stay `draft` until the owner has reviewed them. Tasks files are left out, because the work they would list is done.

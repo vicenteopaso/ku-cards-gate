@@ -1,0 +1,11 @@
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.woff2 binary
+pnpm-lock.yaml -diff
+vendor/** linguist-vendored
+examples/*.md linguist-generated
+examples/*.txt linguist-generated

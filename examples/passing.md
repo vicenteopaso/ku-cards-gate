@@ -1,0 +1,26 @@
+<!-- ku-cards-gate -->
+
+## Known unknowns for this PR
+
+All 5 questions are answered.
+
+**What did you add that someone else maintains?** <sub>KU-01. In the diff: `csv-stringify`</sub>
+> `csv-stringify`, to get quoting right. It is part of the node-csv project and has no dependencies of its own. I did not compare it with other libraries.
+
+**What happens to the data that already exists?** <sub>KU-02. In the diff: `orders`</sub>
+> `orders.exported_at` is empty for every order placed before this change, so the first export contains all of them. I ran the migration on the seed data only, not on a copy of production.
+
+**What did you assume and never check?** <sub>KU-14</sub>
+> That no shop has more than about 50,000 orders. The export builds the whole file in memory, and I found no number to check this against.
+
+**Which test would fail if you were wrong, and did you run it?** <sub>KU-15</sub>
+> `quotes commas and line breaks` fails if the format is wrong. I ran it before and after the change. No test covers a very large export.
+
+**What did you add that nobody asked for?** <sub>KU-16</sub>
+> Nothing.
+
+### For the reviewer to ask
+
+**How did you check this, and can I repeat it?** <sub>KU-29</sub>
+
+<sub>This check sees that each question has an answer and that the answer names what the diff contains. It cannot see whether the answer is true. That part is for the reviewer. [KU Cards](https://github.com/vicenteopaso/ku-cards/tree/v0.1.0) 0.1.0 by Vicente Opaso, CC BY-NC 4.0.</sub>

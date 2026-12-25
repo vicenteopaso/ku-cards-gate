@@ -1,0 +1,129 @@
+# Configuration
+
+Everything that can be set, for users of the action and for people who work on it. **This file is the source of truth**: a new input, setting or variable is not done until it is here.
+
+## 1. Inputs and outputs of the action
+
+| Input | Default | Meaning |
+| --- | --- | --- |
+| `mode` | `block` | `block` fails the check when an answer is missing or contradicted. `advise` comments and never fails. |
+| `config-path` | `.github/ku-cards.json` | Where the settings file is. |
+| `github-token` | the token of the job | Used to read the diff and write the comment. |
+
+| Output | Meaning |
+| --- | --- |
+| `result` | `pass`, `fail`, `advise` (open questions in advise mode), `skipped`, or `error` (the diff or the settings could not be read) |
+| `open` | Numbers of the open cards, separated by commas |
+
+In `advise` mode a diff that cannot be read gives `error`, not `pass`, although the check stays green.
+
+## 2. The settings file
+
+Optional. It is read **from the base branch**, so changes count after they are merged ([ADR-0008](./adr/0008-read-through-the-api.md)). A mistake in it stops the gate with a message that says where.
+
+For help in your editor, add this line. The schema is [in this repository](../schema/ku-cards.schema.json).
+
+```text
+"$schema": "https://raw.githubusercontent.com/vicenteopaso/ku-cards-gate/v0.1.0/schema/ku-cards.schema.json"
+```
+
+| Setting | Default | Meaning |
+| --- | --- | --- |
+| `cards` | `{}` | For each card `"off"`, `"on"` or `"required"`. `required` asks it on every pull request, also a card that is normally optional, such as KU-20 or KU-42. |
+| `ignore` | `[]` | Paths the gate does not look at. A pull request with nothing else in it is skipped. |
+| `only.labels`, `only.authors` | `[]` | If set, check only pull requests with one of these labels **or** authors. |
+| `skip.labels`, `skip.authors` | authors `dependabot[bot]`, `renovate[bot]` | Never check these. Wins over `only`. A list of your own replaces the default. |
+| `release.branches`, `release.labels` | `[]` | When a pull request is a release: its base branch matches one of these patterns, **or** it has one of these labels. |
+| `release.cards` | `[]` | Cards from KU-40 to KU-52 that a release has to answer. Without any, the comment suggests one. |
+| `images` | `true` | Pictures of the open cards in the comment, three at most. |
+| `custom` | `[]` | Cards of your own, see below. |
+
+Path patterns know `**`, `*` and `?`. A pattern without a slash, such as `*.md`, matches the file name in any folder.
+
+### Only pull requests by agents
+
+```json
+{ "only": { "labels": ["agent"], "authors": ["my-agent[bot]"] } }
+```
+
+An author is the account that opened the pull request. Agents that work under the account of a person need a label.
+
+### No questions about documentation
+
+```json
+{ "ignore": ["*.md", "docs/**"] }
+```
+
+### Questions before a release
+
+The cards KU-40 to KU-52 are for the people who ship the change and run it. They stay out of the way until you say what a release is:
+
+```json
+{ "release": { "branches": ["production", "release/*"], "labels": ["release"] } }
+```
+
+The comment then suggests one of them under "Before it ships". To require some, name them. Nothing else is suggested then:
+
+```json
+{ "release": { "branches": ["production"], "cards": ["KU-42", "KU-48"] } }
+```
+
+### Cards of your own
+
+```json
+{
+  "custom": [
+    {
+      "id": "PAY-01",
+      "title": "Payments",
+      "question": "Who on the payments team knows about this?",
+      "paths": ["src/payments/**"],
+      "nothing": false
+    }
+  ]
+}
+```
+
+With `paths` the card is asked when a changed file matches. Without, it is asked every time. `"nothing": true` accepts a bare "nothing". Numbers look like `PAY-01`, and those that start with `KU-` are reserved. Add your cards to your copy of `ku-cards.md` too, so that agents know them.
+
+## 3. Events
+
+Use `pull_request`. The `edited` type matters: without it, a new answer does not start a new check. Running an old job again uses the description from that time, so edit the description or push instead.
+
+**Merge queues.** A required check has to report in the queue as well. Add `merge_group:` to `on:` in the workflow. The gate has nothing to read there and reports success, because the answers were checked on the pull request.
+
+## 4. Variables the action reads
+
+Set by the runner. Nobody has to set them. `src/infra/runner.mjs` is the only module that reads them (CONSTITUTION-05).
+
+| Variable | Secret | Used for |
+| --- | --- | --- |
+| `INPUT_MODE`, `INPUT_CONFIG-PATH` | No | The inputs above |
+| `INPUT_GITHUB-TOKEN` | Yes | Requests to the GitHub API |
+| `GITHUB_EVENT_NAME`, `GITHUB_EVENT_PATH` | No | The pull request |
+| `GITHUB_REPOSITORY`, `GITHUB_API_URL` | No | Where to send requests. Also works on GitHub Enterprise Server. |
+| `GITHUB_WORKFLOW_REF` | No | To notice when a pull request changes the workflow of the gate |
+| `GITHUB_OUTPUT`, `GITHUB_STEP_SUMMARY` | No | Where outputs and the job summary go |
+
+Development and tests need no variables, which is what [`.env.example`](../.env.example) says.
+
+## 5. Files that configure this repository
+
+| File | Purpose |
+| --- | --- |
+| [`action.yml`](../action.yml) | Inputs, outputs and entry point of the action |
+| [`.nvmrc`](../.nvmrc) | Node.js version for development and CI. The same major as `runs.using`. |
+| [`package.json`](../package.json) | Development tools and commands. No runtime dependencies. |
+| [`tsconfig.json`](../tsconfig.json) | Strict type checking of the JavaScript in `src/` |
+| [`eslint.config.mjs`](../eslint.config.mjs) | Lint rules, including the borders between layers |
+| [`.c8rc.json`](../.c8rc.json) | Coverage thresholds |
+| [`.prettierrc.json`](../.prettierrc.json), [`.prettierignore`](../.prettierignore) | Formatting, and what is left alone |
+| [`docs/CONSTITUTION.md`](./CONSTITUTION.md), [`sdd.yaml`](../sdd.yaml) | Invariants and the machine-readable system spec |
+
+## 6. Adding an input or a setting (checklist)
+
+- [ ] Spec updated ([SPEC-0005](./specs/0005-settings-and-modes/spec.md)), with a requirement and a test
+- [ ] Parsed and checked in `src/domain/config.mjs` or `src/infra/runner.mjs`
+- [ ] Added to `schema/ku-cards.schema.json` or `action.yml`
+- [ ] Added to the tables above
+- [ ] Works without it: the default changes nothing for existing users

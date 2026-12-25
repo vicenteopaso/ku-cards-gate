@@ -1,0 +1,207 @@
+# KU Cards gate
+
+**A GitHub Action that asks a pull request what it does not know, and shows the answers to the reviewer.**
+
+<p>
+  <img src="https://raw.githubusercontent.com/vicenteopaso/ku-cards/v0.1.0/dist/png/KU-01.png" width="200" alt="Card KU-01. What did you add that someone else maintains?">
+  <img src="https://raw.githubusercontent.com/vicenteopaso/ku-cards/v0.1.0/dist/png/KU-14.png" width="200" alt="Card KU-14. What did you assume and never check?">
+  <img src="https://raw.githubusercontent.com/vicenteopaso/ku-cards/v0.1.0/dist/png/KU-40.png" width="200" alt="Card KU-40. If this breaks at 3 a.m., what do you check first?">
+</p>
+
+[KU Cards](https://github.com/vicenteopaso/ku-cards) is short for **Known Unknowns Cards**, and it is meant to sound like "cue cards". A cue card prompts a speaker on what to say. These prompt an AI coding agent on what to admit.
+
+A confident guess that nobody flagged is harder to catch than a bug, because it looks finished. So each pull request carries short answers to a few pointed questions, and this gate turns them into a clear list of what is not known about the change.
+
+| Word | Meaning |
+| --- | --- |
+| **Card** | A question. |
+| **Answer** | What the agent or author writes in the pull request description. |
+| **Gate** | This check. It reads the answers next to the diff. |
+
+## What the reviewer sees
+
+One comment, updated in place. This is what the gate really writes for a [sample pull request](./examples) with three good answers and three problems:
+
+<!-- example:start -->
+
+<table><tr><td>
+
+## Known unknowns for this PR
+
+3 of 6 questions answered. Still open: **KU-01**, **KU-04** and **KU-15**.
+
+**What happens when the service you now call says no?** <sub>KU-03. In the diff: `api.stripe.com`</sub>
+> If `api.stripe.com` still fails after three tries, the customer sees "Payment not completed" and nothing is charged. I did not test what happens when Stripe answers after our own timeout.
+
+**What did you assume and never check?** <sub>KU-14</sub>
+> That Stripe treats two requests with the same idempotency key as one. Their documentation says so. I did not try it.
+
+**What did you add that nobody asked for?** <sub>KU-16</sub>
+> I also moved the timeout to a constant. It is not needed for this change.
+
+### Still open
+
+<table>
+<tr><td width="186"><a href="https://github.com/vicenteopaso/ku-cards/blob/v0.1.0/cards/01-new-dependency.md"><img src="https://raw.githubusercontent.com/vicenteopaso/ku-cards/v0.1.0/dist/png/KU-01.png" width="160" alt="Card KU-01"></a></td><td>
+
+**KU-01: What did you add that someone else maintains?**
+
+The diff adds `p-retry` (`package.json:16`), and the answer does not name it.
+
+</td></tr>
+<tr><td width="186"><a href="https://github.com/vicenteopaso/ku-cards/blob/v0.1.0/cards/04-silenced-test.md"><img src="https://raw.githubusercontent.com/vicenteopaso/ku-cards/v0.1.0/dist/png/KU-04.png" width="160" alt="Card KU-04"></a></td><td>
+
+**KU-04: Which test did you silence, and what was it checking?**
+
+The answer says nothing, but the diff skips `refunds a cancelled order once` (`src/payments/charge.test.ts:32`).
+
+</td></tr>
+<tr><td width="186"><a href="https://github.com/vicenteopaso/ku-cards/blob/v0.1.0/cards/08-failing-test.md"><img src="https://raw.githubusercontent.com/vicenteopaso/ku-cards/v0.1.0/dist/png/KU-15.png" width="160" alt="Card KU-15"></a></td><td>
+
+**KU-15: Which test would fail if you were wrong, and did you run it?**
+
+There is no answer yet.
+
+</td></tr>
+</table>
+
+To answer, edit the description of this pull request and write under a heading such as `### KU-01`. The check then runs again.
+
+### For the reviewer to ask
+
+**If this breaks at 3 a.m., what do you check first?** <sub>KU-40</sub>
+
+<sub>This check sees that each question has an answer and that the answer names what the diff contains. It cannot see whether the answer is true. That part is for the reviewer. [KU Cards](https://github.com/vicenteopaso/ku-cards/tree/v0.1.0) 0.1.0 by Vicente Opaso, CC BY-NC 4.0.</sub>
+
+</td></tr></table>
+
+<!-- example:end -->
+
+The check itself fails with one line for each open card, such as `KU-01 New dependency: The diff adds p-retry, and the answer does not name it.` Here is the [comment for a pull request that passes](./examples/passing.md).
+
+## Set it up
+
+1. Copy [`templates/.github/workflows/ku-cards.yml`](./templates/.github/workflows/ku-cards.yml) into your repository:
+
+   ```yaml
+   on:
+     pull_request:
+       types: [opened, edited, synchronize, reopened, labeled, unlabeled]
+
+   permissions:
+     contents: read
+     pull-requests: write
+
+   jobs:
+     ku-cards:
+       runs-on: ubuntu-latest
+       steps:
+         - uses: vicenteopaso/ku-cards-gate@v0.1.0 # better: pin the commit of the release
+   ```
+
+2. Copy [`templates/.github/ku-cards.md`](./templates/.github/ku-cards.md). It tells agents and people which cards to answer and how.
+3. Point your agents to that file. The rules stay in one place:
+
+   | Tool | File | What to add |
+   | --- | --- | --- |
+   | Codex | `AGENTS.md` | [two lines](./templates/AGENTS.md) |
+   | GitHub Copilot | `AGENTS.md` or `.github/copilot-instructions.md` | [two lines](./templates/.github/copilot-instructions.md) |
+   | Claude Code | `CLAUDE.md`, or `AGENTS.md` if you have no `CLAUDE.md` | [one import](./templates/CLAUDE.md) |
+
+4. Optional: copy the [pull request template](./templates/.github/PULL_REQUEST_TEMPLATE.md).
+5. To stop a merge, and not only show a red cross, make the check **required** in your branch rules.
+
+Start with `mode: advise` if you want to see it work first. It comments and never fails.
+
+## The cards
+
+<!-- cards:start -->
+
+| Card | Question | Asked |
+| --- | --- | --- |
+| KU-01 | What did you add that someone else maintains? | When the diff adds a package, or an action from another owner |
+| KU-02 | What happens to the data that already exists? | When the diff adds or changes a migration, a table or a schema file |
+| KU-03 | What happens when the service you now call says no? | When the diff calls a new host, or adds the client library of a known service |
+| KU-04 | Which test did you silence, and what was it checking? | When the diff skips, removes or empties a test, or lets a test step fail in CI |
+| KU-05 | Who can do something now that they could not do before? | When the diff widens access: workflow tokens, cloud or cluster roles, grants, code owners |
+| KU-06 | What has to be set before this runs anywhere but here? | When the diff reads an environment variable or secret that was not there before |
+| KU-14 | What did you assume and never check? | Every time |
+| KU-15 | Which test would fail if you were wrong, and did you run it? | Every time |
+| KU-16 | What did you add that nobody asked for? | Every time |
+| KU-27 | What did you leave out, and who needs to know? | Never required. One of these is suggested to the reviewer |
+| KU-28 | Which pattern did you copy without knowing why it is there? | Never required. One of these is suggested to the reviewer |
+| KU-40 | If this breaks at 3 a.m., what do you check first? | Never required. One of these is suggested to the reviewer |
+
+<!-- cards:end -->
+
+## What counts as an answer
+
+Under a heading with the number of the card, in plain Markdown. Bullets, bold labels and table rows work too.
+
+```markdown
+### KU-14
+I assumed the export is always UTF-8. I found nothing that promises it.
+```
+
+- **Empty, "TODO", "n/a" and the like** never count. Neither does a copy of the question or of the sample answer.
+- **When the diff triggers a card, the answer has to name what the diff contains.** If the diff adds `date-fns`, the answer to KU-01 has to say `date-fns`. With several, name each. From six on, five are enough.
+- **A bare "nothing"** is fine for KU-14 and KU-16, unless the diff plainly says otherwise, for example with a new comment such as `// assuming UTC`. It is never fine on a card that the diff triggered.
+- **"I do not know"** is a good answer, as long as it says what is not known.
+
+[docs/DETECTION.md](./docs/DETECTION.md) lists exactly what is detected, what is missed, and which false alarms to expect.
+
+## What it cannot do
+
+The gate can prove that a question was answered and that the answer mentions what the diff contains. **It cannot prove that the answer is true.** An agent can write a convincing answer that is wrong. Judging that is the human reviewer's job, and the comment is there to make it quicker.
+
+It also misses things. It reads the diff line by line with simple rules and prefers a missed case to a false alarm.
+
+## Settings
+
+None are needed. To change something, add `.github/ku-cards.json`:
+
+```json
+{
+  "cards": { "KU-06": "off", "KU-27": "required" },
+  "ignore": ["docs/**", "*.md"],
+  "only": { "labels": ["agent"] },
+  "custom": [
+    { "id": "PAY-01", "title": "Payments", "question": "Who on the payments team knows about this?", "paths": ["src/payments/**"] }
+  ]
+}
+```
+
+This turns one card off, requires another, leaves documentation alone, checks only pull requests with the label `agent`, and adds a card for one folder. All settings are in [docs/CONFIGURATION.md](./docs/CONFIGURATION.md).
+
+## Safe to run
+
+- **No AI, no keys, no other servers.** It calls the GitHub API of the repository it runs in, and nothing else.
+- **Nothing to unpack.** Plain JavaScript modules, no runtime dependencies, no bundle. What you read in [`src/`](./src) is what runs.
+- **It never runs code from the pull request.** There is no checkout, and text from the pull request never reaches a shell.
+- **It treats that text as hostile.** In the comment it cannot mention people, make links, close issues or add HTML. Known kinds of secrets are masked.
+- **Settings come from the base branch,** so a pull request cannot loosen its own gate.
+- **No diff, no pass.** If the diff cannot be read in full, the check says "Not checked" and fails.
+- **Forks work.** Their token cannot comment, so the same text goes to the job summary. Pass or fail stays correct.
+
+More in [SECURITY.md](./SECURITY.md).
+
+## Related work
+
+Others work on the same problem from other sides. This is what we found on their pages in late 2026.
+
+- [Mainfast Evidence](https://github.com/mainfast/evidence) is the closest. It is also a GitHub Action that needs no AI reviewer, reads the description of agent pull requests and holds it against the diff. It looks for proof of claims, such as tests that are said to exist or to pass. The gate here asks for the opposite: what the author could not prove.
+- [Agent Gate](https://dev.to/sjh9714/i-built-a-deterministic-ci-firewall-for-ai-generated-pull-requests-4o3c) has agents declare the scope of a pull request and the evidence it needs, then compares the changed files with that and with a policy. Use it to limit where an agent may work.
+- [Assumptions](https://github.com/Teycir/Assumptions) is a skill for coding agents. The agent goes through a diff and lists what has to be true in production, with a priority for each item. It finds more than fixed rules can, and it is as reliable as the model that runs it.
+- [hermes-assumption-ledger](https://github.com/itzebe/hermes-assumption-ledger) keeps track of what a Hermes agent assumes about its machine during a session, and checks those statements. Pull requests are not its subject.
+- [known-unknowns](https://www.npmjs.com/package/known-unknowns) is a TypeScript library that lets an LLM application return "unknown" in place of a guess. It shares the name, not the purpose.
+- [MergeShield](https://github.com/apps/mergeshield) is a hosted GitHub App that scores the risk of pull requests by agents and applies merge rules.
+
+## Contribute
+
+This project is spec-driven, after [web-app-sdd-template](https://github.com/vicenteopaso/web-app-sdd-template): what it must do is written down before it is built, and tests cite the requirement they prove. Start with [CONTRIBUTING.md](./CONTRIBUTING.md), or with [AGENTS.md](./AGENTS.md) if you are an agent. [docs/](./docs/README.md) has the map: [specs](./docs/specs/README.md), [decisions](./docs/adr/README.md), [architecture](./docs/ARCHITECTURE.md).
+
+## Licence and credits
+
+The code is open source under [MIT](./LICENSE). The cards in [`vendor/ku-cards/`](./vendor/ku-cards) are not: they are free to use, not to sell, under [CC BY-NC 4.0](./vendor/ku-cards/CC-BY-NC-4.0.txt) with an [additional permission](./vendor/ku-cards/ADDITIONAL-PERMISSION.md). Companies may run the gate and use the cards in their own repositories. See [LICENSE-NOTES.md](./LICENSE-NOTES.md).
+
+Made by Vicente Opaso. The idea grew out of a comment on one of his LinkedIn posts: see the [credits of KU Cards](https://github.com/vicenteopaso/ku-cards/blob/v0.1.0/CREDITS.md).

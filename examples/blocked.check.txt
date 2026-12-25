@@ -1,0 +1,5 @@
+exit code 1
+error: KU-01 New dependency: The diff adds p-retry, and the answer does not name it.
+error: KU-04 Silenced test: The answer says nothing, but the diff skips "refunds a cancelled order once".
+error: KU-11 New limit or timeout: The diff sets TIMEOUT and retries. There is no answer yet.
+error: KU-15 The test that would catch it: There is no answer yet.

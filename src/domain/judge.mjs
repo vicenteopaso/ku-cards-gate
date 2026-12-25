@@ -1,0 +1,99 @@
+// Puts the diff and the answers side by side. No network, no clock, no randomness:
+// the same pull request always gets the same result.
+
+import { kindOfAnswer, parseAnswers } from "./answers.mjs";
+import { assumed, unasked } from "./detect/contradiction.mjs";
+import { detect } from "./detect/index.mjs";
+import { mentions } from "./detect/shared.mjs";
+import { matchesAny, matchesBranch } from "./diff.mjs";
+import { slugOf, suggest } from "./suggest.mjs";
+
+/** @typedef {import("../../types/index.d.ts").Card} Card */
+/** @typedef {import("../../types/index.d.ts").ChangedFile} ChangedFile */
+/** @typedef {import("../../types/index.d.ts").Config} Config */
+/** @typedef {import("../../types/index.d.ts").Deck} Deck */
+/** @typedef {import("../../types/index.d.ts").DetectContext} DetectContext */
+/** @typedef {import("../../types/index.d.ts").Detector} Detector */
+/** @typedef {import("../../types/index.d.ts").Finding} Finding */
+/** @typedef {import("../../types/index.d.ts").Judgement} Judgement */
+/** @typedef {import("../../types/index.d.ts").Row} Row */
+
+/** With many findings an answer has to name this many. More would be a list nobody reads. */
+export const MUST_NAME = 5;
+
+/** What can contradict a bare "nothing", by the name of the card's file, which never changes. @type {Record<string, Detector>} */
+export const CONTRADICTS = { "unchecked-assumption": assumed, "unrequested-addition": unasked };
+
+/** Cards of these kinds need a sentence, unless the card itself accepts "nothing". */
+const NEEDS_A_SENTENCE = ["always", "custom"];
+
+/**
+ * @param {Card} card @param {string | undefined} answer @param {Finding[]} findings @param {ChangedFile[]} files
+ * @returns {Pick<Row, "status" | "nothing" | "unnamed">}
+ */
+const judgeOne = (card, answer, findings, files) => {
+  if (answer === undefined) return { status: "missing" };
+  const kind = kindOfAnswer(answer, card);
+  if (kind === "empty") return { status: "missing" };
+  if (kind === "placeholder" || kind === "copied" || kind === "vague") return { status: kind };
+  if (kind === "nothing") {
+    if (findings.length) return { status: "contradicted", unnamed: findings };
+    if (card.nothing !== "accepted" && NEEDS_A_SENTENCE.includes(card.kind)) return { status: "vague" };
+    const against = CONTRADICTS[slugOf(card)]?.(files) ?? [];
+    return against.length ? { status: "contradicted", unnamed: against } : { status: "answered", nothing: true };
+  }
+  const unnamed = findings.filter((f) => !mentions(answer, f));
+  const named = findings.length - unnamed.length;
+  if (named < Math.min(MUST_NAME, findings.length)) return { status: "unnamed", unnamed };
+  return { status: "answered" };
+};
+
+/** Is this pull request meant for a release, by its base branch or by a label? @param {Config} config @param {string} branch @param {string[]} labels */
+const isRelease = ({ release }, branch, labels) =>
+  matchesBranch(branch, release.branches) ||
+  release.labels.some((l) => labels.some((has) => has.toLowerCase() === l.toLowerCase()));
+
+/**
+ * @param {{ deck: Deck, config: Config, files: ChangedFile[], body: string, number: number, baseBranch?: string, labels?: string[], context?: DetectContext }} input
+ *   context is what the detectors know besides the diff
+ * @returns {Judgement}
+ */
+export const judge = ({ deck, config, files, body, number, baseBranch = "", labels = [], context = {} }) => {
+  const cards = [...deck.cards, ...config.custom];
+  const answers = parseAnswers(body, cards);
+  const found = detect(files, context);
+  const release = isRelease(config, baseBranch, labels);
+  /** @type {Row[]} */
+  const rows = [];
+  for (const card of cards) {
+    const setting = config.cards[card.id] ?? "on";
+    if (setting === "off") continue;
+    const findings = card.trigger ? (found[card.trigger] ?? []) : [];
+    const { paths } = card;
+    const touched = paths && files.some((f) => matchesAny(f.path, paths));
+    const required =
+      setting === "required" ||
+      card.kind === "always" ||
+      findings.length > 0 ||
+      (release && config.release.cards.includes(card.id)) ||
+      (card.kind === "custom" && (!paths || touched));
+    const answer = answers.get(card.id);
+    if (!required) {
+      // an answer nobody asked for is still worth showing
+      if (answer && kindOfAnswer(answer, card) === "text") rows.push({ card, answer, findings, status: "answered" });
+      continue;
+    }
+    rows.push({ card, answer, findings, ...judgeOne(card, answer, findings, files) });
+  }
+  const answered = rows.filter((r) => r.status === "answered");
+  /** Cards of a kind that are neither turned off nor already in use. @param {string} kind */
+  const free = (kind) =>
+    deck.cards.filter((c) => c.kind === kind && config.cards[c.id] !== "off" && !rows.some((r) => r.card === c));
+  return {
+    answered,
+    open: rows.filter((r) => r.status !== "answered"),
+    suggestion: suggest(free("reviewer"), files, number),
+    // with a list of its own a team has said what it wants to be asked
+    beforeRelease: release && !config.release.cards.length ? suggest(free("release"), [], number) : undefined,
+  };
+};

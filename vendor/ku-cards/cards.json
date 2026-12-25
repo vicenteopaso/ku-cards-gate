@@ -1,0 +1,1036 @@
+{
+  "name": "KU Cards",
+  "longName": "Known Unknowns Cards",
+  "prefix": "KU",
+  "version": "0.1.0",
+  "author": "Vicente Opaso",
+  "repository": "https://github.com/vicenteopaso/ku-cards",
+  "tag": "v0.1.0",
+  "licence": {
+    "id": "CC-BY-NC-4.0",
+    "name": "CC BY-NC 4.0",
+    "url": "https://creativecommons.org/licenses/by-nc/4.0/",
+    "additionalPermission": "ADDITIONAL-PERMISSION.md",
+    "summary": "Free to use, not to sell."
+  },
+  "suits": {
+    "delta": {
+      "name": "Delta",
+      "about": "What the diff shows."
+    },
+    "ring": {
+      "name": "Ring",
+      "about": "What the author knows."
+    },
+    "speech": {
+      "name": "Speech",
+      "about": "What the reviewer asks."
+    },
+    "moon": {
+      "name": "Moon",
+      "about": "What happens after the merge."
+    }
+  },
+  "ranks": [
+    "A",
+    "2",
+    "3",
+    "4",
+    "5",
+    "6",
+    "7",
+    "8",
+    "9",
+    "10",
+    "J",
+    "Q",
+    "K"
+  ],
+  "kinds": {
+    "triggered": {
+      "suit": "delta",
+      "label": "If the diff shows it",
+      "meaning": "Asked only when the change contains the thing the card is about."
+    },
+    "always": {
+      "suit": "ring",
+      "label": "Every time",
+      "meaning": "Asked on every change."
+    },
+    "author": {
+      "suit": "ring",
+      "label": "When it applies",
+      "meaning": "For the author to answer when it fits the change. Never required."
+    },
+    "reviewer": {
+      "suit": "speech",
+      "label": "For the reviewer to ask",
+      "meaning": "Suggested to the person reviewing. Never required."
+    },
+    "release": {
+      "suit": "moon",
+      "label": "Before it ships",
+      "meaning": "For the people who release the change and run it. Never required."
+    }
+  },
+  "cards": [
+    {
+      "id": "KU-01",
+      "number": 1,
+      "suit": "delta",
+      "rank": "A",
+      "title": "New dependency",
+      "kind": "triggered",
+      "trigger": "dependency",
+      "question": "What did you add that someone else maintains?",
+      "why": "Every dependency is code you now ship but do not control.",
+      "good": "Added `date-fns` for time zone maths. One maintainer team, last release two months ago. I did not check its licence.",
+      "weak": "Added a small helper library.",
+      "alt": "KU Cards KU-01, A of the Delta suit: New dependency. What did you add that someone else maintains? If the diff shows it. Picture: A stone arch whose keystone, the one stone holding the rest up, is missing.",
+      "source": "cards/01-new-dependency.md",
+      "files": {
+        "svg": "dist/svg/KU-01.svg",
+        "png": "dist/png/KU-01.png"
+      }
+    },
+    {
+      "id": "KU-02",
+      "number": 2,
+      "suit": "delta",
+      "rank": "2",
+      "title": "Data or schema change",
+      "kind": "triggered",
+      "trigger": "data",
+      "question": "What happens to the data that already exists?",
+      "why": "New rows follow the new rules. Old rows were written before anyone knew them.",
+      "good": "`orders.status` is nullable, so the 40,000 old rows stay empty. The report page treats empty as open. I have not run the migration on a copy of production.",
+      "weak": "The migration handles it.",
+      "alt": "KU Cards KU-02, 2 of the Delta suit: Data or schema change. What happens to the data that already exists? If the diff shows it. Picture: A cabinet of card drawers with a new column of blank ones.",
+      "source": "cards/02-data-change.md",
+      "files": {
+        "svg": "dist/svg/KU-02.svg",
+        "png": "dist/png/KU-02.png"
+      }
+    },
+    {
+      "id": "KU-03",
+      "number": 3,
+      "suit": "delta",
+      "rank": "3",
+      "title": "New external service",
+      "kind": "triggered",
+      "trigger": "service",
+      "question": "What happens when the service you now call says no?",
+      "why": "It will be slow, refuse you or disappear, usually at the same time as something else.",
+      "good": "If `api.stripe.com` times out we show the retry page and charge nothing. I did not test the rate limit response.",
+      "weak": "Errors are handled.",
+      "alt": "KU Cards KU-03, 3 of the Delta suit: New external service. What happens when the service you now call says no? If the diff shows it. Picture: A plug on its cable, reaching for a socket that is not there.",
+      "source": "cards/03-new-external-service.md",
+      "files": {
+        "svg": "dist/svg/KU-03.svg",
+        "png": "dist/png/KU-03.png"
+      }
+    },
+    {
+      "id": "KU-04",
+      "number": 4,
+      "suit": "delta",
+      "rank": "4",
+      "title": "Silenced test",
+      "kind": "triggered",
+      "trigger": "test",
+      "question": "Which test did you silence, and what was it checking?",
+      "why": "A silenced test stays green, so nobody will ask about it again.",
+      "good": "Skipped `refunds a cancelled order`. It checks that money goes back once and only once. It fails about one run in ten and I do not know why.",
+      "weak": "Skipped a flaky test.",
+      "alt": "KU Cards KU-04, 4 of the Delta suit: Silenced test. Which test did you silence, and what was it checking? If the diff shows it. Picture: A bell in mid-swing with no clapper.",
+      "source": "cards/04-silenced-test.md",
+      "files": {
+        "svg": "dist/svg/KU-04.svg",
+        "png": "dist/png/KU-04.png"
+      }
+    },
+    {
+      "id": "KU-05",
+      "number": 5,
+      "suit": "delta",
+      "rank": "5",
+      "title": "Permission change",
+      "kind": "triggered",
+      "trigger": "permission",
+      "question": "Who can do something now that they could not do before?",
+      "why": "Access is easy to give and rarely taken back.",
+      "good": "The release workflow now has `contents: write`, so anyone who can merge to main can publish a release.",
+      "weak": "Updated the permissions so the job works.",
+      "alt": "KU Cards KU-05, 5 of the Delta suit: Permission change. Who can do something now that they could not do before? If the diff shows it. Picture: Three old keys on one ring. One of them is only its shape.",
+      "source": "cards/05-permission-change.md",
+      "files": {
+        "svg": "dist/svg/KU-05.svg",
+        "png": "dist/png/KU-05.png"
+      }
+    },
+    {
+      "id": "KU-06",
+      "number": 6,
+      "suit": "delta",
+      "rank": "6",
+      "title": "New variable or secret",
+      "kind": "triggered",
+      "trigger": "env",
+      "question": "What has to be set before this runs anywhere but here?",
+      "why": "It works on the machine that already has the value. Every other machine finds out later.",
+      "good": "`PAYMENTS_KEY` must exist in staging and production before the deploy. Without it the app stops at startup with a clear message.",
+      "weak": "Added the config it needs.",
+      "alt": "KU Cards KU-06, 6 of the Delta suit: New variable or secret. What has to be set before this runs anywhere but here? If the diff shows it. Picture: A place laid with plate and fork. The knife is missing.",
+      "source": "cards/06-new-variable-or-secret.md",
+      "files": {
+        "svg": "dist/svg/KU-06.svg",
+        "png": "dist/png/KU-06.png"
+      }
+    },
+    {
+      "id": "KU-07",
+      "number": 7,
+      "suit": "delta",
+      "rank": "7",
+      "title": "Interface change",
+      "kind": "triggered",
+      "trigger": "interface",
+      "question": "Who already calls this, and what breaks for them?",
+      "why": "Your tests cover your side of the call. Theirs find out in production.",
+      "good": "`GET /orders` no longer returns `total`. The mobile app reads it. I found that by searching our repositories and cannot see partner code.",
+      "weak": "It is backwards compatible.",
+      "alt": "KU Cards KU-07, 7 of the Delta suit: Interface change. Who already calls this, and what breaks for them? If the diff shows it. Picture: A candlestick telephone without its receiver.",
+      "source": "cards/07-interface-change.md",
+      "files": {
+        "svg": "dist/svg/KU-07.svg",
+        "png": "dist/png/KU-07.png"
+      }
+    },
+    {
+      "id": "KU-08",
+      "number": 8,
+      "suit": "delta",
+      "rank": "8",
+      "title": "Pipeline change",
+      "kind": "triggered",
+      "trigger": "pipeline",
+      "question": "What does the pipeline no longer stop?",
+      "why": "A check that was removed or loosened never complains about it.",
+      "good": "`ci.yml` skips the end-to-end tests on draft pull requests now. A broken login would be found only when the draft is marked ready.",
+      "weak": "Sped up CI.",
+      "alt": "KU Cards KU-08, 8 of the Delta suit: Pipeline change. What does the pipeline no longer stop? If the diff shows it. Picture: Three gears that should turn together. One of them is only its shape.",
+      "source": "cards/08-pipeline-change.md",
+      "files": {
+        "svg": "dist/svg/KU-08.svg",
+        "png": "dist/png/KU-08.png"
+      }
+    },
+    {
+      "id": "KU-09",
+      "number": 9,
+      "suit": "delta",
+      "rank": "9",
+      "title": "Deleted code",
+      "kind": "triggered",
+      "trigger": "deletion",
+      "question": "What did you delete, and how do you know nobody needs it?",
+      "why": "Unused is a guess until someone has looked for the users.",
+      "good": "Removed `legacyExport`. No import in this repository. It was public until version 3, and I did not check who still calls it from outside.",
+      "weak": "Cleaned up dead code.",
+      "alt": "KU Cards KU-09, 9 of the Delta suit: Deleted code. What did you delete, and how do you know nobody needs it? If the diff shows it. Picture: A row of books with one volume missing.",
+      "source": "cards/09-deleted-code.md",
+      "files": {
+        "svg": "dist/svg/KU-09.svg",
+        "png": "dist/png/KU-09.png"
+      }
+    },
+    {
+      "id": "KU-10",
+      "number": 10,
+      "suit": "delta",
+      "rank": "10",
+      "title": "Swallowed error",
+      "kind": "triggered",
+      "trigger": "swallowed",
+      "question": "Which failure will nobody hear about now?",
+      "why": "An error that is caught and dropped looks exactly like success.",
+      "good": "If `sendReceipt` fails we carry on and write a log line. Nobody watches that log, so a customer could wait for a receipt that never comes.",
+      "weak": "Added error handling.",
+      "alt": "KU Cards KU-10, 10 of the Delta suit: Swallowed error. Which failure will nobody hear about now? If the diff shows it. Picture: A chain with one link missing.",
+      "source": "cards/10-swallowed-error.md",
+      "files": {
+        "svg": "dist/svg/KU-10.svg",
+        "png": "dist/png/KU-10.png"
+      }
+    },
+    {
+      "id": "KU-11",
+      "number": 11,
+      "suit": "delta",
+      "rank": "J",
+      "title": "New limit or timeout",
+      "kind": "triggered",
+      "trigger": "limits",
+      "question": "What happens at ten times the load?",
+      "why": "Limits are chosen on quiet days and met on busy ones.",
+      "good": "The page size went from 50 to 500. At today's traffic that is fine. I have not measured memory with more than two users at once.",
+      "weak": "Should scale.",
+      "alt": "KU Cards KU-11, J of the Delta suit: New limit or timeout. What happens at ten times the load? If the diff shows it. Picture: An hourglass in its frame. The sand is only its shape.",
+      "source": "cards/11-limit-change.md",
+      "files": {
+        "svg": "dist/svg/KU-11.svg",
+        "png": "dist/png/KU-11.png"
+      }
+    },
+    {
+      "id": "KU-12",
+      "number": 12,
+      "suit": "delta",
+      "rank": "Q",
+      "title": "Feature flag",
+      "kind": "triggered",
+      "trigger": "flag",
+      "question": "Who turns this off, and when is it deleted?",
+      "why": "A flag without an owner is a second version of the product that nobody tests.",
+      "good": "`new_checkout` is on for five percent. The payments team owns it. No date is set for removing the old path.",
+      "weak": "It is behind a flag.",
+      "alt": "KU Cards KU-12, Q of the Delta suit: Feature flag. Who turns this off, and when is it deleted? If the diff shows it. Picture: An old brass light switch without its lever.",
+      "source": "cards/12-feature-flag.md",
+      "files": {
+        "svg": "dist/svg/KU-12.svg",
+        "png": "dist/png/KU-12.png"
+      }
+    },
+    {
+      "id": "KU-13",
+      "number": 13,
+      "suit": "delta",
+      "rank": "K",
+      "title": "Borrowed code",
+      "kind": "triggered",
+      "trigger": "borrowed",
+      "question": "Where does this code come from, and may you use it?",
+      "why": "Code can be copied in a second. Its licence comes along.",
+      "good": "`vendor/diff.js` is from jsdiff 5.2 under BSD-3-Clause, with one line changed. I kept the licence header.",
+      "weak": "Found a snippet online.",
+      "alt": "KU Cards KU-13, K of the Delta suit: Borrowed code. Where does this code come from, and may you use it? If the diff shows it. Picture: A seal with a turned handle. The wax it should mark is only its shape.",
+      "source": "cards/13-borrowed-code.md",
+      "files": {
+        "svg": "dist/svg/KU-13.svg",
+        "png": "dist/png/KU-13.png"
+      }
+    },
+    {
+      "id": "KU-14",
+      "number": 14,
+      "suit": "ring",
+      "rank": "A",
+      "title": "Unchecked assumption",
+      "kind": "always",
+      "nothing": "accepted",
+      "question": "What did you assume and never check?",
+      "why": "A guess that nobody marked as a guess reads exactly like a fact.",
+      "good": "I assumed the export is always UTF-8. Every sample file was, but I found nothing that promises it.",
+      "weak": "Standard assumptions apply.",
+      "alt": "KU Cards KU-14, A of the Ring suit: Unchecked assumption. What did you assume and never check? Every time. Picture: A three-legged stool standing on two legs. The third is only an outline.",
+      "source": "cards/14-unchecked-assumption.md",
+      "files": {
+        "svg": "dist/svg/KU-14.svg",
+        "png": "dist/png/KU-14.png"
+      }
+    },
+    {
+      "id": "KU-15",
+      "number": 15,
+      "suit": "ring",
+      "rank": "2",
+      "title": "The test that would catch it",
+      "kind": "always",
+      "question": "Which test would fail if you were wrong, and did you run it?",
+      "why": "Passing tests only help if one of them could have failed.",
+      "good": "`rounds half cents down` would fail. I ran it before and after the change. Nothing covers negative amounts.",
+      "weak": "All tests pass.",
+      "alt": "KU Cards KU-15, 2 of the Ring suit: The test that would catch it. Which test would fail if you were wrong, and did you run it? Every time. Picture: A canary cage. Where the canary should be there is only its shape.",
+      "source": "cards/15-failing-test.md",
+      "files": {
+        "svg": "dist/svg/KU-15.svg",
+        "png": "dist/png/KU-15.png"
+      }
+    },
+    {
+      "id": "KU-16",
+      "number": 16,
+      "suit": "ring",
+      "rank": "3",
+      "title": "Unrequested addition",
+      "kind": "always",
+      "nothing": "accepted",
+      "question": "What did you add that nobody asked for?",
+      "why": "Extra work arrives with extra bugs, and nobody planned to review it.",
+      "good": "I also renamed `getUser` to `fetchUser` in four files. It is not needed for this fix and can be dropped.",
+      "weak": "Some small improvements along the way.",
+      "alt": "KU Cards KU-16, 3 of the Ring suit: Unrequested addition. What did you add that nobody asked for? Every time. Picture: A cup with a second handle that nobody needs.",
+      "source": "cards/16-unrequested-addition.md",
+      "files": {
+        "svg": "dist/svg/KU-16.svg",
+        "png": "dist/png/KU-16.png"
+      }
+    },
+    {
+      "id": "KU-17",
+      "number": 17,
+      "suit": "ring",
+      "rank": "4",
+      "title": "Worked around",
+      "kind": "author",
+      "question": "What did you not understand, and work around?",
+      "why": "A detour works until someone removes the road it avoids.",
+      "good": "The first request after login always fails, so I retry once. I do not know why it fails.",
+      "weak": "Added a small workaround.",
+      "alt": "KU Cards KU-17, 4 of the Ring suit: Worked around. What did you not understand, and work around? When it applies. Picture: A plank bridge with one plank missing.",
+      "source": "cards/17-worked-around.md",
+      "files": {
+        "svg": "dist/svg/KU-17.svg",
+        "png": "dist/png/KU-17.png"
+      }
+    },
+    {
+      "id": "KU-18",
+      "number": 18,
+      "suit": "ring",
+      "rank": "5",
+      "title": "Instruction not followed",
+      "kind": "author",
+      "question": "Which instruction did you not follow, and why?",
+      "why": "A silent exception to the rules becomes the new rule.",
+      "good": "`AGENTS.md` asks for a test per handler. I wrote none for `health`, because it returns a constant.",
+      "weak": "Followed the guidelines.",
+      "alt": "KU Cards KU-18, 5 of the Ring suit: Instruction not followed. Which instruction did you not follow, and why? When it applies. Picture: A compass without its needle.",
+      "source": "cards/18-instruction-not-followed.md",
+      "files": {
+        "svg": "dist/svg/KU-18.svg",
+        "png": "dist/png/KU-18.png"
+      }
+    },
+    {
+      "id": "KU-19",
+      "number": 19,
+      "suit": "ring",
+      "rank": "6",
+      "title": "With another day",
+      "kind": "author",
+      "question": "What would you change with one more day?",
+      "why": "The author knows where the shortcuts are. Nobody else does yet.",
+      "good": "I would split `sync.ts`. It fetches, merges and saves in one function, and I only tested the merge.",
+      "weak": "Nothing major.",
+      "alt": "KU Cards KU-19, 6 of the Ring suit: With another day. What would you change with one more day? When it applies. Picture: A pocket watch with one hand missing.",
+      "source": "cards/19-with-another-day.md",
+      "files": {
+        "svg": "dist/svg/KU-19.svg",
+        "png": "dist/png/KU-19.png"
+      }
+    },
+    {
+      "id": "KU-20",
+      "number": 20,
+      "suit": "ring",
+      "rank": "7",
+      "title": "Least sure",
+      "kind": "author",
+      "question": "Which part are you least sure of?",
+      "why": "Reviewers have an hour. Tell them where to spend it.",
+      "good": "The rounding in `splitBill`. It passes for two and three people. I worked out four by hand and am not certain.",
+      "weak": "I am fairly confident.",
+      "alt": "KU Cards KU-20, 7 of the Ring suit: Least sure. Which part are you least sure of? When it applies. Picture: A house of cards. One card is only its shape.",
+      "source": "cards/20-least-sure.md",
+      "files": {
+        "svg": "dist/svg/KU-20.svg",
+        "png": "dist/png/KU-20.png"
+      }
+    },
+    {
+      "id": "KU-21",
+      "number": 21,
+      "suit": "ring",
+      "rank": "8",
+      "title": "Did not work",
+      "kind": "author",
+      "question": "What did you try that did not work?",
+      "why": "The next person will try it again unless you say so.",
+      "good": "I first cached by user id. It leaked one tenant's prices to another, so the key now includes the tenant.",
+      "weak": "Tried a few things.",
+      "alt": "KU Cards KU-21, 8 of the Ring suit: Did not work. What did you try that did not work? When it applies. Picture: Three burnt matches. The fourth is only its shape.",
+      "source": "cards/21-did-not-work.md",
+      "files": {
+        "svg": "dist/svg/KU-21.svg",
+        "png": "dist/png/KU-21.png"
+      }
+    },
+    {
+      "id": "KU-22",
+      "number": 22,
+      "suit": "ring",
+      "rank": "9",
+      "title": "The input that breaks it",
+      "kind": "author",
+      "question": "Which input would break this?",
+      "why": "There is always one. It is better to choose it than to receive it.",
+      "good": "A name longer than 255 characters. The form allows it and the column does not.",
+      "weak": "It validates input.",
+      "alt": "KU Cards KU-22, 9 of the Ring suit: The input that breaks it. Which input would break this? When it applies. Picture: An egg cup. The egg is only its shape.",
+      "source": "cards/22-breaking-input.md",
+      "files": {
+        "svg": "dist/svg/KU-22.svg",
+        "png": "dist/png/KU-22.png"
+      }
+    },
+    {
+      "id": "KU-23",
+      "number": 23,
+      "suit": "ring",
+      "rank": "10",
+      "title": "Looked up or remembered",
+      "kind": "author",
+      "question": "What did you look up, and what did you only remember?",
+      "why": "Memory is confident about versions that no longer exist.",
+      "good": "I read the current docs for `fetch` caching. The Safari behaviour is from memory and may be out of date.",
+      "weak": "Based on best practice.",
+      "alt": "KU Cards KU-23, 10 of the Ring suit: Looked up or remembered. What did you look up, and what did you only remember? When it applies. Picture: A magnifying glass without its lens.",
+      "source": "cards/23-looked-up-or-remembered.md",
+      "files": {
+        "svg": "dist/svg/KU-23.svg",
+        "png": "dist/png/KU-23.png"
+      }
+    },
+    {
+      "id": "KU-24",
+      "number": 24,
+      "suit": "ring",
+      "rank": "J",
+      "title": "What it costs",
+      "kind": "author",
+      "question": "What does this make slower, larger or harder?",
+      "why": "Every change has a price. Unstated is not the same as free.",
+      "good": "The first load is 38 kB heavier because of the date picker. I measured it with the build report.",
+      "weak": "Negligible impact.",
+      "alt": "KU Cards KU-24, J of the Ring suit: What it costs. What does this make slower, larger or harder? When it applies. Picture: A balance with one of its pans missing.",
+      "source": "cards/24-what-it-costs.md",
+      "files": {
+        "svg": "dist/svg/KU-24.svg",
+        "png": "dist/png/KU-24.png"
+      }
+    },
+    {
+      "id": "KU-25",
+      "number": 25,
+      "suit": "ring",
+      "rank": "Q",
+      "title": "Invented name",
+      "kind": "author",
+      "question": "Which name did you invent, and who else will understand it?",
+      "why": "A name is the documentation that everybody reads.",
+      "good": "`reconcileOrphans` is mine. The team says 'unmatched payments' everywhere else.",
+      "weak": "Naming is hard.",
+      "alt": "KU Cards KU-25, Q of the Ring suit: Invented name. Which name did you invent, and who else will understand it? When it applies. Picture: A stoppered bottle. Its label is blank.",
+      "source": "cards/25-invented-name.md",
+      "files": {
+        "svg": "dist/svg/KU-25.svg",
+        "png": "dist/png/KU-25.png"
+      }
+    },
+    {
+      "id": "KU-26",
+      "number": 26,
+      "suit": "ring",
+      "rank": "K",
+      "title": "Half finished",
+      "kind": "author",
+      "question": "What is only half finished?",
+      "why": "Half a feature looks like a whole one from the outside.",
+      "good": "The export works for CSV. The PDF button is there and does nothing yet.",
+      "weak": "The rest comes later.",
+      "alt": "KU Cards KU-26, K of the Ring suit: Half finished. What is only half finished? When it applies. Picture: A pair of scissors with one blade missing.",
+      "source": "cards/26-half-finished.md",
+      "files": {
+        "svg": "dist/svg/KU-26.svg",
+        "png": "dist/png/KU-26.png"
+      }
+    },
+    {
+      "id": "KU-27",
+      "number": 27,
+      "suit": "speech",
+      "rank": "A",
+      "title": "Left out",
+      "kind": "reviewer",
+      "question": "What did you leave out, and who needs to know?",
+      "why": "The next person will take the missing part for a finished one.",
+      "good": "The mobile layout is unchanged and still overlaps below 360 px. The support team should know before Monday.",
+      "weak": "Will follow up later.",
+      "alt": "KU Cards KU-27, A of the Speech suit: Left out. What did you leave out, and who needs to know? For the reviewer to ask. Picture: A spiral stair with one step missing.",
+      "source": "cards/27-left-out.md",
+      "files": {
+        "svg": "dist/svg/KU-27.svg",
+        "png": "dist/png/KU-27.png"
+      }
+    },
+    {
+      "id": "KU-28",
+      "number": 28,
+      "suit": "speech",
+      "rank": "2",
+      "title": "Copied pattern",
+      "kind": "reviewer",
+      "question": "Which pattern did you copy without knowing why it is there?",
+      "why": "Copied code keeps its old reasons, including the ones that no longer hold.",
+      "good": "I kept the 300 ms delay from `useSearch`. I do not know what it waits for.",
+      "weak": "Followed the existing conventions.",
+      "alt": "KU Cards KU-28, 2 of the Speech suit: Copied pattern. Which pattern did you copy without knowing why it is there? For the reviewer to ask. Picture: Four pawns from one mould. The nearest is only its shape.",
+      "source": "cards/28-copied-pattern.md",
+      "files": {
+        "svg": "dist/svg/KU-28.svg",
+        "png": "dist/png/KU-28.png"
+      }
+    },
+    {
+      "id": "KU-29",
+      "number": 29,
+      "suit": "speech",
+      "rank": "3",
+      "title": "How you checked",
+      "kind": "reviewer",
+      "question": "How did you check this, and can I repeat it?",
+      "why": "A result that only one person has seen is a story.",
+      "good": "Run `npm run seed` and open `/reports/2026`. The third row should read zero. It read minus one before.",
+      "weak": "Tested locally.",
+      "alt": "KU Cards KU-29, 3 of the Speech suit: How you checked. How did you check this, and can I repeat it? For the reviewer to ask. Picture: A brass telescope on its stand, without its eyepiece.",
+      "source": "cards/29-how-you-checked.md",
+      "files": {
+        "svg": "dist/svg/KU-29.svg",
+        "png": "dist/png/KU-29.png"
+      }
+    },
+    {
+      "id": "KU-30",
+      "number": 30,
+      "suit": "speech",
+      "rank": "4",
+      "title": "Smallest version",
+      "kind": "reviewer",
+      "question": "What is the smallest version of this that would still help?",
+      "why": "The part you leave out is the part that cannot break.",
+      "good": "Only the filter by date. Saved filters could follow when someone asks for them.",
+      "weak": "It is all needed.",
+      "alt": "KU Cards KU-30, 4 of the Speech suit: Smallest version. What is the smallest version of this that would still help? For the reviewer to ask. Picture: Four nesting dolls. The smallest is only its shape.",
+      "source": "cards/30-smallest-version.md",
+      "files": {
+        "svg": "dist/svg/KU-30.svg",
+        "png": "dist/png/KU-30.png"
+      }
+    },
+    {
+      "id": "KU-31",
+      "number": 31,
+      "suit": "speech",
+      "rank": "5",
+      "title": "Why here",
+      "kind": "reviewer",
+      "question": "Why does this live here, and not where the last one went?",
+      "why": "Two places for the same thing is how a codebase gets lost.",
+      "good": "The other formatters are in `lib/format`. I missed that folder and will move it.",
+      "weak": "It seemed to fit.",
+      "alt": "KU Cards KU-31, 5 of the Speech suit: Why here. Why does this live here, and not where the last one went? For the reviewer to ask. Picture: A signpost with one of its arms missing.",
+      "source": "cards/31-why-here.md",
+      "files": {
+        "svg": "dist/svg/KU-31.svg",
+        "png": "dist/png/KU-31.png"
+      }
+    },
+    {
+      "id": "KU-32",
+      "number": 32,
+      "suit": "speech",
+      "rank": "6",
+      "title": "The next person",
+      "kind": "reviewer",
+      "question": "What must the next person know before changing this?",
+      "why": "What is obvious today is folklore by next month.",
+      "good": "The order of the two writes matters. If they are swapped, a crash leaves an order without a payment.",
+      "weak": "The code explains itself.",
+      "alt": "KU Cards KU-32, 6 of the Speech suit: The next person. What must the next person know before changing this? For the reviewer to ask. Picture: A pair of round spectacles with one lens missing.",
+      "source": "cards/32-next-person.md",
+      "files": {
+        "svg": "dist/svg/KU-32.svg",
+        "png": "dist/png/KU-32.png"
+      }
+    },
+    {
+      "id": "KU-33",
+      "number": 33,
+      "suit": "speech",
+      "rank": "7",
+      "title": "If we do not",
+      "kind": "reviewer",
+      "question": "What happens if we do not merge this?",
+      "why": "If the answer is nothing, so is the reason to take the risk.",
+      "good": "The certificate library stops getting security fixes on 1 March.",
+      "weak": "We need it for the roadmap.",
+      "alt": "KU Cards KU-33, 7 of the Speech suit: If we do not. What happens if we do not merge this? For the reviewer to ask. Picture: A door frame. The door is only its shape.",
+      "source": "cards/33-if-we-do-not.md",
+      "files": {
+        "svg": "dist/svg/KU-33.svg",
+        "png": "dist/png/KU-33.png"
+      }
+    },
+    {
+      "id": "KU-34",
+      "number": 34,
+      "suit": "speech",
+      "rank": "8",
+      "title": "Hoped I would not ask",
+      "kind": "reviewer",
+      "question": "Which question were you hoping I would not ask?",
+      "why": "The author already knows it. It only has to be said out loud.",
+      "good": "Why there is no test for the refund path. I could not get the sandbox to refund.",
+      "weak": "None that I can think of.",
+      "alt": "KU Cards KU-34, 8 of the Speech suit: Hoped I would not ask. Which question were you hoping I would not ask? For the reviewer to ask. Picture: A silver dish cover, raised. What it was hiding is only a shape.",
+      "source": "cards/34-hoped-not-asked.md",
+      "files": {
+        "svg": "dist/svg/KU-34.svg",
+        "png": "dist/png/KU-34.png"
+      }
+    },
+    {
+      "id": "KU-35",
+      "number": 35,
+      "suit": "speech",
+      "rank": "9",
+      "title": "Empty, slow, broken",
+      "kind": "reviewer",
+      "question": "What does this look like when it is empty, slow or broken?",
+      "why": "Screens are designed full, fast and working. Users meet the other three.",
+      "good": "Empty shows a hint. Slow shows the old numbers for up to ten seconds. Broken shows nothing at all, which I should fix.",
+      "weak": "It has a spinner.",
+      "alt": "KU Cards KU-35, 9 of the Speech suit: Empty, slow, broken. What does this look like when it is empty, slow or broken? For the reviewer to ask. Picture: A carved picture frame. The picture is missing.",
+      "source": "cards/35-empty-slow-broken.md",
+      "files": {
+        "svg": "dist/svg/KU-35.svg",
+        "png": "dist/png/KU-35.png"
+      }
+    },
+    {
+      "id": "KU-36",
+      "number": 36,
+      "suit": "speech",
+      "rank": "10",
+      "title": "Without a mouse",
+      "kind": "reviewer",
+      "question": "Can someone use this without a mouse, or without seeing it?",
+      "why": "If it was not tried, the answer is no.",
+      "good": "I used it with only the keyboard. The menu closes with Escape. I have not tried a screen reader.",
+      "weak": "We use semantic HTML.",
+      "alt": "KU Cards KU-36, 10 of the Speech suit: Without a mouse. Can someone use this without a mouse, or without seeing it? For the reviewer to ask. Picture: Piano keys. One of them is only its shape.",
+      "source": "cards/36-without-a-mouse.md",
+      "files": {
+        "svg": "dist/svg/KU-36.svg",
+        "png": "dist/png/KU-36.png"
+      }
+    },
+    {
+      "id": "KU-37",
+      "number": 37,
+      "suit": "speech",
+      "rank": "J",
+      "title": "Its own pull request",
+      "kind": "reviewer",
+      "question": "Which part of this could be its own pull request?",
+      "why": "Two small reviews find more than one large one.",
+      "good": "The rename in 31 files. It changes nothing and hides the four lines that do.",
+      "weak": "They are all related.",
+      "alt": "KU Cards KU-37, J of the Speech suit: Its own pull request. Which part of this could be its own pull request? For the reviewer to ask. Picture: A cake on its stand with one slice missing.",
+      "source": "cards/37-its-own-pull-request.md",
+      "files": {
+        "svg": "dist/svg/KU-37.svg",
+        "png": "dist/png/KU-37.png"
+      }
+    },
+    {
+      "id": "KU-38",
+      "number": 38,
+      "suit": "speech",
+      "rank": "Q",
+      "title": "Not covered",
+      "kind": "reviewer",
+      "question": "What do the tests not cover?",
+      "why": "Coverage tells you which lines ran, not which mistakes would be caught.",
+      "good": "Two people editing the same record. The tests only ever use one.",
+      "weak": "Coverage is 94 percent.",
+      "alt": "KU Cards KU-38, Q of the Speech suit: Not covered. What do the tests not cover? For the reviewer to ask. Picture: An open umbrella with one panel missing.",
+      "source": "cards/38-not-covered.md",
+      "files": {
+        "svg": "dist/svg/KU-38.svg",
+        "png": "dist/png/KU-38.png"
+      }
+    },
+    {
+      "id": "KU-39",
+      "number": 39,
+      "suit": "speech",
+      "rank": "K",
+      "title": "Want it undone",
+      "kind": "reviewer",
+      "question": "What would make you want to undo this?",
+      "why": "Decide while it is still easy to say.",
+      "good": "If the error rate on checkout passes one percent in the first hour.",
+      "weak": "I do not expect problems.",
+      "alt": "KU Cards KU-39, K of the Speech suit: Want it undone. What would make you want to undo this? For the reviewer to ask. Picture: A champagne bottle. The cork is already gone.",
+      "source": "cards/39-want-it-undone.md",
+      "files": {
+        "svg": "dist/svg/KU-39.svg",
+        "png": "dist/png/KU-39.png"
+      }
+    },
+    {
+      "id": "KU-40",
+      "number": 40,
+      "suit": "moon",
+      "rank": "A",
+      "title": "3 a.m.",
+      "kind": "release",
+      "question": "If this breaks at 3 a.m., what do you check first?",
+      "why": "Whoever is on call will not have today's context.",
+      "good": "The `import_runs` table. If the newest row has no end time, the job died half way and is safe to run again.",
+      "weak": "Check the logs.",
+      "alt": "KU Cards KU-40, A of the Moon suit: 3 a.m. If this breaks at 3 a.m., what do you check first? Before it ships. Picture: A candle in its holder at night, without its flame.",
+      "source": "cards/40-three-in-the-morning.md",
+      "files": {
+        "svg": "dist/svg/KU-40.svg",
+        "png": "dist/png/KU-40.png"
+      }
+    },
+    {
+      "id": "KU-41",
+      "number": 41,
+      "suit": "moon",
+      "rank": "2",
+      "title": "Know that it works",
+      "kind": "release",
+      "question": "How will you know that it works?",
+      "why": "No complaints is not the same as working.",
+      "good": "Sign-ups per hour should stay above forty. The chart is on the team dashboard.",
+      "weak": "We will monitor it.",
+      "alt": "KU Cards KU-41, 2 of the Moon suit: Know that it works. How will you know that it works? Before it ships. Picture: A lighthouse without its light.",
+      "source": "cards/41-know-it-works.md",
+      "files": {
+        "svg": "dist/svg/KU-41.svg",
+        "png": "dist/png/KU-41.png"
+      }
+    },
+    {
+      "id": "KU-42",
+      "number": 42,
+      "suit": "moon",
+      "rank": "3",
+      "title": "The way back",
+      "kind": "release",
+      "question": "How do you go back, and have you tried it?",
+      "why": "A way back that nobody has walked is a hope.",
+      "good": "Redeploy the previous version. The new column stays and does no harm. I tried it once on staging.",
+      "weak": "We can always revert.",
+      "alt": "KU Cards KU-42, 3 of the Moon suit: The way back. How do you go back, and have you tried it? Before it ships. Picture: A lifebelt with one part missing.",
+      "source": "cards/42-the-way-back.md",
+      "files": {
+        "svg": "dist/svg/KU-42.svg",
+        "png": "dist/png/KU-42.png"
+      }
+    },
+    {
+      "id": "KU-43",
+      "number": 43,
+      "suit": "moon",
+      "rank": "4",
+      "title": "Who to tell",
+      "kind": "release",
+      "question": "Who has to hear about this before it goes live?",
+      "why": "Support learns about it either from you or from a customer.",
+      "good": "Support, because the invoice looks different. I have not told them yet.",
+      "weak": "It is in the release notes.",
+      "alt": "KU Cards KU-43, 4 of the Moon suit: Who to tell. Who has to hear about this before it goes live? Before it ships. Picture: A speaking trumpet without its mouthpiece.",
+      "source": "cards/43-who-to-tell.md",
+      "files": {
+        "svg": "dist/svg/KU-43.svg",
+        "png": "dist/png/KU-43.png"
+      }
+    },
+    {
+      "id": "KU-44",
+      "number": 44,
+      "suit": "moon",
+      "rank": "5",
+      "title": "The bill",
+      "kind": "release",
+      "question": "What does this cost on a busy day?",
+      "why": "Cloud bills are paid for the peak, not for the demo.",
+      "good": "Each report calls the model twice, about three cents. A busy Monday has 2,000 reports, so sixty euros.",
+      "weak": "It is cheap.",
+      "alt": "KU Cards KU-44, 5 of the Moon suit: The bill. What does this cost on a busy day? Before it ships. Picture: Stacks of coins. One coin is only its shape.",
+      "source": "cards/44-the-bill.md",
+      "files": {
+        "svg": "dist/svg/KU-44.svg",
+        "png": "dist/png/KU-44.png"
+      }
+    },
+    {
+      "id": "KU-45",
+      "number": 45,
+      "suit": "moon",
+      "rank": "6",
+      "title": "Whose data",
+      "kind": "release",
+      "question": "Whose data does this touch, and do they know?",
+      "why": "The people in the table are not in the room.",
+      "good": "It sends the customer's email address to the shipping partner. The privacy notice does not mention that partner yet.",
+      "weak": "Only internal data.",
+      "alt": "KU Cards KU-45, 6 of the Moon suit: Whose data. Whose data does this touch, and do they know? Before it ships. Picture: A padlock without its shackle.",
+      "source": "cards/45-whose-data.md",
+      "files": {
+        "svg": "dist/svg/KU-45.svg",
+        "png": "dist/png/KU-45.png"
+      }
+    },
+    {
+      "id": "KU-46",
+      "number": 46,
+      "suit": "moon",
+      "rank": "7",
+      "title": "The right order",
+      "kind": "release",
+      "question": "What has to happen first, and what if it does not?",
+      "why": "Steps that live in someone's head are done in the wrong order once.",
+      "good": "The migration must run before the deploy. If it does not, every write to `orders` fails.",
+      "weak": "Just deploy as usual.",
+      "alt": "KU Cards KU-46, 7 of the Moon suit: The right order. What has to happen first, and what if it does not? Before it ships. Picture: A row of dominoes. One of them is only its shape.",
+      "source": "cards/46-right-order.md",
+      "files": {
+        "svg": "dist/svg/KU-46.svg",
+        "png": "dist/png/KU-46.png"
+      }
+    },
+    {
+      "id": "KU-47",
+      "number": 47,
+      "suit": "moon",
+      "rank": "8",
+      "title": "While it ships",
+      "kind": "release",
+      "question": "What stops working while this goes out?",
+      "why": "Users do not know that it is only for a minute.",
+      "good": "Uploads fail for about forty seconds while the workers restart. We ship at seven in the morning.",
+      "weak": "It is a rolling release.",
+      "alt": "KU Cards KU-47, 8 of the Moon suit: While it ships. What stops working while this goes out? Before it ships. Picture: A traffic signal with one lamp missing.",
+      "source": "cards/47-while-it-ships.md",
+      "files": {
+        "svg": "dist/svg/KU-47.svg",
+        "png": "dist/png/KU-47.png"
+      }
+    },
+    {
+      "id": "KU-48",
+      "number": 48,
+      "suit": "moon",
+      "rank": "9",
+      "title": "Which alarm",
+      "kind": "release",
+      "question": "Which alarm goes off if this fails?",
+      "why": "If a customer is your alarm, you have the wrong alarm.",
+      "good": "None yet. The job can stop and nobody would notice until the Friday report.",
+      "weak": "We have alerting.",
+      "alt": "KU Cards KU-48, 9 of the Moon suit: Which alarm. Which alarm goes off if this fails? Before it ships. Picture: An alarm clock with one of its two bells missing.",
+      "source": "cards/48-which-alarm.md",
+      "files": {
+        "svg": "dist/svg/KU-48.svg",
+        "png": "dist/png/KU-48.png"
+      }
+    },
+    {
+      "id": "KU-49",
+      "number": 49,
+      "suit": "moon",
+      "rank": "10",
+      "title": "Tomorrow morning",
+      "kind": "release",
+      "question": "What will you look at first tomorrow morning?",
+      "why": "The first day is when a mistake is still small.",
+      "good": "The queue length at nine, when the shops open. Normal is under two hundred.",
+      "weak": "I will keep an eye on it.",
+      "alt": "KU Cards KU-49, 10 of the Moon suit: Tomorrow morning. What will you look at first tomorrow morning? Before it ships. Picture: Opera glasses with one lens missing.",
+      "source": "cards/49-tomorrow-morning.md",
+      "files": {
+        "svg": "dist/svg/KU-49.svg",
+        "png": "dist/png/KU-49.png"
+      }
+    },
+    {
+      "id": "KU-50",
+      "number": 50,
+      "suit": "moon",
+      "rank": "J",
+      "title": "A promise",
+      "kind": "release",
+      "question": "What did you promise, and to whom?",
+      "why": "A deadline that was said out loud is part of the design.",
+      "good": "Sales told one client it would export to Excel by Friday. It exports to CSV.",
+      "weak": "Nothing specific.",
+      "alt": "KU Cards KU-50, J of the Moon suit: A promise. What did you promise, and to whom? Before it ships. Picture: A ring box, open. The ring is only its shape.",
+      "source": "cards/50-a-promise.md",
+      "files": {
+        "svg": "dist/svg/KU-50.svg",
+        "png": "dist/png/KU-50.png"
+      }
+    },
+    {
+      "id": "KU-51",
+      "number": 51,
+      "suit": "moon",
+      "rank": "Q",
+      "title": "In a year",
+      "kind": "release",
+      "question": "What will this look like in a year?",
+      "why": "Everything temporary that works becomes permanent.",
+      "good": "The table grows by a million rows a month and nothing ever deletes them.",
+      "weak": "We will improve it.",
+      "alt": "KU Cards KU-51, Q of the Moon suit: In a year. What will this look like in a year? Before it ships. Picture: A terracotta pot. The plant is only its shape.",
+      "source": "cards/51-in-a-year.md",
+      "files": {
+        "svg": "dist/svg/KU-51.svg",
+        "png": "dist/png/KU-51.png"
+      }
+    },
+    {
+      "id": "KU-52",
+      "number": 52,
+      "suit": "moon",
+      "rank": "K",
+      "title": "Who owns it",
+      "kind": "release",
+      "question": "Who owns this after today?",
+      "why": "What everybody owns, nobody looks after.",
+      "good": "The billing team, starting on Monday. Ana has agreed.",
+      "weak": "The team.",
+      "alt": "KU Cards KU-52, K of the Moon suit: Who owns it. Who owns this after today? Before it ships. Picture: A crown with its largest stone missing.",
+      "source": "cards/52-who-owns-it.md",
+      "files": {
+        "svg": "dist/svg/KU-52.svg",
+        "png": "dist/png/KU-52.png"
+      }
+    }
+  ],
+  "back": {
+    "alt": "Back of KU Cards. A rosette of fifty-two engraved petals on near-black, one for each card, in four rings, one for each suit. One petal is blank.",
+    "files": {
+      "svg": "dist/svg/back.svg",
+      "png": "dist/png/back.png"
+    }
+  }
+}

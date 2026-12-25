@@ -1,0 +1,126 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Settings for ku-cards-gate (.github/ku-cards.json)",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "cards": {
+      "description": "Turn cards off, or require one that is otherwise only asked sometimes.",
+      "type": "object",
+      "additionalProperties": {
+        "enum": [
+          "on",
+          "off",
+          "required"
+        ]
+      }
+    },
+    "custom": {
+      "description": "Cards of your own. With paths, a card is asked when a changed file matches. Without, it is asked every time.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "title",
+          "question"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[A-Za-z][A-Za-z0-9]*-\\d{1,4}$"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "question": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "paths": {
+            "$ref": "#/$defs/texts",
+            "minItems": 1
+          },
+          "nothing": {
+            "description": "Accept a bare \"nothing\" as an answer.",
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    "ignore": {
+      "description": "Paths the gate does not look at. Supports **, * and ?.",
+      "$ref": "#/$defs/texts"
+    },
+    "only": {
+      "description": "Check only pull requests with one of these labels or authors.",
+      "$ref": "#/$defs/filter"
+    },
+    "skip": {
+      "description": "Never check pull requests with one of these labels or authors.",
+      "$ref": "#/$defs/filter"
+    },
+    "images": {
+      "description": "Show pictures of the open cards in the comment.",
+      "type": "boolean"
+    },
+    "release": {
+      "description": "When a pull request counts as a release. Without cards, one card for releases is suggested. With cards, these are required.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "branches": {
+          "description": "Base branches, such as production or release/*.",
+          "$ref": "#/$defs/texts"
+        },
+        "labels": {
+          "$ref": "#/$defs/texts"
+        },
+        "cards": {
+          "description": "Numbers of cards of the kind release.",
+          "$ref": "#/$defs/texts"
+        }
+      },
+      "anyOf": [
+        {
+          "required": [
+            "branches"
+          ]
+        },
+        {
+          "required": [
+            "labels"
+          ]
+        }
+      ]
+    }
+  },
+  "$defs": {
+    "texts": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "filter": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "labels": {
+          "$ref": "#/$defs/texts"
+        },
+        "authors": {
+          "$ref": "#/$defs/texts"
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,146 @@
+// The few GitHub API calls the gate needs. It talks to no other host.
+
+import { isObject, parseListedFiles } from "../domain/event.mjs";
+
+/** @typedef {import("../../types/index.d.ts").Api} Api */
+/** @typedef {import("../../types/index.d.ts").ListedFile} ListedFile */
+
+export class ApiError extends Error {
+  /** @param {string} message @param {number} status HTTP status, or 0 when there was no answer */
+  constructor(message, status) {
+    super(message);
+    this.status = status;
+  }
+}
+
+export const MAX_FILES = 3000; // GitHub lists no more than this for one pull request
+const MAX_BYTES = 5_000_000;
+const PER_PAGE = 100;
+const MAX_COMMENT_PAGES = 50;
+
+/** @param {number} ms @returns {Promise<void>} */
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** Seconds from a "retry-after" header, or a growing pause. @param {Response | undefined} response @param {number} attempt */
+const pause = (response, attempt) => {
+  const asked = Number(response?.headers.get("retry-after"));
+  return Math.min(asked > 0 ? asked * 1000 : 1000 * 2 ** (attempt - 1), 30_000);
+};
+
+/**
+ * @param {{ url: string, token: string, repo: string, fetch?: typeof globalThis.fetch, wait?: (ms: number) => Promise<void> }} options
+ * @returns {Api}
+ */
+export const createApi = ({ url, token, repo, fetch = globalThis.fetch, wait = sleep }) => {
+  /**
+   * @param {string} method
+   * @param {string} path
+   * @param {{ body?: unknown, accept?: string }} [options]
+   */
+  const call = async (method, path, { body, accept = "application/vnd.github+json" } = {}) => {
+    const tries = method === "POST" ? 1 : 3; // a repeated POST could leave two comments
+    for (let attempt = 1; ; attempt += 1) {
+      /** @type {Response | undefined} */
+      let response;
+      let problem;
+      try {
+        response = await fetch(`${url}${path}`, {
+          method,
+          headers: {
+            accept,
+            authorization: `Bearer ${token}`,
+            "x-github-api-version": "2022-11-28",
+            "user-agent": "ku-cards-gate",
+            ...(body ? { "content-type": "application/json" } : {}),
+          },
+          body: body ? JSON.stringify(body) : undefined,
+          signal: AbortSignal.timeout(20_000),
+        });
+        if (response.ok) return response;
+        problem = new ApiError(
+          `GitHub answered ${response.status} to ${method} ${path.split("?")[0]}`,
+          response.status,
+        );
+        await response.body?.cancel();
+      } catch (error) {
+        problem = new ApiError(`GitHub could not be reached (${error instanceof Error ? error.name : "unknown"})`, 0);
+      }
+      const { status } = problem;
+      const limited = status === 429 || (status === 403 && response?.headers.get("x-ratelimit-remaining") === "0");
+      const worthRepeating = status === 0 || status >= 500 || limited;
+      if (attempt >= tries || !worthRepeating) throw problem;
+      await wait(pause(response, attempt));
+    }
+  };
+
+  const base = `/repos/${repo}`;
+  /** @param {string} path @returns {Promise<unknown>} */
+  const get = async (path) => (await call("GET", `${base}${path}`)).json();
+
+  /** @type {Api["raw"]} */
+  const raw = async (path, ref) => {
+    const encoded = path.split("/").map(encodeURIComponent).join("/");
+    const response = await call("GET", `${base}/contents/${encoded}?ref=${encodeURIComponent(ref)}`, {
+      accept: "application/vnd.github.raw+json",
+    });
+    const bytes = Buffer.from(await response.arrayBuffer());
+    if (bytes.length > MAX_BYTES) throw new ApiError(`${path} is too large to read`, 0);
+    return bytes.includes(0) ? "" : bytes.toString("utf8"); // binary files have no lines
+  };
+
+  return {
+    raw,
+
+    /** File text at a commit, or null when there is no such file. */
+    async optional(path, ref) {
+      try {
+        return await raw(path, ref);
+      } catch (error) {
+        if (error instanceof ApiError && error.status === 404) return null;
+        throw error;
+      }
+    },
+
+    async changedFiles(number) {
+      const pr = await get(`/pulls/${number}`);
+      const count = isObject(pr) ? pr.changed_files : undefined;
+      if (typeof count !== "number") throw new ApiError("GitHub did not say how many files changed", 0);
+      return count;
+    },
+
+    async files(number) {
+      /** @type {ListedFile[]} */
+      const all = [];
+      for (let page = 1; all.length < MAX_FILES; page += 1) {
+        const some = parseListedFiles(await get(`/pulls/${number}/files?per_page=${PER_PAGE}&page=${page}`));
+        all.push(...some);
+        if (some.length < PER_PAGE) break;
+      }
+      return all;
+    },
+
+    /** Our own comment: posted by a bot and starting with the marker. A person can copy the marker, but not both. */
+    async findComment(number, marker) {
+      for (let page = 1; page <= MAX_COMMENT_PAGES; page += 1) {
+        const some = await get(`/issues/${number}/comments?per_page=${PER_PAGE}&page=${page}`);
+        if (!Array.isArray(some)) throw new ApiError("GitHub sent something other than a list of comments", 0);
+        for (const c of some.filter(isObject)) {
+          const { id, body, user } = c;
+          const isBot = isObject(user) && user.type === "Bot";
+          if (isBot && typeof id === "number" && typeof body === "string" && body.startsWith(marker))
+            return { id, body };
+        }
+        if (some.length < PER_PAGE) return null;
+      }
+      return null;
+    },
+
+    async createComment(number, body) {
+      await call("POST", `${base}/issues/${number}/comments`, { body: { body } });
+    },
+
+    async updateComment(id, body) {
+      await call("PATCH", `${base}/issues/comments/${id}`, { body: { body } });
+    },
+  };
+};

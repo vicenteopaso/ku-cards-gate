@@ -1,0 +1,22 @@
+coverage/
+pnpm-lock.yaml
+# byte for byte as published by ku-cards
+vendor/
+# Markdown is partly written by scripts/generate.mjs and scripts/examples.mjs, which compare it byte for byte
+*.md
+examples/
+# kept as they are in web-app-sdd-template, so that updates from there stay easy to compare
+scripts/check-*.mjs
+scripts/init-template.mjs
+scripts/scan-secrets.mjs
+scripts/__tests__/
+sdd.schema.json
+.github/ISSUE_TEMPLATE/
+.github/actions/
+.github/labels.yml
+.github/release-drafter.yml
+.github/workflows/codeql.yml
+.github/workflows/pr-checks.yml
+.github/workflows/release-drafter.yml
+.github/workflows/security-audit.yml
+.github/workflows/sync-labels.yml

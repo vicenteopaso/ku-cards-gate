@@ -1,0 +1,208 @@
+// One run of the gate: read the settings and the diff, judge, report.
+
+import { ConfigError, parseConfig, reasonToSkip } from "../domain/config.mjs";
+import { borrowed, copyrightHolders } from "../domain/detect/borrowed.mjs";
+import { env, namesInDotenv } from "../domain/detect/env.mjs";
+import { matchesAny, readFiles } from "../domain/diff.mjs";
+import { judge } from "../domain/judge.mjs";
+import { oneLine } from "../domain/text.mjs";
+import { ApiError, MAX_FILES } from "../infra/github.mjs";
+import { failureMessage, MARKER, renderComment, renderNotChecked } from "../ui/comment.mjs";
+
+/** @typedef {import("../../types/index.d.ts").Api} Api */
+/** @typedef {import("../../types/index.d.ts").ChangedFile} ChangedFile */
+/** @typedef {import("../../types/index.d.ts").Config} Config */
+/** @typedef {import("../../types/index.d.ts").Deck} Deck */
+/** @typedef {import("../../types/index.d.ts").GateEvent} GateEvent */
+/** @typedef {import("../../types/index.d.ts").ListedFile} ListedFile */
+/** @typedef {import("../../types/index.d.ts").Mode} Mode */
+/** @typedef {import("../../types/index.d.ts").Outcome} Outcome */
+/** @typedef {import("../../types/index.d.ts").PullRequest} PullRequest */
+/** @typedef {import("../../types/index.d.ts").Reporter} Reporter */
+
+const TITLE = "Known unknowns";
+
+/** Something kept the gate from doing its job. It never counts as a pass. */
+class NotChecked extends Error {}
+
+/** @param {unknown} error */
+const messageOf = (error) => (error instanceof Error ? error.message : String(error));
+
+/** @param {Api} api @param {PullRequest} pr @param {string} path @param {Deck} deck */
+const readConfig = async (api, pr, path, deck) => {
+  try {
+    // from the base branch, so a pull request cannot loosen its own gate
+    return parseConfig(await api.optional(path, pr.baseSha), deck);
+  } catch (error) {
+    throw new NotChecked(
+      error instanceof ConfigError
+        ? `There is a mistake in ${path}: ${error.message}.`
+        : `The settings in ${path} could not be read. ${messageOf(error)}.`,
+    );
+  }
+};
+
+/** @param {Api} api @param {PullRequest} pr */
+const listFiles = async (api, pr) => {
+  let listed;
+  let expected = pr.changedFiles;
+  try {
+    listed = await api.files(pr.number);
+    // the event may be older than the list, so ask again before calling it incomplete
+    if (listed.length !== expected) expected = await api.changedFiles(pr.number);
+  } catch (error) {
+    throw new NotChecked(`The diff could not be read. ${messageOf(error)}.`);
+  }
+  if (listed.length >= expected) return listed;
+  throw new NotChecked(
+    expected > MAX_FILES
+      ? `This pull request changes ${expected} files and GitHub lists only the first ${MAX_FILES}. Split it, or skip it with a label.`
+      : `GitHub listed ${listed.length} of ${expected} changed files.`,
+  );
+};
+
+/** @param {Api} api @param {PullRequest} pr @param {Config} config @param {ListedFile[]} listed */
+const readDiff = async (api, pr, config, listed) => {
+  const { files, unread, generated } = await readFiles(listed, {
+    ignore: config.ignore,
+    readBothSides: async (f) => ({
+      before: f.status === "added" ? "" : await api.raw(f.previousFilename ?? f.filename, pr.baseSha),
+      after: f.status === "removed" ? "" : await api.raw(f.filename, pr.headSha),
+    }),
+  });
+  if (!unread.length) return { files, generated };
+  const more = unread.length > 5 ? ` and ${unread.length - 5} more` : "";
+  throw new NotChecked(
+    `GitHub gave no readable diff for ${unread.slice(0, 5).join(", ")}${more}. If nobody needs to be asked about these files, add them to "ignore" in the settings.`,
+  );
+};
+
+/**
+ * Variables that the base branch already lists. If a file cannot be read, it counts
+ * as absent: the gate then asks once too often, not once too little.
+ *
+ * @param {Api} api @param {PullRequest} pr @param {ChangedFile[]} files
+ */
+const readKnownVariables = async (api, pr, files) => {
+  if (!env(files).length) return [];
+  const names = [];
+  for (const path of [".env.example", ".env.sample", ".env.template"]) {
+    names.push(...namesInDotenv((await api.optional(path, pr.baseSha).catch(() => null)) ?? ""));
+  }
+  return names;
+};
+
+/**
+ * Whose code this repository is, according to its licence. The same rule applies: not
+ * readable counts as absent.
+ *
+ * @param {Api} api @param {PullRequest} pr @param {ChangedFile[]} files @param {string | undefined} owner
+ */
+const readHolders = async (api, pr, files, owner) => {
+  if (!borrowed(files, { owner }).length) return [];
+  const names = [];
+  for (const path of ["LICENSE", "LICENSE.md", "LICENSE.txt", "LICENCE", "COPYING", "NOTICE"]) {
+    names.push(...copyrightHolders((await api.optional(path, pr.baseSha).catch(() => null)) ?? ""));
+  }
+  return names;
+};
+
+/**
+ * Post the comment, or replace the one from last time.
+ *
+ * @param {Api} api @param {number} number @param {string} body
+ * @returns {Promise<string | null>} why it could not, or null
+ */
+const publish = async (api, number, body) => {
+  try {
+    const own = await api.findComment(number, MARKER);
+    if (!own) await api.createComment(number, body);
+    else if (own.body.trim() !== body.trim()) await api.updateComment(own.id, body);
+    return null;
+  } catch (error) {
+    const refused = error instanceof ApiError && [401, 403, 404].includes(error.status);
+    return refused
+      ? "The token may not comment here, which is normal for a pull request from a fork."
+      : `${messageOf(error)}.`;
+  }
+};
+
+/** @param {ListedFile} f */
+const bothNames = (f) => [f.filename, f.previousFilename ?? f.filename];
+
+/**
+ * @param {{ event: GateEvent, api: Api, deck: Deck, mode: Mode, configPath: string, workflowPath: string, say: Reporter }} input
+ * @returns {Promise<Outcome>}
+ */
+export const run = async ({ event, api, deck, mode, configPath, workflowPath, say }) => {
+  const pr = event.pullRequest;
+  if (!pr) {
+    if (event.name === "merge_group") {
+      say.notice(TITLE, "Nothing to do in a merge queue: the answers were checked on the pull request.");
+      return { result: "skipped", open: [], summary: "", failed: false };
+    }
+    say.error(TITLE, `The gate runs on pull_request events, not on ${oneLine(event.name) || "this one"}.`);
+    return { result: "error", open: [], summary: "", failed: true };
+  }
+  const block = mode === "block";
+  /** @param {string} why @returns {Outcome} */
+  const skip = (why) => {
+    say.notice(TITLE, `Not checked: ${oneLine(why, 200)}.`);
+    return { result: "skipped", open: [], summary: "", failed: false };
+  };
+
+  try {
+    const config = await readConfig(api, pr, configPath, deck);
+    const reason = reasonToSkip(config, pr);
+    if (reason) return skip(reason);
+    const listed = await listFiles(api, pr);
+    if (listed.length && listed.every((f) => bothNames(f).every((path) => matchesAny(path, config.ignore)))) {
+      return skip("the settings ignore every file in this pull request");
+    }
+    const { files, generated } = await readDiff(api, pr, config, listed);
+    const { owner } = event;
+    const knownVariables = await readKnownVariables(api, pr, files);
+    const holders = await readHolders(api, pr, files, owner);
+    const result = judge({
+      deck,
+      config,
+      files,
+      body: pr.body,
+      number: pr.number,
+      baseBranch: pr.baseBranch,
+      labels: pr.labels,
+      context: { owner, knownVariables, holders, generated },
+    });
+
+    const paths = listed.flatMap(bothNames);
+    const notes = [];
+    if (paths.includes(configPath))
+      notes.push("this pull request changes the settings of this check. They count after the merge.");
+    if (paths.includes(workflowPath)) notes.push("this pull request changes the workflow that runs this check.");
+    const summary = renderComment({ deck, config, result, mode, notes });
+
+    const problem = await publish(api, pr.number, summary);
+    if (problem) say.notice(TITLE, `No comment was posted. ${problem} The same text is in the job summary.`);
+    for (const row of result.open) say[block ? "error" : "warning"](TITLE, failureMessage(row));
+    const open = result.open.map((r) => r.card.id);
+    if (!open.length) say.notice(TITLE, "Every question has an answer.");
+    return {
+      result: !open.length ? "pass" : block ? "fail" : "advise",
+      open,
+      summary,
+      failed: block && open.length > 0,
+    };
+  } catch (error) {
+    // an unexpected error is described in the log only: the comment may be public
+    const expected = error instanceof NotChecked;
+    const reason = expected ? error.message : `The gate itself failed. ${messageOf(error)}`;
+    const summary = renderNotChecked({
+      deck,
+      reason: expected ? reason : "The gate itself failed. The log of the check says more.",
+    });
+    const problem = await publish(api, pr.number, summary);
+    if (problem) say.notice(TITLE, `No comment was posted. ${problem} The same text is in the job summary.`);
+    say[block ? "error" : "warning"](TITLE, `Not checked. ${oneLine(reason, 400)}`);
+    return { result: "error", open: [], summary, failed: block };
+  }
+};

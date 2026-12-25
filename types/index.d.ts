@@ -1,0 +1,177 @@
+// The shapes that the modules in src/ share. Types only: nothing here runs.
+
+export interface Line {
+  type: "+" | "-" | " " | "@";
+  /** Line number in the new file, or in the old one for removed lines. */
+  n: number;
+  text: string;
+}
+
+export interface ChangedFile {
+  path: string;
+  previousPath?: string;
+  status: string;
+  base: string;
+  ext: string;
+  lines: Line[];
+  added: Line[];
+  removed: Line[];
+}
+
+/** One entry of GitHub's "list pull request files", checked. */
+export interface ListedFile {
+  filename: string;
+  previousFilename?: string;
+  status: string;
+  additions: number;
+  deletions: number;
+  patch?: string;
+}
+
+/** Something the diff does that a card asks about. */
+export interface Finding {
+  /** Verb for a sentence: "the diff ADDS date-fns". */
+  does: string;
+  name: string;
+  path: string;
+  line?: number;
+  /** Any of these in an answer counts as naming the finding. */
+  terms: string[];
+  /** Do not accept a term inside a longer hyphenated word. */
+  exact?: boolean;
+}
+
+export interface DetectContext {
+  /** Owner of the repository. Their own packages and actions are not "someone else's". */
+  owner?: string;
+  /** Environment variables that the base branch already lists. */
+  knownVariables?: string[];
+  /** Copyright holders in the licence file of the base branch. Their code is not borrowed. */
+  holders?: string[];
+  /** Files that nobody reads, such as vendored or minified ones. */
+  generated?: { path: string; status: string }[];
+  /** What the detectors before this one found, by trigger. */
+  found?: Record<string, Finding[]>;
+}
+
+export type Detector = (files: ChangedFile[], ctx?: DetectContext) => Finding[];
+
+export interface Card {
+  id: string;
+  title: string;
+  question: string;
+  /** "triggered", "always", "author", "reviewer", "release", or "custom" for a card from the settings. */
+  kind: string;
+  number?: number;
+  trigger?: string;
+  /** "accepted" when a bare "nothing" is a fair answer. */
+  nothing?: string;
+  good?: string;
+  weak?: string;
+  source?: string;
+  files?: { png: string };
+  /** Custom cards only. */
+  paths?: string[];
+}
+
+export interface Deck {
+  name: string;
+  longName: string;
+  prefix: string;
+  version: string;
+  author: string;
+  repository: string;
+  tag: string;
+  licence: { id: string; name: string };
+  cards: Card[];
+}
+
+export interface Filter {
+  labels: string[];
+  authors: string[];
+}
+
+export interface Config {
+  cards: Record<string, string>;
+  custom: Card[];
+  ignore: string[];
+  only: Filter;
+  skip: Filter;
+  images: boolean;
+  /** When the cards of kind "release" come into play, and which of them are required then. */
+  release: { branches: string[]; labels: string[]; cards: string[] };
+}
+
+export type AnswerKind = "empty" | "placeholder" | "copied" | "nothing" | "vague" | "text";
+export type Status = "answered" | "missing" | "placeholder" | "copied" | "vague" | "contradicted" | "unnamed";
+
+export interface Row {
+  card: Card;
+  answer?: string;
+  findings: Finding[];
+  status: Status;
+  /** The answer is a bare "nothing", and that is fine. */
+  nothing?: boolean;
+  /** What the answer leaves out or contradicts. */
+  unnamed?: Finding[];
+}
+
+export interface Judgement {
+  answered: Row[];
+  open: Row[];
+  /** A question for the reviewer to ask. */
+  suggestion?: Card;
+  /** A question to ask before a release. */
+  beforeRelease?: Card;
+}
+
+export type Mode = "block" | "advise";
+
+/** The parts of the webhook payload that the gate uses, checked. */
+export interface PullRequest {
+  number: number;
+  body: string;
+  author: string;
+  labels: string[];
+  changedFiles: number;
+  baseBranch: string;
+  baseSha: string;
+  headSha: string;
+}
+
+export interface GateEvent {
+  name: string;
+  owner?: string;
+  pullRequest?: PullRequest;
+}
+
+export interface Comment {
+  id: number;
+  body: string;
+}
+
+export interface Api {
+  raw(path: string, ref: string): Promise<string>;
+  optional(path: string, ref: string): Promise<string | null>;
+  changedFiles(number: number): Promise<number>;
+  files(number: number): Promise<ListedFile[]>;
+  findComment(number: number, marker: string): Promise<Comment | null>;
+  createComment(number: number, body: string): Promise<void>;
+  updateComment(id: number, body: string): Promise<void>;
+}
+
+export type Say = (title: string, message: string) => void;
+
+export interface Reporter {
+  notice: Say;
+  warning: Say;
+  error: Say;
+}
+
+export interface Outcome {
+  result: "pass" | "fail" | "advise" | "skipped" | "error";
+  open: string[];
+  /** Markdown for the job summary, or "". */
+  summary: string;
+  failed: boolean;
+}
