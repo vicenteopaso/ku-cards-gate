@@ -52,8 +52,9 @@ Never rewrite an accepted ADR to change the decision. Write a new ADR that super
 | [0007](./0007-answers-name-the-diff.md) | An answer has to name what the diff contains | Proposed | 2026-12-24 |
 | [0008](./0008-read-through-the-api.md) | Read through the API, settings from the base branch | Proposed | 2026-12-24 |
 | [0009](./0009-vendor-the-cards.md) | Vendor the cards at a version, under their own licence | Proposed | 2026-12-24 |
+| [0010](./0010-a-large-deck-a-light-gate.md) | A large deck, a light gate | Proposed | 2026-12-25 |
 
-ADRs 0001 to 0003 come from the template and were decided there. ADRs 0004 to 0009 are `Proposed` until the owner has reviewed them.
+ADRs 0001 to 0003 come from the template and were decided there. ADRs 0004 to 0010 are `Proposed` until the owner has reviewed them.
 
 ## Resources
 

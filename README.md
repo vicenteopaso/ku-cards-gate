@@ -20,7 +20,7 @@ A confident guess that nobody flagged is harder to catch than a bug, because it 
 
 ## What the reviewer sees
 
-One comment, updated in place. This is what the gate really writes for a [sample pull request](./examples) with three good answers and three problems:
+One comment, updated in place. This is what the gate really writes for a [sample pull request](./examples) with three good answers and four open questions:
 
 <!-- example:start -->
 
@@ -119,6 +119,8 @@ Start with `mode: advise` if you want to see it work first. It comments and neve
 
 ## The cards
 
+The deck has 52 cards. A pull request sees few of them: these three every time, and one more for each thing the diff really does.
+
 <!-- cards:start -->
 
 | Card | Question | Asked |
@@ -141,6 +143,12 @@ Start with `mode: advise` if you want to see it work first. It comments and neve
 | KU-16 | What did you add that nobody asked for? | Every time |
 
 <!-- cards:end -->
+
+The other 36 are never required unless you say so:
+
+- **KU-17 to KU-26** are for the author, when they fit. An answer is shown to the reviewer. No answer is fine.
+- **KU-27 to KU-39** are for the reviewer. The comment suggests one, picked to suit the diff.
+- **KU-40 to KU-52** are for a release. They appear only when your settings say [what a release is](./docs/CONFIGURATION.md#questions-before-a-release).
 
 ## What counts as an answer
 

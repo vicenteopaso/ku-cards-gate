@@ -302,3 +302,30 @@ test("REQ-0006-08: an event that makes no sense stops the gate before it does an
   assert.match(r.stdout, /could not start: pull_request\.base\.sha is not a commit/);
   assert.equal(r.requests.length, 0);
 });
+
+test("REQ-0002-17: vendored files are not read, but the reviewer hears about them", async () => {
+  const files = [listed("vendor/jsdiff/diff.js", "+const secret = 'const SECRET_TEXT';", { status: "added" })];
+  const asked = await scene({ files }, { body: ALWAYS });
+  assert.equal(asked.output.open, "KU-13");
+  assert.match(asked.stdout, /KU-13 [^:]+: The diff adds vendor\/jsdiff\. There is no answer yet/);
+  assert.doesNotMatch(asked.comments[0].body, /SECRET_TEXT/);
+  const answered = await scene({ files }, { body: `${ALWAYS}\n### KU-13\nFrom jsdiff 5.2, BSD-3-Clause.` });
+  assert.equal(answered.code, 0, answered.stdout);
+});
+
+test("REQ-0002-17: the licence of the base branch says whose name is expected in a header", async () => {
+  const files = [listed("src/a.ts", "+// Copyright 2026 Jane Example", { status: "added" })];
+  const foreign = await scene({ files }, { body: ALWAYS });
+  assert.equal(foreign.output.open, "KU-13");
+  const contents = { "b:LICENSE": "MIT License\n\nCopyright (c) 2020 Jane Example\n" };
+  assert.equal((await scene({ files, contents }, { body: ALWAYS })).code, 0);
+  const own = { "a:LICENSE": contents["b:LICENSE"] };
+  assert.equal((await scene({ files, contents: own }, { body: ALWAYS })).output.open, "KU-13", "not the head branch");
+});
+
+test("REQ-0005-12: a pull request into a release branch has to answer the chosen card", async () => {
+  const settings = JSON.stringify({ release: { branches: ["production"], cards: ["KU-42"] } });
+  const options = { files: [source], contents: { "b:.github/ku-cards.json": settings } };
+  assert.equal((await scene(options, { body: ALWAYS })).code, 0);
+  assert.equal((await scene(options, { body: ALWAYS, pr: { base: "production" } })).output.open, "KU-42");
+});

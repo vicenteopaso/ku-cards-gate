@@ -26,7 +26,7 @@ Someone has to decide whether an answer is good enough. A model could judge whet
 
 ## Decision
 
-**Chosen option:** 1. The same pull request always gets the same result. That includes the question suggested to the reviewer, which depends on the number of the pull request.
+**Chosen option:** 1. The same pull request always gets the same result. That includes the question suggested to the reviewer, which depends on the files and the number of the pull request.
 
 ### Consequences
 

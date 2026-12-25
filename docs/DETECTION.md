@@ -6,6 +6,7 @@ The gate reads added and removed lines and compares them with simple patterns. I
 - [The cards the diff triggers](#the-cards-the-diff-triggers)
 - [When an answer names the right thing](#when-an-answer-names-the-right-thing)
 - [When "nothing" is contradicted](#when-nothing-is-contradicted)
+- [The question for the reviewer](#the-question-for-the-reviewer)
 - [Ways around it](#ways-around-it)
 - [How it was tried](#how-it-was-tried)
 
@@ -13,10 +14,10 @@ The gate reads added and removed lines and compares them with simple patterns. I
 
 Every changed file, except:
 
-- lock files, `node_modules/`, `vendor/`, `third_party/`, `dist/`, `.yarn/`, minified files, source maps and snapshots;
+- lock files, `node_modules/`, `vendor/`, `third_party/`, `dist/`, `.yarn/`, minified files, source maps and snapshots. KU-13 looks at the names of new ones, not at what is in them;
 - whatever you list under `ignore`.
 
-Lines longer than 2,000 characters are read up to that point. Files with tests are read only for KU-04 and for new dependencies. Documentation and examples (`docs/`, `examples/`, `*.md`) do not trigger KU-02, KU-03, KU-05 or KU-06.
+Lines longer than 2,000 characters are read up to that point. Files with tests are read only for KU-04 and for new dependencies. Documentation and examples (`docs/`, `examples/`, `*.md`) trigger only KU-01 and KU-04.
 
 **Large diffs.** GitHub leaves out the patch of a very large file. The gate then reads the file from both commits and compares the lines, up to 5 MB. If any file cannot be read, or the pull request changes more than 3,000 files (GitHub lists no more), the result is "Not checked", and in `block` mode the check fails.
 
@@ -61,7 +62,7 @@ Lines longer than 2,000 characters are read up to that point. Files with tests a
 
 **Not silencing:** a renamed or moved test, a deleted helper file, several tests merged into one with a table of cases, a skip in Go behind `testing.Short()`, a changed assertion.
 
-**Missed:** an early `return`, a weaker assertion in place of a strict one, one assertion of several that goes away, updated snapshots, a test excluded in the settings of the test runner, a lower coverage limit.
+**Missed:** an early `return`, a weaker assertion in place of a strict one, one assertion of several that goes away, updated snapshots, a test excluded in the settings of the test runner. A lower coverage limit is for KU-08.
 
 **False alarms to expect:** tests removed together with the feature they tested. A skip that depends on the platform.
 
@@ -85,6 +86,74 @@ Lines longer than 2,000 characters are read up to that point. Files with tests a
 
 **False alarms to expect:** a variable the repository already uses elsewhere and that no example file lists. Listing it there helps the next person too.
 
+### KU-07 Interface change
+
+**Detected:** a line that goes away or changes in an OpenAPI, Swagger or AsyncAPI description, a `.proto` file, a GraphQL schema or a JSON Schema; and in `package.json` a changed `main`, `module`, `types`, `bin` or `exports`.
+
+**Not a change for callers:** what is only added, descriptions, examples and versions, a mark that something is deprecated, a GraphQL argument that becomes optional, a union with one more member.
+
+**Missed:** **interfaces that are only in code**: routes, function signatures, message formats, the output of a command. Also APIs described in a file whose name and visible lines do not say what it is.
+
+**False alarms to expect:** lines that were only sorted anew over several hunks, or an API nobody uses yet.
+
+### KU-08 Pipeline change
+
+**Detected:** a step, trigger or `needs` that goes away or changes in GitHub Actions, GitLab, CircleCI, Azure, Bitbucket, Travis, Buildkite or a Jenkinsfile; a condition, a path filter or `allow_failure` on a step that was there; removed lines in Git hooks and pre-commit settings; `USER`, `HEALTHCHECK` and test steps that leave a Dockerfile; a removed script such as `lint` or `typecheck` in `package.json`; a lower coverage threshold, a lint rule turned `off`, `strict: false`.
+
+**Not weaker:** new steps, new versions of actions and hooks, the same command with one more option, workflows that only look after issues and labels. What KU-04 or KU-05 already asks about is not asked again.
+
+**Missed:** checks that are set outside the repository, such as branch rules; a script that keeps its name and does less; an inline `eslint-disable`.
+
+**False alarms to expect:** checks that move to another file, or a command that is replaced by an equal one.
+
+### KU-09 Deleted code
+
+**Detected:** a deleted source file, and a removed name that other code can use: `export` in JavaScript and TypeScript, capital letters in Go, `pub` in Rust, `public` types in Java, Kotlin and C#, names in Python's `__all__`.
+
+**Not deleted:** a file or name that turns up elsewhere in the diff, a rename (as many new names as lost ones in the file), private names, tests.
+
+**Missed:** methods in Java, Kotlin and C#, Python functions outside `__all__`, Ruby and PHP methods, deleted assets, routes, features that go away without a name going away.
+
+**False alarms to expect:** a name that was exported and used only in its own file.
+
+### KU-10 Swallowed error
+
+**Detected:** a new `catch`, `except`, `rescue` or `if err != nil` that does nothing or only writes a log line; `.catch(() => {})`; `_ = f()` in Go; `let _ = f()` in Rust; `|| true` and `set +e` in scripts, Dockerfiles and workflows.
+
+**Not swallowed:** errors that are thrown again, returned, shown or counted; cleaning up (`close`, `cancel`, `rm -f`); in Python a plain `pass` for an expected case such as `KeyError` or `ImportError`; `const x = await f().catch(() => null)`, because the next lines can look at `x`; a block that was only moved.
+
+**Missed:** a `catch` that returns a default, an error handled in another function that ignores it, blocks longer than the diff shows.
+
+**False alarms to expect:** an error that really does not matter. Saying so is a good answer.
+
+### KU-11 New limit or timeout
+
+**Detected:** a number set for a timeout, retries, a batch, page, chunk or pool size, connections, concurrency, workers, a rate limit, replicas, or memory (in YAML and Terraform), as a setting or in a call such as `AbortSignal.timeout(5000)`.
+
+**Not a limit:** timers of the interface such as a debounce or a toast, page sizes in a component, lengths of fields, settings of test runners, linters and workflows, a line that was only moved.
+
+**Missed:** limits with other names, numbers without a name, values that come from a variable or are calculated.
+
+**False alarms to expect:** small tools and scripts that never see load.
+
+### KU-12 Feature flag
+
+**Detected:** a key that is new to the diff in calls to LaunchDarkly, OpenFeature, Unleash, GrowthBook, PostHog, Statsig, Split, Flipper, django-waffle and .NET FeatureManagement; names such as `FEATURE_NEW_CHECKOUT` and `featureFlags.newCheckout`; new entries in a file called `feature-flags` or `flags`.
+
+**Missed:** flags of a home-made system with other names, plain settings such as `ENABLE_CACHE`, flags that are removed or change their default.
+
+**False alarms to expect:** a flag that the repository already uses in a file the diff does not touch.
+
+### KU-13 Borrowed code
+
+**Detected:** new files under `vendor/` or `third_party/`, new minified files, a new file whose header has a copyright line with another name, and comments such as "copied from" or "adapted from" with an address, or with a link to Stack Overflow or a gist.
+
+**Not borrowed:** folders that a package manager keeps (Go's `vendor/modules.txt`, Composer, Bundler), headers with the name of the repository's owner or of somebody in its licence file on the base branch.
+
+**Missed:** **code that was copied without saying so**, also by a model. No tool that reads one diff can see that. The question is still worth asking in a review.
+
+**False alarms to expect:** a header with the name of a team or a former company.
+
 ## When an answer names the right thing
 
 Upper and lower case do not matter, and only whole words count: `react` is not found in `react-dom`. These names are accepted:
@@ -97,6 +166,13 @@ Upper and lower case do not matter, and only whole words count: `react` is not f
 | KU-04 | the test, or its file |
 | KU-05 | the permission or role, a part of it such as `contents`, or the file |
 | KU-06 | the variable |
+| KU-07 | a field, type or path that changed, or the file |
+| KU-08 | a word from the step or setting, or the file |
+| KU-09 | the name, or the file |
+| KU-10 | the function whose failure is dropped, or the file |
+| KU-11 | the setting, also as separate words ("page size"), or the file |
+| KU-12 | the flag, or the file |
+| KU-13 | the folder, the holder of the copyright, the host or a part of the address, or the file |
 
 With one to five findings each has to be named. With more, five are enough.
 
@@ -115,12 +191,46 @@ The gate cannot know what the author assumed or what was asked for. No contradic
 
 "Nothing" in other languages is read as a normal answer.
 
+## The question for the reviewer
+
+Each comment suggests one card from KU-27 to KU-39. These rules look for one that suits the change:
+
+| The change | Suggested |
+| --- | --- |
+| has more than 30 files or 800 changed lines | KU-37, could a part be its own pull request? |
+| touches components, HTML or styles | KU-36, can someone use this without a mouse, or without seeing it? |
+| touches components | KU-35, what does it look like when it is empty, slow or broken? |
+| touches code and no test | KU-38, what do the tests not cover? |
+
+When several fit, the number of the pull request picks one of them. When none fits, it picks one of all thirteen. The same pull request gets the same question as long as its files stay the same.
+
 ## Ways around it
 
 The gate is a prompt for honest authors, not a lock against dishonest ones. Among the ways past it:
 
 - an answer that names the right thing and says something false or empty about it;
 - a change in a form the lists above miss;
-- a file under a folder that is not read, such as `dist/` or `vendor/`;
+- a file under a folder that is not read, such as `dist/` or `vendor/`. KU-13 asks where new vendored files come from, and nobody checks what is in them;
 - a pull request that removes the workflow. Make the check required, so that a missing check blocks the merge;
 - a label or author on your own `skip` list.
+
+## How it was tried
+
+The detectors ran on 662 recent commits of seven open source projects: hono, httpx, gin, documenso, saleor, jellyfin and mastodon. Merges and commits by bots were left out. In 84 of them (13 %) at least one card would have been asked: one card in 65, two in 10, and three or more in 9.
+
+| Card | Commits | | Card | Commits |
+| --- | --- | --- | --- | --- |
+| KU-01 | 6 | | KU-08 | 4 |
+| KU-02 | 31 | | KU-09 | 24 |
+| KU-03 | 2 | | KU-10 | 7 |
+| KU-04 | 20 | | KU-11 | 11 |
+| KU-05 | 1 | | KU-12 | 0 |
+| KU-06 | 10 | | KU-13 | 0 |
+| KU-07 | 2 | | | |
+
+Read this with care:
+
+- The rules were corrected on these same commits, so new projects will show more false alarms.
+- A pull request is often larger than a commit and gets more questions.
+- Nobody counted what was missed.
+- KU-12 and KU-13 found nothing here. They have only been tried on made-up diffs.

@@ -9,10 +9,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Added
 
 - The gate: finds the cards a diff triggers, checks the answers in the description, writes one comment, and fails or advises.
-- Detection of new dependencies, data changes, external services, silenced tests, permissions and environment variables.
+- Detection of new dependencies, data changes, external services, silenced tests, permissions, environment variables, changed interfaces, weaker pipelines, deleted code, swallowed errors, limits, feature flags and borrowed code.
+- Three questions every time, optional ones for the author, one suggestion for the reviewer that suits the diff, and cards for releases that stay away until a team says what a release is.
 - Settings to turn cards on or off, require more, add cards, ignore paths, and limit which pull requests are checked.
 - Governance after web-app-sdd-template: constitution, `sdd.yaml`, decision records, feature specs whose requirements are cited by tests, and guardrails in CI.
 - Templates: workflow, pull request template, and one instruction file for Claude Code, GitHub Copilot and Codex to point to.
-- KU Cards 0.1.0.
+- KU Cards 0.1.0, with 52 cards.
 
 This version has been tested against a local stand-in for the GitHub API. It has not run on GitHub yet.

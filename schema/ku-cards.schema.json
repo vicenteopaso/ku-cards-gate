@@ -11,11 +11,7 @@
       "description": "Turn cards off, or require one that is otherwise only asked sometimes.",
       "type": "object",
       "additionalProperties": {
-        "enum": [
-          "on",
-          "off",
-          "required"
-        ]
+        "enum": ["on", "off", "required"]
       }
     },
     "custom": {
@@ -24,11 +20,7 @@
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": [
-          "id",
-          "title",
-          "question"
-        ],
+        "required": ["id", "title", "question"],
         "properties": {
           "id": {
             "type": "string",
@@ -90,14 +82,10 @@
       },
       "anyOf": [
         {
-          "required": [
-            "branches"
-          ]
+          "required": ["branches"]
         },
         {
-          "required": [
-            "labels"
-          ]
+          "required": ["labels"]
         }
       ]
     }

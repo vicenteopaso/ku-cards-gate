@@ -87,6 +87,7 @@ src/
     diff.mjs              patches, globs, unread files
     event.mjs             checks for outside data
     judge.mjs             answers next to findings
+    suggest.mjs           which question to hand to the reviewer
     text.mjs              makes text safe
     detect/               one file for each trigger, and the contradictions
   infra/                GitHub API, runner, vendored cards
