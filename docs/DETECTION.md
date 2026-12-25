@@ -94,7 +94,7 @@ Lines longer than 2,000 characters are read up to that point. Files with tests a
 
 **Missed:** **interfaces that are only in code**: routes, function signatures, message formats, the output of a command. Also APIs described in a file whose name and visible lines do not say what it is.
 
-**False alarms to expect:** lines that were only sorted anew over several hunks, or an API nobody uses yet.
+**False alarms to expect:** a file that was only formatted or sorted anew, or an API nobody uses yet.
 
 ### KU-08 Pipeline change
 
