@@ -28,7 +28,7 @@ One comment, updated in place. This is what the gate really writes for a [sample
 
 ## Known unknowns for this PR
 
-3 of 6 questions answered. Still open: **KU-01**, **KU-04** and **KU-15**.
+3 of 7 questions answered. Still open: **KU-01**, **KU-04**, **KU-11** and **KU-15**.
 
 **What happens when the service you now call says no?** <sub>KU-03. In the diff: `api.stripe.com`</sub>
 > If `api.stripe.com` still fails after three tries, the customer sees "Payment not completed" and nothing is charged. I did not test what happens when Stripe answers after our own timeout.
@@ -56,20 +56,24 @@ The diff adds `p-retry` (`package.json:16`), and the answer does not name it.
 The answer says nothing, but the diff skips `refunds a cancelled order once` (`src/payments/charge.test.ts:32`).
 
 </td></tr>
-<tr><td width="186"><a href="https://github.com/vicenteopaso/ku-cards/blob/v0.1.0/cards/08-failing-test.md"><img src="https://raw.githubusercontent.com/vicenteopaso/ku-cards/v0.1.0/dist/png/KU-15.png" width="160" alt="Card KU-15"></a></td><td>
+<tr><td width="186"><a href="https://github.com/vicenteopaso/ku-cards/blob/v0.1.0/cards/11-limit-change.md"><img src="https://raw.githubusercontent.com/vicenteopaso/ku-cards/v0.1.0/dist/png/KU-11.png" width="160" alt="Card KU-11"></a></td><td>
+
+**KU-11: What happens at ten times the load?**
+
+The diff sets `TIMEOUT` (`src/payments/charge.ts:4`) and `retries` (`src/payments/charge.ts:9`). There is no answer yet.
+
+</td></tr>
+</table>
 
 **KU-15: Which test would fail if you were wrong, and did you run it?**
 
 There is no answer yet.
 
-</td></tr>
-</table>
-
 To answer, edit the description of this pull request and write under a heading such as `### KU-01`. The check then runs again.
 
 ### For the reviewer to ask
 
-**If this breaks at 3 a.m., what do you check first?** <sub>KU-40</sub>
+**How did you check this, and can I repeat it?** <sub>KU-29</sub>
 
 <sub>This check sees that each question has an answer and that the answer names what the diff contains. It cannot see whether the answer is true. That part is for the reviewer. [KU Cards](https://github.com/vicenteopaso/ku-cards/tree/v0.1.0) 0.1.0 by Vicente Opaso, CC BY-NC 4.0.</sub>
 
@@ -125,12 +129,16 @@ Start with `mode: advise` if you want to see it work first. It comments and neve
 | KU-04 | Which test did you silence, and what was it checking? | When the diff skips, removes or empties a test, or lets a test step fail in CI |
 | KU-05 | Who can do something now that they could not do before? | When the diff widens access: workflow tokens, cloud or cluster roles, grants, code owners |
 | KU-06 | What has to be set before this runs anywhere but here? | When the diff reads an environment variable or secret that was not there before |
+| KU-07 | Who already calls this, and what breaks for them? | When the diff removes or changes something in an API description, a schema or the entry points of a package |
+| KU-08 | What does the pipeline no longer stop? | When the diff removes or loosens a check: a CI step, a hook, a threshold, a lint rule |
+| KU-09 | What did you delete, and how do you know nobody needs it? | When the diff deletes a source file or an exported name |
+| KU-10 | Which failure will nobody hear about now? | When the diff catches an error and drops or only logs it, or ignores a failing command |
+| KU-11 | What happens at ten times the load? | When the diff sets a timeout, retries, a batch, page or pool size, concurrency, memory or replicas |
+| KU-12 | Who turns this off, and when is it deleted? | When the diff uses a feature flag that was not there before |
+| KU-13 | Where does this code come from, and may you use it? | When the diff adds vendored or minified code, a licence header with another name, or code copied from a page |
 | KU-14 | What did you assume and never check? | Every time |
 | KU-15 | Which test would fail if you were wrong, and did you run it? | Every time |
 | KU-16 | What did you add that nobody asked for? | Every time |
-| KU-27 | What did you leave out, and who needs to know? | Never required. One of these is suggested to the reviewer |
-| KU-28 | Which pattern did you copy without knowing why it is there? | Never required. One of these is suggested to the reviewer |
-| KU-40 | If this breaks at 3 a.m., what do you check first? | Never required. One of these is suggested to the reviewer |
 
 <!-- cards:end -->
 

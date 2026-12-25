@@ -40,6 +40,27 @@
 ### KU-06 What has to be set before this runs anywhere but here?
 (reads an environment variable or secret that was not there before)
 
+### KU-07 Who already calls this, and what breaks for them?
+(removes or changes something in an API description, a schema or the entry points of a package)
+
+### KU-08 What does the pipeline no longer stop?
+(removes or loosens a check: a CI step, a hook, a threshold, a lint rule)
+
+### KU-09 What did you delete, and how do you know nobody needs it?
+(deletes a source file or an exported name)
+
+### KU-10 Which failure will nobody hear about now?
+(catches an error and drops or only logs it, or ignores a failing command)
+
+### KU-11 What happens at ten times the load?
+(sets a timeout, retries, a batch, page or pool size, concurrency, memory or replicas)
+
+### KU-12 Who turns this off, and when is it deleted?
+(uses a feature flag that was not there before)
+
+### KU-13 Where does this code come from, and may you use it?
+(adds vendored or minified code, a licence header with another name, or code copied from a page)
+
 -->
 
 <!-- known-unknowns:end -->
