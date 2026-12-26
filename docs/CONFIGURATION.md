@@ -36,6 +36,7 @@ For help in your editor, add this line. The schema is [in this repository](../sc
 | `release.branches`, `release.labels` | `[]` | When a pull request is a release: its base branch matches one of these patterns, **or** it has one of these labels. |
 | `release.cards` | `[]` | Cards from KU-40 to KU-52 that a release has to answer. Without any, the comment suggests one. |
 | `shuffle` | `false` | `true` asks KU-14 and two cards that change from one pull request to the next, instead of KU-14, KU-15 and KU-16 every time. `{ "fixed": "KU-20" }` keeps another card fixed. See below. |
+| `ledger` | `false` | `true` keeps the answers in the folder `known-unknowns`. A path such as `"docs/known-unknowns"` names another. See below. |
 | `images` | `true` | Pictures of the open cards in the comment, three at most. |
 | `custom` | `[]` | Cards of your own, see below. |
 
@@ -68,6 +69,25 @@ When an answer is "nothing" or "n/a", the check deals another card, once for eac
 To leave out a card that never fits your project, turn it off: `"cards": { "KU-25": "off" }`. One that is `required` is asked besides the drawn ones.
 
 The drawn cards are known only when the pull request is open. The first check therefore fails until they are answered. That suits agents that follow their pull request.
+
+### Keep the answers for good
+
+```json
+{ "ledger": true }
+```
+
+Each pull request then brings its answers in a new file, such as `known-unknowns/41-order-export.md`, and no longer in the description. The file is merged with the change and stays on the default branch, for everyone who can read the repository. Copy the [`README.md` for the folder](../templates/known-unknowns/README.md), which explains this to authors.
+
+- Any name ending in `.md` will do. The number of the pull request in front keeps names apart.
+- A pull request cannot change, move or delete older entries. To correct one, add a new entry that says so. A pull request with nothing but entries is not asked any questions.
+- An entry that holds a known kind of key or password fails the check. It does not catch every secret.
+- To take something out for good, such as a secret or personal data, use a label from `skip.labels`. The text stays in the history of git until you rewrite that too.
+
+To read every answer to one card:
+
+```bash
+git grep -A 6 -E "^#+ KU-14" -- known-unknowns
+```
 
 ### Questions before a release
 

@@ -345,3 +345,77 @@ test("REQ-0007-02, REQ-0007-06: a shuffle, and one question dealt instead of ano
   const third = await scene({ files: [source], contents }, { body: `${body}\n### ${instead}\nThe quotes in a cell.` });
   assert.equal(third.code, 0, third.stdout);
 });
+
+const LEDGER = { "b:.github/ku-cards.json": JSON.stringify({ ledger: true }) };
+const entry = (path, more) => listed(path, "+text", { status: "added", ...more });
+
+test("REQ-0008-02, REQ-0008-05: with a ledger the answers come from the new file, and only from there", async () => {
+  const path = "known-unknowns/41-export.md";
+  const contents = { ...LEDGER, [`a:${path}`]: `# Export orders\n\n${NAMED}` };
+  const good = await scene({ files: [manifest, source, entry(path)], contents }, { body: null });
+  assert.equal(good.code, 0, good.stdout + good.stderr);
+  assert.match(good.comments[0].body, /All 4 questions are answered/);
+  assert.match(good.comments[0].body, /Kept in the ledger: `known-unknowns\/41-export\.md`\./);
+
+  const none = await scene({ files: [manifest, source], contents }, { body: NAMED });
+  assert.equal(none.code, 1);
+  assert.equal(none.output.open, "KU-01,KU-14,KU-15,KU-16");
+  assert.match(none.comments[0].body, /add a file such as `known-unknowns\/41-short-name\.md` to this branch/);
+  assert.doesNotMatch(none.comments[0].body, /edit the description/);
+
+  const half = { ...LEDGER, [`a:${path}`]: ALWAYS };
+  const open = await scene({ files: [manifest, entry(path)], contents: half }, { body: NAMED });
+  assert.equal(open.output.open, "KU-01");
+  assert.match(open.comments[0].body, /edit `known-unknowns\/41-export\.md` on this branch/);
+});
+
+test("REQ-0008-03: rewriting the ledger fails the check, also when every question is answered", async () => {
+  const path = "known-unknowns/41-export.md";
+  const contents = { ...LEDGER, [`a:${path}`]: ALWAYS };
+  const old = listed("known-unknowns/7-refund.md", "-I did not check this.\n+All checked.");
+  const r = await scene({ files: [source, entry(path), old], contents }, {});
+  assert.equal(r.code, 1);
+  assert.deepEqual(r.output, { result: "fail", open: "" });
+  assert.match(
+    r.stdout,
+    /^::error title=Known unknowns::Ledger: known-unknowns\/7-refund\.md is already in the ledger/m,
+  );
+  assert.match(r.comments[0].body, /### The ledger\n\n`known-unknowns\/7-refund\.md` is already in the ledger/);
+
+  const advised = await scene({ files: [source, entry(path), old], contents }, { mode: "advise" });
+  assert.equal(advised.code, 0);
+  assert.equal(advised.output.result, "advise");
+
+  // settings that ignore every other file do not hide it
+  const ignoring = { ...contents, "b:.github/ku-cards.json": JSON.stringify({ ledger: true, ignore: ["**"] }) };
+  assert.equal((await scene({ files: [source, old], contents: ignoring }, {})).code, 1);
+});
+
+test("REQ-0008-04: a secret in an entry fails the check and is not repeated", async () => {
+  const path = "known-unknowns/41-export.md";
+  const secret = ["ghp", "a1B2c3D4e5F6g7H8i9J0k1L2m3N4o5P6"].join("_");
+  const contents = { ...LEDGER, [`a:${path}`]: ALWAYS.replace("comma.", `comma. ${secret}`) };
+  const r = await scene({ files: [source, entry(path)], contents }, {});
+  assert.equal(r.code, 1);
+  assert.match(r.stdout, /holds what looks like a key or a password/);
+  assert.doesNotMatch(r.stdout + r.comments[0].body, /a1B2c3/);
+});
+
+test("REQ-0008-06: a pull request that only adds to the ledger is not asked anything", async () => {
+  const r = await scene({ files: [entry("known-unknowns/42-correction.md")], contents: LEDGER }, {});
+  assert.equal(r.code, 0);
+  assert.equal(r.output.result, "skipped");
+});
+
+test("REQ-0008-07: entries that cannot be read, or too many of them, are never a pass", async () => {
+  const lost = await scene(
+    { files: [source, entry("known-unknowns/41-export.md")], contents: LEDGER },
+    { body: ALWAYS },
+  );
+  assert.equal(lost.output.result, "error");
+  assert.match(lost.stdout, /The answers in known-unknowns\/41-export\.md could not be read/);
+  const files = [source, ...Array.from({ length: 11 }, (_, i) => entry(`known-unknowns/${i}.md`))];
+  const many = await scene({ files, contents: LEDGER }, { body: ALWAYS });
+  assert.equal(many.code, 1);
+  assert.match(many.stdout, /adds 11 files to the ledger/);
+});

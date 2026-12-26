@@ -5,9 +5,10 @@ import { borrowed, copyrightHolders } from "../domain/detect/borrowed.mjs";
 import { env, namesInDotenv } from "../domain/detect/env.mjs";
 import { matchesAny, readFiles } from "../domain/diff.mjs";
 import { judge } from "../domain/judge.mjs";
+import { ledgerProblems, readLedger } from "../domain/ledger.mjs";
 import { oneLine } from "../domain/text.mjs";
 import { ApiError, MAX_FILES } from "../infra/github.mjs";
-import { failureMessage, MARKER, renderComment, renderNotChecked } from "../ui/comment.mjs";
+import { failureMessage, ledgerMessage, MARKER, renderComment, renderNotChecked } from "../ui/comment.mjs";
 
 /** @typedef {import("../../types/index.d.ts").Api} Api */
 /** @typedef {import("../../types/index.d.ts").ChangedFile} ChangedFile */
@@ -75,6 +76,24 @@ const readDiff = async (api, pr, config, listed) => {
   throw new NotChecked(
     `GitHub gave no readable diff for ${unread.slice(0, 5).join(", ")}${more}. If nobody needs to be asked about these files, add them to "ignore" in the settings.`,
   );
+};
+
+const MAX_ENTRIES = 10; // more than one is rare, and each costs a request
+
+/** The files that a pull request adds to the ledger. @param {Api} api @param {PullRequest} pr @param {string[]} paths */
+const readEntries = async (api, pr, paths) => {
+  if (paths.length > MAX_ENTRIES) {
+    throw new NotChecked(`This pull request adds ${paths.length} files to the ledger. The limit is ${MAX_ENTRIES}.`);
+  }
+  const entries = [];
+  for (const path of paths) {
+    try {
+      entries.push({ path, text: await api.raw(path, pr.headSha) });
+    } catch (error) {
+      throw new NotChecked(`The answers in ${path} could not be read. ${messageOf(error)}.`);
+    }
+  }
+  return entries;
 };
 
 /**
@@ -156,10 +175,17 @@ export const run = async ({ event, api, deck, mode, configPath, workflowPath, sa
     const reason = reasonToSkip(config, pr);
     if (reason) return skip(reason);
     const listed = await listFiles(api, pr);
-    if (listed.length && listed.every((f) => bothNames(f).every((path) => matchesAny(path, config.ignore)))) {
+    const { entries: added, rewritten, others } = readLedger(listed, config.ledger);
+    if (added.length && !others.length && !rewritten.length) return skip("it only adds to the ledger");
+    if (
+      others.length &&
+      !rewritten.length &&
+      others.every((f) => bothNames(f).every((path) => matchesAny(path, config.ignore)))
+    ) {
       return skip("the settings ignore every file in this pull request");
     }
-    const { files, generated } = await readDiff(api, pr, config, listed);
+    const { files, generated } = await readDiff(api, pr, config, others);
+    const entries = await readEntries(api, pr, added);
     const { owner } = event;
     const knownVariables = await readKnownVariables(api, pr, files);
     const holders = await readHolders(api, pr, files, owner);
@@ -167,7 +193,8 @@ export const run = async ({ event, api, deck, mode, configPath, workflowPath, sa
       deck,
       config,
       files,
-      body: pr.body,
+      // with a ledger the answers have one home, and that is not the description
+      body: config.ledger ? entries.map((e) => e.text).join("\n\n") : pr.body,
       number: pr.number,
       baseBranch: pr.baseBranch,
       labels: pr.labels,
@@ -179,19 +206,18 @@ export const run = async ({ event, api, deck, mode, configPath, workflowPath, sa
     if (paths.includes(configPath))
       notes.push("this pull request changes the settings of this check. They count after the merge.");
     if (paths.includes(workflowPath)) notes.push("this pull request changes the workflow that runs this check.");
-    const summary = renderComment({ deck, config, result, mode, notes });
+    const problems = ledgerProblems(rewritten, entries);
+    const ledger = config.ledger ? { folder: config.ledger, number: pr.number, entries: added, problems } : undefined;
+    const summary = renderComment({ deck, config, result, mode, notes, ledger });
 
     const problem = await publish(api, pr.number, summary);
     if (problem) say.notice(TITLE, `No comment was posted. ${problem} The same text is in the job summary.`);
     for (const row of result.open) say[block ? "error" : "warning"](TITLE, failureMessage(row));
+    for (const p of problems) say[block ? "error" : "warning"](TITLE, ledgerMessage(p));
     const open = result.open.map((r) => r.card.id);
     if (!open.length) say.notice(TITLE, "Every question has an answer.");
-    return {
-      result: !open.length ? "pass" : block ? "fail" : "advise",
-      open,
-      summary,
-      failed: block && open.length > 0,
-    };
+    const good = !open.length && !problems.length;
+    return { result: good ? "pass" : block ? "fail" : "advise", open, summary, failed: block && !good };
   } catch (error) {
     // an unexpected error is described in the log only: the comment may be public
     const expected = error instanceof NotChecked;

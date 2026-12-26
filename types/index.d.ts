@@ -100,6 +100,8 @@ export interface Config {
   images: boolean;
   /** Ask one fixed card and draw the others for each pull request. Null asks the same ones every time. */
   shuffle: { fixed: string } | null;
+  /** The folder that keeps the answers of every pull request. Null reads them from the description. */
+  ledger: string | null;
   /** When the cards of kind "release" come into play, and which of them are required then. */
   release: { branches: string[]; labels: string[]; cards: string[] };
 }
@@ -138,6 +140,15 @@ export interface Judgement {
 }
 
 export type Mode = "block" | "advise";
+
+/** What this pull request brings to the ledger. */
+export interface LedgerPart {
+  folder: string;
+  number: number;
+  /** Its new files, which hold the answers. */
+  entries: string[];
+  problems: { path: string; problem: "rewritten" | "secret" }[];
+}
 
 /** The parts of the webhook payload that the gate uses, checked. */
 export interface PullRequest {

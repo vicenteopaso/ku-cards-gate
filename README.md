@@ -189,6 +189,16 @@ None are needed. To change something, add `.github/ku-cards.json`:
 
 This turns one card off, requires another, leaves documentation alone, checks only pull requests with the label `agent`, and adds a card for one folder. With `"shuffle": true` two of the three standing questions change from one pull request to the next. All settings are in [docs/CONFIGURATION.md](./docs/CONFIGURATION.md).
 
+## Keep the answers
+
+What nobody checked matters most months later, when something breaks. With `"ledger": true` the answers do not end with the pull request. Each one brings them in a file of its own, such as `known-unknowns/41-order-export.md`, which is merged with the change.
+
+- **Everyone who can read the repository can read them,** in a public one the whole world. People write differently when they know that.
+- **Nobody rewrites them.** The check fails when a pull request changes, moves or deletes an older entry. A correction is a new entry.
+- **They stay on your default branch,** without another branch, a bot or permission to write.
+
+This repository keeps [its own ledger](./known-unknowns). [How to set it up](./docs/CONFIGURATION.md#keep-the-answers-for-good).
+
 ## Safe to run
 
 - **No AI, no keys, no other servers.** It calls the GitHub API of the repository it runs in, and nothing else.

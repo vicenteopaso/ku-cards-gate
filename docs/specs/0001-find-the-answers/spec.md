@@ -61,7 +61,7 @@ Agents and people write pull request descriptions in many ways. If the gate only
 
 - **Accessibility:** N/A: no output of its own.
 - **Security:** The description is untrusted. It is parsed as text and never executed. Patterns are bounded, see REQ-0001-08.
-- **Privacy:** Answers are read, shown in the comment of the same pull request, and not stored.
+- **Privacy:** Answers are read, shown in the comment of the same pull request, and not stored, unless the settings ask for a [ledger](../0008-keep-a-ledger/spec.md).
 - **Performance:** See REQ-0001-08.
 - **Error states:** A description that is missing or empty has no answers. That is not an error.
 - **i18n / localization:** N/A: English only, see the [Constitution](../../CONSTITUTION.md#optional-invariants).

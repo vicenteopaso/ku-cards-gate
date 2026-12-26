@@ -1,0 +1,5 @@
+{
+  "$schema": "../schema/ku-cards.schema.json",
+  "ledger": true,
+  "shuffle": true
+}
