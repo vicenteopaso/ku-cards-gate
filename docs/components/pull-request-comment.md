@@ -36,6 +36,7 @@ Real output for two sample pull requests: [passing](../../examples/passing.md) a
 | ----- | ------------ |
 | Everything answered | "All 5 questions are answered." |
 | Some open | "3 of 6 questions answered. Still open: KU-01, KU-04 and KU-15." and one row for each |
+| With a ledger | The file that keeps the answers, or an older entry that must stay as it is |
 | Not checked | "Not checked." and why |
 
 ## Testing

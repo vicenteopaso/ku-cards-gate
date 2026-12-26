@@ -67,3 +67,11 @@ Added `date-fns` for time zone maths. One maintainer team, last release two mont
 - Two or three sentences are enough.
 - "TODO", "n/a" and text inside HTML comments do not count.
 - When you push more commits, read your answers again and correct them.
+
+## When the repository keeps a ledger
+
+See whether `.github/ku-cards.json` has `"ledger"`. If it does, the answers go into a new file and not into the description:
+
+- Add a file to the folder that the setting names, `known-unknowns` for `true`. Call it something like `known-unknowns/41-order-export.md`. Start with a heading that says what the change does, then write the answers as above.
+- The file is merged with the change and stays in the repository. Everyone who can read the code can read it, for years. Leave out keys, passwords and personal data.
+- Never change, move or delete an entry that is already there. If one turns out to be wrong, say so in yours.

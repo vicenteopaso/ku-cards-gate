@@ -54,8 +54,9 @@ Never rewrite an accepted ADR to change the decision. Write a new ADR that super
 | [0009](./0009-vendor-the-cards.md) | Vendor the cards at a version, under their own licence | Proposed | 2026-12-24 |
 | [0010](./0010-a-large-deck-a-light-gate.md) | A large deck, a light gate | Proposed | 2026-12-25 |
 | [0011](./0011-shuffle-by-number.md) | Shuffle by the number of the pull request | Proposed | 2026-12-26 |
+| [0012](./0012-the-ledger-travels-with-the-change.md) | The ledger travels with the change | Proposed | 2026-12-26 |
 
-ADRs 0001 to 0003 come from the template and were decided there. ADRs 0004 to 0011 are `Proposed` until the owner has reviewed them.
+ADRs 0001 to 0003 come from the template and were decided there. ADRs 0004 to 0012 are `Proposed` until the owner has reviewed them.
 
 ## Resources
 

@@ -8,9 +8,10 @@ import { code, inert, oneLine, quote } from "../domain/text.mjs";
 /** @typedef {import("../../types/index.d.ts").Deck} Deck */
 /** @typedef {import("../../types/index.d.ts").Finding} Finding */
 /** @typedef {import("../../types/index.d.ts").Judgement} Judgement */
+/** @typedef {import("../../types/index.d.ts").LedgerPart} LedgerPart */
 /** @typedef {import("../../types/index.d.ts").Mode} Mode */
 /** @typedef {import("../../types/index.d.ts").Row} Row */
-/** @typedef {{ deck: Deck, config: Config, result: Judgement, mode: Mode, notes?: string[] }} CommentInput */
+/** @typedef {{ deck: Deck, config: Config, result: Judgement, mode: Mode, notes?: string[], ledger?: LedgerPart }} CommentInput */
 /** @typedef {(text: string, max?: number) => string} Show prints one name, as code or as plain text */
 
 export const MARKER = "<!-- ku-cards-gate -->";
@@ -82,15 +83,15 @@ const explain = ({ status, findings, dealt, unnamed = [] }, show, options) => {
   }
 };
 
-/** @param {Row} row @param {number} chars */
-const answeredBlock = ({ card, answer, findings, nothing, unfit }, chars) => {
+/** @param {Row} row @param {{ chars: number, where?: string }} options */
+const answeredBlock = ({ card, answer, findings, nothing, unfit }, { chars, where }) => {
   const seen = findings.length
     ? `. In the diff: ${findings
         .slice(0, MAX_NAMES)
         .map((f) => code(f.name))
         .join(", ")}${findings.length > MAX_NAMES ? ` and ${findings.length - MAX_NAMES} more` : ""}`
     : "";
-  return `**${inert(card.question)}** <sub>${card.id}${seen}</sub>\n${nothing ? `> ${unfit ? "Does not apply" : "Nothing"}.` : quote(answer ?? "", { chars })}`;
+  return `**${inert(card.question)}** <sub>${card.id}${seen}</sub>\n${nothing ? `> ${unfit ? "Does not apply" : "Nothing"}.` : quote(answer ?? "", { chars, where })}`;
 };
 
 /** @param {Row} row */
@@ -116,6 +117,25 @@ const headline = ({ answered, open }) => {
   return `${answered.length} of ${plural(total, "question")} answered. Still open: ${list(open.map((r) => `**${r.card.id}**`))}.`;
 };
 
+/** What the ledger cannot take, in one sentence. @param {LedgerPart["problems"][number]} p @param {Show} show */
+const explainLedger = ({ path, problem }, show) =>
+  problem === "rewritten"
+    ? `${show(path, 120)} is already in the ledger and must stay as it is. To correct it, say so in a new entry.`
+    : `${show(path, 120)} holds what looks like a key or a password. Take it out before the merge, and replace that key: the branch has already shown it.`;
+
+/** One line for the check itself. @param {LedgerPart["problems"][number]} p */
+export const ledgerMessage = (p) => `Ledger: ${explainLedger(p, plainText)}`;
+
+/** Where to write an answer. @param {string} id @param {LedgerPart | undefined} ledger */
+const howToAnswer = (id, ledger) => {
+  const under = `under a heading such as \`### ${id}\``;
+  if (!ledger) return `To answer, edit the description of this pull request and write ${under}.`;
+  const [entry] = ledger.entries;
+  return entry
+    ? `To answer, edit ${code(entry, 120)} on this branch and write ${under}.`
+    : `To answer, add a file such as ${code(`${ledger.folder}/${ledger.number}-short-name.md`, 120)} to this branch and write ${under}. The answers are merged with the change and stay in the repository.`;
+};
+
 /** @param {Deck} deck */
 const footer = (deck) =>
   `<sub>This check sees that each question has an answer and that the answer names what the diff contains. It cannot see whether the answer is true. That part is for the reviewer. [${deck.name}](${deck.repository}/tree/${deck.tag}) ${deck.version} by ${deck.author}, ${deck.licence.name}.</sub>`;
@@ -134,19 +154,25 @@ export const renderComment = (input) => {
 };
 
 /** @param {CommentInput} input @param {number} chars */
-const render = ({ deck, config, result, mode, notes = [] }, chars) => {
+const render = ({ deck, config, result, mode, notes = [], ledger }, chars) => {
   const { answered, open, suggestion, beforeRelease } = result;
   const parts = [MARKER, TITLE, headline(result)];
   for (const n of notes) parts.push(`**Note:** ${n}`);
   // answers with something in them first: that is what a reviewer came for
   const order = [...answered].sort((a, b) => Number(Boolean(a.nothing)) - Number(Boolean(b.nothing)));
-  parts.push(...order.map((row) => answeredBlock(row, chars)));
+  const where = ledger && "in the ledger";
+  parts.push(...order.map((row) => answeredBlock(row, { chars, where })));
   if (open.length) {
     parts.push("### Still open");
     parts.push(...openBlocks(open, { deck, images: config.images }));
     parts.push(
-      `To answer, edit the description of this pull request and write under a heading such as \`### ${open[0]?.card.id}\`. The check then runs again.${mode === "advise" ? " It only advises here and does not block." : ""}`,
+      `${howToAnswer(open[0]?.card.id ?? "", ledger)} The check then runs again.${mode === "advise" ? " It only advises here and does not block." : ""}`,
     );
+  }
+  if (ledger?.problems.length) {
+    parts.push("### The ledger", ...ledger.problems.map((p) => explainLedger(p, code)));
+  } else if (ledger?.entries.length) {
+    parts.push(`Kept in the ledger: ${list(ledger.entries.map((path) => code(path, 120)))}.`);
   }
   if (suggestion) {
     parts.push("### For the reviewer to ask", `**${inert(suggestion.question)}** <sub>${suggestion.id}</sub>`);

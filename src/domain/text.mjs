@@ -34,6 +34,9 @@ const SECRETS = [
 const looksRandom = (/** @type {string} */ run) =>
   !/^[0-9a-f]{40}$/.test(run) && (run.match(/[0-9](?=[A-Za-z])|[A-Za-z](?=[0-9])/g) ?? []).length >= 4;
 
+/** Does the text hold a secret of a known kind? The guess about random runs stays out: it may be wrong. @param {string} text */
+export const hasSecret = (text) => SECRETS.some((pattern) => text.search(pattern) >= 0);
+
 /** @param {string} text */
 export const redact = (text) => {
   let out = text;
@@ -86,7 +89,7 @@ export const oneLine = (text, max = 80) => {
 export const code = (text, max = 80) => span(oneLine(text, max) || "(no name)");
 
 /** An answer, shown as a quote on one Markdown line. Only inline code keeps its look. @param {string} text */
-export const quote = (text, { chars = 600, lines = 8 } = {}) => {
+export const quote = (text, { chars = 600, lines = 8, where = "in the description" } = {}) => {
   const all = redact(visible(text))
     .split("\n")
     .map((l) => l.trim())
@@ -102,7 +105,7 @@ export const quote = (text, { chars = 600, lines = 8 } = {}) => {
         .join(""),
     )
     .join("<br>");
-  return `> ${shown}${short.cut || all.length > lines ? " … (the rest is in the description)" : ""}`;
+  return `> ${shown}${short.cut || all.length > lines ? ` … (the rest is ${where})` : ""}`;
 };
 
 /**

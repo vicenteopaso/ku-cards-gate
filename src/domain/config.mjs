@@ -3,6 +3,7 @@
 // ignored would look like a gate that works.
 
 import { isObject } from "./event.mjs";
+import { FOLDER } from "./ledger.mjs";
 import { FIXED } from "./shuffle.mjs";
 import { slugOf } from "./suggest.mjs";
 
@@ -20,6 +21,7 @@ export const DEFAULTS = {
   skip: { labels: [], authors: ["dependabot[bot]", "renovate[bot]"] },
   images: true,
   shuffle: null,
+  ledger: null,
   release: { branches: [], labels: [], cards: [] },
 };
 
@@ -146,6 +148,17 @@ const shuffleSettings = (value, cards, deck) => {
   return { fixed: card.id };
 };
 
+/** @param {unknown} value @returns {Config["ledger"]} */
+const ledgerSettings = (value) => {
+  if (value === undefined || value === false) return null;
+  if (value === true) return FOLDER;
+  const folder = typeof value === "string" ? value.replace(/\/+$/, "") : "";
+  const parts = folder.split("/");
+  return parts.every((part) => /^[\w.-]+$/.test(part) && !/^\.+$/.test(part))
+    ? folder
+    : fail('ledger must be true, false or a folder in the repository, such as "docs/known-unknowns"');
+};
+
 /**
  * @param {string | null} text the file, or null when there is none
  * @param {Deck} deck
@@ -170,6 +183,7 @@ export const parseConfig = (text, deck) => {
     skip: filter(value.skip, "skip", DEFAULTS.skip),
     images: yesOrNo(value.images, "images", DEFAULTS.images),
     shuffle: shuffleSettings(value.shuffle, cards, deck),
+    ledger: ledgerSettings(value.ledger),
     release: releaseSettings(value.release, deck),
   };
 };

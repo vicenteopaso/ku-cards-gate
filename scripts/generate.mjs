@@ -101,6 +101,37 @@ ${example.good}
 - Two or three sentences are enough.
 - "TODO", "n/a" and text inside HTML comments do not count.
 - When you push more commits, read your answers again and correct them.
+
+## When the repository keeps a ledger
+
+See whether \`.github/ku-cards.json\` has \`"ledger"\`. If it does, the answers go into a new file and not into the description:
+
+- Add a file to the folder that the setting names, \`known-unknowns\` for \`true\`. Call it something like \`known-unknowns/41-order-export.md\`. Start with a heading that says what the change does, then write the answers as above.
+- The file is merged with the change and stays in the repository. Everyone who can read the code can read it, for years. Leave out keys, passwords and personal data.
+- Never change, move or delete an entry that is already there. If one turns out to be wrong, say so in yours.
+`;
+};
+
+/** Explains the folder of the ledger to the people who open it. */
+export const ledger = (deck) => {
+  const cards = [deck.cards.find((c) => c.kind === "always"), deck.cards.find((c) => c.trigger === "dependency")];
+  return `# What we did not know
+
+Each file here belongs to one change. It holds the answers that its author gave to [${deck.name}](${deck.repository}), a few questions about what they did not know, assumed or did not check. The files are merged with the change and stay.
+
+- **Looking into a problem?** Find the change with \`git blame\`, then read its file here. The cause may be written down already.
+- **Adding a change?** Add one file, named after the pull request or the change. Write what you did not check, not that everything is fine. Leave out keys, passwords and personal data.
+- **Found a mistake in an old entry?** Leave it as it is and say so in a new one. A check refuses changes to older entries.
+
+An answer is what its author knew that day. Nobody has confirmed that it is true.
+
+\`\`\`markdown
+# Export orders
+
+${cards.map((c) => `${heading(c)}\n\n${c.good}`).join("\n\n")}
+\`\`\`
+
+To read every answer to one card: \`git grep -A 6 -E "^#+ ${cards[0].id}" -- known-unknowns\`
 `;
 };
 
@@ -154,12 +185,14 @@ const main = () => {
   const files = {
     "templates/.github/ku-cards.md": instructions(deck),
     "templates/.github/PULL_REQUEST_TEMPLATE.md": template(deck),
+    "templates/known-unknowns/README.md": ledger(deck),
     // this repository uses its own gate
+    "known-unknowns/README.md": ledger(deck),
     ".github/ku-cards.md": instructions(deck),
     ".github/PULL_REQUEST_TEMPLATE.md": between(
       readFileSync(at(".github/PULL_REQUEST_TEMPLATE.md"), "utf8"),
       "known-unknowns",
-      answersPart(deck),
+      "<!-- How to answer: .github/ku-cards.md. This repository keeps a ledger, so the answers are in a new file. -->\n\nIn the ledger: `known-unknowns/`",
     ),
     "README.md": readme(deck),
   };
