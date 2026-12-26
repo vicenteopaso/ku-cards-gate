@@ -146,7 +146,7 @@ test("REQ-0003-01, REQ-0006-08: any description of any change gets a verdict, th
     const result = judge({ ...about, files });
     assert.deepEqual(verdict(judge({ ...about, files: r.shuffled(files) })), verdict(result), "the order of the files");
     const comment = renderComment({ deck, config, result, mode: "block" });
-    assert.doesNotMatch(outsideCode(comment), /@octocat|<script>/, JSON.stringify(body));
+    assert.doesNotMatch(outsideCode(comment), /@octocat|<script/i, JSON.stringify(body));
     if (!body.trim()) assert.ok(result.open.length, "silence is never a pass");
   });
 });

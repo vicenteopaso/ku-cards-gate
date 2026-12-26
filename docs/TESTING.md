@@ -18,7 +18,7 @@ How we prove behavior. Tests are the executable half of the spec: every requirem
 | End-to-end | Node's test runner | The real `src/main.mjs` in its own process, with the environment the runner gives it, against a local stand-in for GitHub | `test/e2e/` |
 | Properties | Node's test runner | What must hold for any text and any change, tried with thousands of random ones | `test/unit/properties.test.mjs` |
 | Accessibility | Node's test runner | Structure of the comment | `test/a11y/` |
-| Real GitHub | GitHub Actions | The action as the pull request leaves it reads that pull request through the real API, and the command must come to the same verdict with Git | job `test-github`, `scripts/compare-readers.mjs` |
+| Real GitHub | GitHub Actions | The action as the pull request leaves it reads that pull request through the real API, and the command must come to the same verdict with Git. A pull request that changes `.github/ku-cards.json` is read but not compared, because the action still uses the old settings | job `test-github`, `scripts/compare-readers.mjs` |
 | Governance scripts | Node's test runner | The checks from the template, and the script above | `scripts/__tests__/` |
 
 Not applicable here: component tests, browser tests and visual tests ([ADR-0004](./adr/0004-fit-the-template-to-a-github-action.md)).
