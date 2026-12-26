@@ -14,4 +14,4 @@ This repository asks for the spec before the code. I wrote SPEC-0009 after the p
 
 ### KU-22 Which input would break this?
 
-An old answer with one word changed. The comparison is word for word, so it passes, and only a reviewer can notice. Entries more than two folders down inside the ledger are not compared at all.
+A repository that is not a plain one: GitHub Enterprise Server without access to github.com, or one where the workflows live in another repository. The prompt does not mention either. The agent would notice when the clone fails or no check appears, and is told to stop there.
