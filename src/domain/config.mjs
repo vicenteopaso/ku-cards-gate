@@ -3,6 +3,8 @@
 // ignored would look like a gate that works.
 
 import { isObject } from "./event.mjs";
+import { FIXED } from "./shuffle.mjs";
+import { slugOf } from "./suggest.mjs";
 
 /** @typedef {import("../../types/index.d.ts").Card} Card */
 /** @typedef {import("../../types/index.d.ts").Config} Config */
@@ -17,6 +19,7 @@ export const DEFAULTS = {
   only: { labels: [], authors: [] },
   skip: { labels: [], authors: ["dependabot[bot]", "renovate[bot]"] },
   images: true,
+  shuffle: null,
   release: { branches: [], labels: [], cards: [] },
 };
 
@@ -129,6 +132,20 @@ const releaseSettings = (value, deck) => {
   return settings;
 };
 
+/** @param {unknown} value @param {Record<string, string>} cards @param {Deck} deck @returns {Config["shuffle"]} */
+const shuffleSettings = (value, cards, deck) => {
+  if (value === undefined || value === false) return null;
+  const { fixed: name } = value === true ? { fixed: undefined } : onlyKeys(value, ["fixed"], "shuffle");
+  if (name !== undefined && typeof name !== "string") return fail("shuffle.fixed must be the number of one card");
+  const card = deck.cards.find((c) =>
+    name === undefined ? slugOf(c) === FIXED : c.id.toUpperCase() === name.toUpperCase(),
+  );
+  if (!card) return fail(`shuffle.fixed is "${name}", which is not a card in ${deck.name} ${deck.version}`);
+  if (cards[card.id] === "off")
+    fail(`shuffle keeps ${card.id} as its fixed card, but cards turns it off. Name another in shuffle.fixed`);
+  return { fixed: card.id };
+};
+
 /**
  * @param {string | null} text the file, or null when there is none
  * @param {Deck} deck
@@ -144,13 +161,15 @@ export const parseConfig = (text, deck) => {
     return fail("it is not valid JSON");
   }
   const value = onlyKeys(parsed, ["$schema", ...Object.keys(DEFAULTS)], "the file");
+  const cards = cardSettings(value.cards ?? {}, deck);
   return {
-    cards: cardSettings(value.cards ?? {}, deck),
+    cards,
     custom: custom(value.custom, deck),
     ignore: texts(value.ignore, "ignore", DEFAULTS.ignore),
     only: filter(value.only, "only", DEFAULTS.only),
     skip: filter(value.skip, "skip", DEFAULTS.skip),
     images: yesOrNo(value.images, "images", DEFAULTS.images),
+    shuffle: shuffleSettings(value.shuffle, cards, deck),
     release: releaseSettings(value.release, deck),
   };
 };

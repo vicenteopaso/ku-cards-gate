@@ -329,3 +329,19 @@ test("REQ-0005-12: a pull request into a release branch has to answer the chosen
   assert.equal((await scene(options, { body: ALWAYS })).code, 0);
   assert.equal((await scene(options, { body: ALWAYS, pr: { base: "production" } })).output.open, "KU-42");
 });
+
+test("REQ-0007-02, REQ-0007-06: a shuffle, and one question dealt instead of another", async () => {
+  const contents = { "b:.github/ku-cards.json": JSON.stringify({ shuffle: { fixed: "KU-20" } }) };
+  const first = await scene({ files: [source], contents }, { body: "" });
+  assert.equal(first.code, 1);
+  const open = first.output.open.split(",");
+  assert.equal(open.length, 3);
+  assert.ok(open.includes("KU-20"));
+  const body = open.map((id) => `### ${id}\n${id === "KU-20" ? "n/a" : "The rounding in `toCsv`."}\n`).join("\n");
+  const second = await scene({ files: [source], contents }, { body });
+  const [instead, ...others] = second.output.open.split(",");
+  assert.deepEqual(others, []);
+  assert.match(second.stdout, new RegExp(`${instead} [^:]+: Dealt because KU-20 had nothing to say`));
+  const third = await scene({ files: [source], contents }, { body: `${body}\n### ${instead}\nThe quotes in a cell.` });
+  assert.equal(third.code, 0, third.stdout);
+});

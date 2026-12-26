@@ -1,17 +1,19 @@
 // Puts the diff and the answers side by side. No network, no clock, no randomness:
 // the same pull request always gets the same result.
 
-import { kindOfAnswer, parseAnswers } from "./answers.mjs";
+import { kindOfAnswer, parseAnswers, saysUnfit } from "./answers.mjs";
 import { assumed, unasked } from "./detect/contradiction.mjs";
 import { detect } from "./detect/index.mjs";
 import { mentions } from "./detect/shared.mjs";
 import { matchesAny, matchesBranch } from "./diff.mjs";
+import { canBeDrawn, DRAWN, pileFor } from "./shuffle.mjs";
 import { slugOf, suggest } from "./suggest.mjs";
 
 /** @typedef {import("../../types/index.d.ts").Card} Card */
 /** @typedef {import("../../types/index.d.ts").ChangedFile} ChangedFile */
 /** @typedef {import("../../types/index.d.ts").Config} Config */
 /** @typedef {import("../../types/index.d.ts").Deck} Deck */
+/** @typedef {import("../../types/index.d.ts").Dealt} Dealt */
 /** @typedef {import("../../types/index.d.ts").DetectContext} DetectContext */
 /** @typedef {import("../../types/index.d.ts").Detector} Detector */
 /** @typedef {import("../../types/index.d.ts").Finding} Finding */
@@ -48,6 +50,40 @@ const judgeOne = (card, answer, findings, files) => {
   return { status: "answered" };
 };
 
+/** Does the author say that the question does not fit, and does the diff not say otherwise? @param {string} answer @param {Finding[]} findings */
+const isUnfit = (answer, findings) => !findings.length && saysUnfit(answer);
+
+/**
+ * The questions that a shuffle asks: the fixed card and the first of the pile. When the
+ * answer to one of them is that there is nothing to say, the next card of the pile is
+ * dealt as well, once for each.
+ *
+ * @param {{ deck: Deck, config: Config, answers: Map<string, string>, files: ChangedFile[], number: number,
+ *   findingsOf: (card: Card) => Finding[] }} input
+ * @returns {Map<Card, Dealt>}
+ */
+const shuffled = ({ deck, config, answers, files, number, findingsOf }) => {
+  /** @type {Map<Card, Dealt>} */
+  const dealt = new Map();
+  const { shuffle } = config;
+  if (!shuffle) return dealt;
+  // a card that is off or required has left the pile
+  const free = deck.cards.filter(
+    (c) => canBeDrawn(c) && c.id !== shuffle.fixed && (config.cards[c.id] ?? "on") === "on",
+  );
+  const pile = pileFor(free, number);
+  for (const card of deck.cards) if (card.id === shuffle.fixed) dealt.set(card, { how: "fixed" });
+  for (const card of pile.splice(0, DRAWN)) dealt.set(card, { how: "drawn" });
+  for (const card of [...dealt.keys()]) {
+    const answer = answers.get(card.id);
+    if (answer === undefined) continue;
+    const wasted = isUnfit(answer, findingsOf(card)) || judgeOne(card, answer, findingsOf(card), files).nothing;
+    const next = wasted ? pile.shift() : undefined;
+    if (next) dealt.set(next, { how: "instead", of: card.id });
+  }
+  return dealt;
+};
+
 /** Is this pull request meant for a release, by its base branch or by a label? @param {Config} config @param {string} branch @param {string[]} labels */
 const isRelease = ({ release }, branch, labels) =>
   matchesBranch(branch, release.branches) ||
@@ -63,17 +99,21 @@ export const judge = ({ deck, config, files, body, number, baseBranch = "", labe
   const answers = parseAnswers(body, cards);
   const found = detect(files, context);
   const release = isRelease(config, baseBranch, labels);
+  /** @param {Card} card */
+  const findingsOf = (card) => (card.trigger ? (found[card.trigger] ?? []) : []);
+  const asked = shuffled({ deck, config, answers, files, number, findingsOf });
   /** @type {Row[]} */
   const rows = [];
   for (const card of cards) {
     const setting = config.cards[card.id] ?? "on";
     if (setting === "off") continue;
-    const findings = card.trigger ? (found[card.trigger] ?? []) : [];
+    const findings = findingsOf(card);
     const { paths } = card;
     const touched = paths && files.some((f) => matchesAny(f.path, paths));
     const required =
       setting === "required" ||
-      card.kind === "always" ||
+      (card.kind === "always" && !config.shuffle) ||
+      asked.has(card) ||
       findings.length > 0 ||
       (release && config.release.cards.includes(card.id)) ||
       (card.kind === "custom" && (!paths || touched));
@@ -83,7 +123,13 @@ export const judge = ({ deck, config, files, body, number, baseBranch = "", labe
       if (answer && kindOfAnswer(answer, card) === "text") rows.push({ card, answer, findings, status: "answered" });
       continue;
     }
-    rows.push({ card, answer, findings, ...judgeOne(card, answer, findings, files) });
+    const dealt = asked.get(card);
+    // a card dealt instead of another cannot be put aside as well
+    const unfit = dealt && dealt.how !== "instead" && isUnfit(answer ?? "", findings);
+    const judged = unfit
+      ? { status: /** @type {const} */ ("answered"), nothing: true, unfit }
+      : judgeOne(card, answer, findings, files);
+    rows.push({ card, answer, findings, ...(dealt && { dealt }), ...judged });
   }
   const answered = rows.filter((r) => r.status === "answered");
   /** Cards of a kind that are neither turned off nor already in use. @param {string} kind */

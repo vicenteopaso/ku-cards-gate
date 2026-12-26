@@ -63,6 +63,24 @@
       "description": "Show pictures of the open cards in the comment.",
       "type": "boolean"
     },
+    "shuffle": {
+      "description": "Ask one fixed card and draw two others for each pull request, instead of the same three every time. A question that has nothing to say is replaced once. true keeps KU-14 fixed.",
+      "oneOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "fixed": {
+              "description": "Number of the card that is asked on every pull request.",
+              "type": "string"
+            }
+          }
+        }
+      ]
+    },
     "release": {
       "description": "When a pull request counts as a release. Without cards, one card for releases is suggested. With cards, these are required.",
       "type": "object",

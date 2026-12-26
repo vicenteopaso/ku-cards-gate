@@ -35,6 +35,7 @@ For help in your editor, add this line. The schema is [in this repository](../sc
 | `skip.labels`, `skip.authors` | authors `dependabot[bot]`, `renovate[bot]` | Never check these. Wins over `only`. A list of your own replaces the default. |
 | `release.branches`, `release.labels` | `[]` | When a pull request is a release: its base branch matches one of these patterns, **or** it has one of these labels. |
 | `release.cards` | `[]` | Cards from KU-40 to KU-52 that a release has to answer. Without any, the comment suggests one. |
+| `shuffle` | `false` | `true` asks KU-14 and two cards that change from one pull request to the next, instead of KU-14, KU-15 and KU-16 every time. `{ "fixed": "KU-20" }` keeps another card fixed. See below. |
 | `images` | `true` | Pictures of the open cards in the comment, three at most. |
 | `custom` | `[]` | Cards of your own, see below. |
 
@@ -53,6 +54,20 @@ An author is the account that opened the pull request. Agents that work under th
 ```json
 { "ignore": ["*.md", "docs/**"] }
 ```
+
+### Different questions each time
+
+```json
+{ "shuffle": { "fixed": "KU-14" } }
+```
+
+KU-14 is asked on every pull request, and two more are drawn from KU-15 to KU-26. The number of the pull request decides which, so new commits do not change them. Each card has its turn before one comes back.
+
+When an answer is "nothing" or "n/a", the check deals another card, once for each. So a pull request gets three questions, and six at most, besides those that its diff triggers.
+
+To leave out a card that never fits your project, turn it off: `"cards": { "KU-25": "off" }`. One that is `required` is asked besides the drawn ones.
+
+The drawn cards are known only when the pull request is open. The first check therefore fails until they are answered. That suits agents that follow their pull request.
 
 ### Questions before a release
 

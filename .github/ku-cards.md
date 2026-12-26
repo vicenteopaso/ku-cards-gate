@@ -10,6 +10,8 @@ KU Cards (short for Known Unknowns Cards) are questions about what the author of
 - **KU-15** Which test would fail if you were wrong, and did you run it? A sentence, also when no test covers it.
 - **KU-16** What did you add that nobody asked for? "Nothing" is allowed if it is true.
 
+Some repositories shuffle these: see whether `.github/ku-cards.json` has `"shuffle"`. Then only the fixed card is known in advance, KU-14 unless the settings name another. Open the pull request, read which two cards the check has drawn, and answer them. If one has nothing to say, write "Nothing" or "n/a", and the check deals another one, once.
+
 ## Answer these when the diff does it
 
 | Card | When the diff | Question | Name this in the answer |
