@@ -63,4 +63,4 @@ None.
 
 ## 8. References
 
-[`templates/install-prompt.md`](../../../templates/install-prompt.md) · The site in [ku-cards](https://github.com/vicenteopaso/ku-cards) shows a copy of the prompt.
+[`templates/install-prompt.md`](../../../templates/install-prompt.md) · The site, in the repository `ku-cards-site`, shows a copy of the prompt.
