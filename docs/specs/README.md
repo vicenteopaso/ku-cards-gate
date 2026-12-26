@@ -33,5 +33,6 @@ The process is defined in [`../SDD_GUIDE.md`](../SDD_GUIDE.md). Start a new spec
 | 0007 | [Shuffle the questions](./0007-shuffle-the-questions/spec.md) | draft | 2 | ADR-0011 |
 | 0008 | [Keep the answers in a ledger](./0008-keep-a-ledger/spec.md) | draft | 2 | ADR-0012 |
 | 0009 | [Install with an agent](./0009-install-with-an-agent/spec.md) | draft | 1 | – |
+| 0010 | [Run in any pipeline](./0010-run-in-any-pipeline/spec.md) | draft | 2 | ADR-0013 |
 
 They stay `draft` until the owner has reviewed them. Tasks files are left out, because the work they would list is done.

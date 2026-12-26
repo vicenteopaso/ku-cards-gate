@@ -24,7 +24,7 @@ const { files } = await readFiles(listed, options); // unread files ignored
 ```js
 // ✅ What was not read is not clean
 const { files, unread } = await readFiles(listed, options);
-if (unread.length) throw new NotChecked(`GitHub gave no readable diff for ${unread[0]}.`);
+if (unread.length) throw new NotChecked(`There is no readable diff for ${unread[0]}.`);
 ```
 
 A control that blocks a legitimate flow has a root cause. Fix that, or let people use `ignore`.

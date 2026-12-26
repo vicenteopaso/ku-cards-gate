@@ -47,7 +47,7 @@ const describe = (findings, show, { places = false } = {}) => {
 };
 
 /** A name in plain text, in quotes when it has spaces and would run into the sentence. @type {Show} */
-const plainText = (s, max) => {
+export const plainText = (s, max) => {
   const text = oneLine(s, max);
   return /\s/.test(text) && !text.startsWith('"') ? `"${text}"` : text;
 };
@@ -59,7 +59,7 @@ const howDealt = (dealt) => {
 };
 
 /** What is wrong with an open card, and what to do. @param {Row} row @param {Show} show @param {{ places?: boolean }} [options] */
-const explain = ({ status, findings, dealt, keptIn = "", unnamed = [] }, show, options) => {
+export const explain = ({ status, findings, dealt, keptIn = "", unnamed = [] }, show, options) => {
   const diff = (/** @type {Finding[]} */ f) => `the diff ${describe(f, show, options)}`;
   const upper = (/** @type {string} */ s) => s.charAt(0).toUpperCase() + s.slice(1);
   const why = findings.length ? `${upper(diff(findings))}. ` : howDealt(dealt);
@@ -112,7 +112,7 @@ const openBlocks = (open, { deck, images }) => {
 };
 
 /** @param {Judgement} result */
-const headline = ({ answered, open }) => {
+export const headline = ({ answered, open }) => {
   const total = answered.length + open.length;
   if (!total) return "No card applies to this pull request.";
   if (!open.length) return total === 1 ? "The question is answered." : `All ${total} questions are answered.`;
@@ -120,7 +120,7 @@ const headline = ({ answered, open }) => {
 };
 
 /** What the ledger cannot take, in one sentence. @param {LedgerPart["problems"][number]} p @param {Show} show */
-const explainLedger = ({ path, problem }, show) =>
+export const explainLedger = ({ path, problem }, show) =>
   problem === "rewritten"
     ? `${show(path, 120)} is already in the ledger and must stay as it is. To correct it, say so in a new entry.`
     : `${show(path, 120)} holds what looks like a key or a password. Take it out before the merge, and replace that key: the branch has already shown it.`;
@@ -129,7 +129,7 @@ const explainLedger = ({ path, problem }, show) =>
 export const ledgerMessage = (p) => `Ledger: ${explainLedger(p, plainText)}`;
 
 /** Where to write an answer. @param {string} id @param {LedgerPart | undefined} ledger */
-const howToAnswer = (id, ledger) => {
+export const howToAnswer = (id, ledger) => {
   const under = `under a heading such as \`### ${id}\``;
   if (!ledger) return `To answer, edit the description of this pull request and write ${under}.`;
   const [entry] = ledger.entries;

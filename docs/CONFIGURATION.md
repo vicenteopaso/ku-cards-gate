@@ -1,6 +1,6 @@
 # Configuration
 
-Everything that can be set, for users of the action and for people who work on it. **This file is the source of truth**: a new input, setting or variable is not done until it is here.
+Everything that can be set, for users of the action and of the command, and for people who work on it. **This file is the source of truth**: a new input, setting or variable is not done until it is here.
 
 ## 1. Inputs and outputs of the action
 
@@ -129,7 +129,36 @@ Use `pull_request`. The `edited` type matters: without it, a new answer does not
 
 **Merge queues.** A required check has to report in the queue as well. Add `merge_group:` to `on:` in the workflow. The gate has nothing to read there and reports success, because the answers were checked on the pull request.
 
-## 4. Variables the action reads
+## 4. The command, for every other pipeline
+
+GitLab, Jenkins, CircleCI, Azure DevOps, Bitbucket and others run `node src/cli.mjs` from a copy of this repository. It reads the clone it is started in with Git, and talks to no server. Ready-made setups are in [`templates/pipelines/`](../templates/pipelines). It needs Node.js 24, Git, the whole history, and the branch that the change goes into.
+
+| Option | Default | Meaning |
+| --- | --- | --- |
+| `--number` | what the tool says | Number of the pull or merge request |
+| `--base` | what the tool says | The branch that the change goes into |
+| `--mode` | `block` | `block` ends with exit code 1 while a question is open. `advise` does not. |
+| `--config` | `.ku-cards.json` | Where the settings file is |
+| `--report` | none | A folder for `ku-cards.xml` (JUnit) and `ku-cards.md` (the text of the comment) |
+
+The number and the branch come from these variables, none of them secret. An option comes first. CircleCI has no such variables, so its setup passes both.
+
+| Tool | Number | Branch | Also read |
+| --- | --- | --- | --- |
+| GitLab | `CI_MERGE_REQUEST_IID` | `CI_MERGE_REQUEST_TARGET_BRANCH_NAME` | `CI_MERGE_REQUEST_LABELS`, `CI_PROJECT_ROOT_NAMESPACE` |
+| Bitbucket | `BITBUCKET_PR_ID` | `BITBUCKET_PR_DESTINATION_BRANCH` | `BITBUCKET_WORKSPACE` |
+| Azure DevOps | `SYSTEM_PULLREQUEST_PULLREQUESTNUMBER`, `SYSTEM_PULLREQUEST_PULLREQUESTID` | `SYSTEM_PULLREQUEST_TARGETBRANCH` | |
+| Jenkins, multibranch | `CHANGE_ID` | `CHANGE_TARGET` | |
+
+What is different from the action:
+
+- **The answers are always in the ledger.** The command cannot see the description. The folder is `known-unknowns` unless the settings name another.
+- **No comment.** The questions are in the log of the job and in the reports.
+- **It does not know the author**, and only GitLab tells it the labels. A setting that needs something unknown never skips a pull request. To leave out the bots that update packages, leave out their branches in the pipeline.
+- **Missing history is an error**, also in `advise` mode: nothing was read, so nothing can be said.
+- **The pipeline file belongs to the change.** Whoever can edit it can take the check out in the same pull request, in most tools. The reviewer has to notice.
+
+## 5. Variables the action reads
 
 Set by the runner. Nobody has to set them. `src/infra/runner.mjs` is the only module that reads them (CONSTITUTION-05).
 
@@ -144,7 +173,7 @@ Set by the runner. Nobody has to set them. `src/infra/runner.mjs` is the only mo
 
 Development and tests need no variables, which is what [`.env.example`](../.env.example) says.
 
-## 5. Files that configure this repository
+## 6. Files that configure this repository
 
 | File | Purpose |
 | --- | --- |
@@ -157,7 +186,7 @@ Development and tests need no variables, which is what [`.env.example`](../.env.
 | [`.prettierrc.json`](../.prettierrc.json), [`.prettierignore`](../.prettierignore) | Formatting, and what is left alone |
 | [`docs/CONSTITUTION.md`](./CONSTITUTION.md), [`sdd.yaml`](../sdd.yaml) | Invariants and the machine-readable system spec |
 
-## 6. Adding an input or a setting (checklist)
+## 7. Adding an input or a setting (checklist)
 
 - [ ] Spec updated ([SPEC-0005](./specs/0005-settings-and-modes/spec.md)), with a requirement and a test
 - [ ] Parsed and checked in `src/domain/config.mjs` or `src/infra/runner.mjs`

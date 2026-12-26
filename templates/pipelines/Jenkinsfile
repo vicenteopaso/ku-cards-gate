@@ -1,0 +1,32 @@
+// KU Cards for Jenkins. Add this stage to the Jenkinsfile of a multibranch pipeline.
+// It needs the plugins Docker Pipeline and JUnit. Without Docker, use an agent with
+// Git and Node.js 24.
+
+pipeline {
+  agent none
+  stages {
+    stage('KU Cards') {
+      when { changeRequest() }
+      agent { docker { image 'node:24' } }
+      environment {
+        KU_CARDS_GATE = 'v0.1.0' // better: the commit of the release
+      }
+      steps {
+        // The checkout has to bring the whole history and the target branch. If the check says
+        // that the branch is missing, add it to the refspecs of the branch source in Jenkins.
+        sh '''
+          set -e
+          gate="$(mktemp -d)/gate"
+          git clone --quiet https://github.com/vicenteopaso/ku-cards-gate "$gate"
+          git -C "$gate" checkout --quiet "$KU_CARDS_GATE"
+          node "$gate/src/cli.mjs" --mode advise --report test-results # "block" fails the stage
+        '''
+      }
+      post {
+        always {
+          junit testResults: 'test-results/ku-cards.xml', allowEmptyResults: true, skipMarkingBuildUnstable: true
+        }
+      }
+    }
+  }
+}

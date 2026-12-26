@@ -195,14 +195,16 @@ const lower = (list) => list.map((x) => x.toLowerCase());
  * Why this pull request is not checked, or null when it is.
  *
  * @param {Pick<Config, "only" | "skip">} config
- * @param {{ author: string, labels: string[] }} pr
+ * @param {{ author: string | null, labels: string[] | null }} pr null when the pipeline does not say
  */
 export const reasonToSkip = ({ only, skip }, { author, labels }) => {
-  const [who, has] = [author.toLowerCase(), lower(labels)];
+  const [who, has] = [(author ?? "").toLowerCase(), lower(labels ?? [])];
   if (lower(skip.authors).includes(who)) return `pull requests by ${author} are skipped`;
   const label = skip.labels.find((l) => has.includes(l.toLowerCase()));
   if (label) return `it has the label "${label}"`;
   if (!only.labels.length && !only.authors.length) return null;
+  // what nobody knows is no reason to skip
+  if ((only.labels.length && !labels) || (only.authors.length && author === null)) return null;
   const wanted = lower(only.authors).includes(who) || lower(only.labels).some((l) => has.includes(l));
   return wanted ? null : "it has none of the labels or authors that the gate is limited to";
 };

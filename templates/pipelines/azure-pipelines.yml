@@ -1,0 +1,31 @@
+# KU Cards for Azure DevOps. Save it as ku-cards.azure-pipelines.yml and create a pipeline
+# from it. For code in Azure Repos, add that pipeline as "Build validation" to the policies
+# of your default branch: without a policy it does not run for pull requests.
+
+trigger: none
+
+pool:
+  vmImage: ubuntu-latest
+
+variables:
+  KU_CARDS_GATE: v0.1.0 # better: the commit of the release
+
+steps:
+  - checkout: self
+    fetchDepth: "0" # the whole history, with every branch
+  - task: UseNode@1
+    inputs:
+      version: 24.x
+  - bash: |
+      set -e
+      gate="$(mktemp -d)/gate"
+      git clone --quiet https://github.com/vicenteopaso/ku-cards-gate "$gate"
+      git -C "$gate" checkout --quiet "$KU_CARDS_GATE"
+      node "$gate/src/cli.mjs" --mode advise --report test-results # "block" fails the step
+    displayName: KU Cards
+  - task: PublishTestResults@2
+    condition: always()
+    inputs:
+      testResultsFormat: JUnit
+      testResultsFiles: test-results/ku-cards.xml
+      testRunTitle: KU Cards

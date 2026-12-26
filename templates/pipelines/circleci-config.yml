@@ -1,0 +1,34 @@
+# KU Cards for CircleCI. Merge the job and the workflow into your .circleci/config.yml.
+# CircleCI must start a pipeline when a pull request is opened or pushed to. That is a
+# setting of the trigger in your project, for repositories connected with the GitHub App.
+# Is your code on GitHub? Then the GitHub Action is simpler, and it comments.
+
+version: 2.1
+
+jobs:
+  ku-cards:
+    docker:
+      - image: node:24
+    environment:
+      KU_CARDS_GATE: v0.1.0 # better: the commit of the release
+      NUMBER: << pipeline.event.github.pull_request.number >>
+      BASE: << pipeline.event.github.pull_request.base.ref >>
+    steps:
+      - checkout:
+          method: full # the whole history
+      - run:
+          name: KU Cards
+          command: |
+            git fetch --quiet origin "+refs/heads/$BASE:refs/remotes/origin/$BASE"
+            gate="$(mktemp -d)/gate"
+            git clone --quiet https://github.com/vicenteopaso/ku-cards-gate "$gate"
+            git -C "$gate" checkout --quiet "$KU_CARDS_GATE"
+            node "$gate/src/cli.mjs" --number "$NUMBER" --base "$BASE" --mode advise --report test-results # "block" fails the job
+      - store_test_results:
+          path: test-results
+
+workflows:
+  ku-cards:
+    when: pipeline.event.name == "pull_request"
+    jobs:
+      - ku-cards

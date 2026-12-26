@@ -81,6 +81,29 @@ test("REQ-0009-03: it announces the questions that the installing pull request r
     assert.ok(prompt.includes(`\`${name}\``), name);
 });
 
+test("REQ-0009-03: outside GitHub it announces the right questions too", () => {
+  const told = prompt.match(/from the start\.\*\* It will ask ([^\n]*?) too\./)[1].match(/KU-\d\d/g);
+  for (const [template, path] of [
+    ["gitlab-ci.yml", ".gitlab-ci.yml"],
+    ["Jenkinsfile", "Jenkinsfile"],
+    ["circleci-config.yml", ".circleci/config.yml"],
+    ["azure-pipelines.yml", "ku-cards.azure-pipelines.yml"],
+    ["bitbucket-pipelines.yml", "bitbucket-pipelines.yml"],
+  ]) {
+    assert.ok(prompt.includes(template), template);
+    const patch = read(`templates/pipelines/${template}`).trimEnd().replace(/^/gm, "+");
+    const { open } = judge({
+      deck,
+      config: parseConfig(null, deck),
+      files: [file(path, patch, { status: "added" })],
+      body: "",
+      number: 1,
+      context: { owner: "acme" },
+    });
+    assert.deepEqual(open.map((r) => r.card.id).sort(), told, template);
+  }
+});
+
 test("REQ-0009-04: it asks for a branch and a pull request, and for no more permissions than the workflow has", () => {
   assert.match(prompt, /Never push to the default branch, and never merge/);
   assert.match(prompt, /Never make up an answer/);

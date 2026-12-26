@@ -2,7 +2,7 @@
 
 Entry point for AI coding agents (Claude Code, Codex, Cursor, Copilot, and others). Humans: see [`README.md`](./README.md) and [`CONTRIBUTING.md`](./CONTRIBUTING.md).
 
-This is a GitHub Action that runs from source, in plain JavaScript, with no runtime dependencies. It reads a pull request, asks the KU Cards that apply, and shows the answers to the reviewer.
+This is a GitHub Action, and a command for other pipelines, that runs from source, in plain JavaScript, with no runtime dependencies. It reads a pull request, asks the KU Cards that apply, and shows the answers to the reviewer.
 
 ## Authority
 

@@ -44,7 +44,30 @@ const TRIGGERS = {
 
 const heading = (c) => `### ${c.id} ${c.question}`;
 
-export const instructions = (deck) => {
+/** Where things are on GitHub, and everywhere else. */
+const ON_GITHUB = {
+  settings: ".github/ku-cards.json",
+  intro: "Answer them in the description of every pull request you open or update.",
+  shuffle: "Open the pull request, read which two cards the check has drawn, and answer them.",
+  ledger: `## When the repository keeps a ledger
+
+See whether \`.github/ku-cards.json\` has \`"ledger"\`. If it does, the answers go into a new file and not into the description:
+
+- Add a file to the folder that the setting names, \`known-unknowns\` for \`true\`.`,
+};
+
+const ELSEWHERE = {
+  settings: ".ku-cards.json",
+  intro: "Answer them in a new file in `known-unknowns/`, in every pull or merge request you open or update.",
+  shuffle: "Open the pull request, read in the log of the job which two cards the check has drawn, and answer them.",
+  ledger: `## Where the answers go
+
+Into the ledger, and not into the description, which this check cannot see:
+
+- Add a file to the folder \`known-unknowns\`, or to the one that \`"ledger"\` names in \`.ku-cards.json\`.`,
+};
+
+export const instructions = (deck, place = ON_GITHUB) => {
   const of = (kind) => deck.cards.filter((c) => c.kind === kind);
   const example = deck.cards.find((c) => c.trigger === "dependency");
   const [optional, exampleOptional] = [of("author"), of("author")[3]];
@@ -52,7 +75,7 @@ export const instructions = (deck) => {
 
 <!-- Written by scripts/generate.mjs in ku-cards-gate. The questions are from ${deck.name} ${deck.version} by ${deck.author}, ${deck.licence.name} with an additional permission: ${deck.repository} -->
 
-${deck.name} (short for ${deck.longName}) are questions about what the author of a change does not know. Answer them in the description of every pull request you open or update. A check reads the answers next to the diff, and the reviewer reads them first.
+${deck.name} (short for ${deck.longName}) are questions about what the author of a change does not know. ${place.intro} A check reads the answers next to the diff, and the reviewer reads them first.
 
 ## Answer these every time
 
@@ -63,7 +86,7 @@ ${of("always")
   )
   .join("\n")}
 
-Some repositories shuffle these: see whether \`.github/ku-cards.json\` has \`"shuffle"\`. Then only the fixed card is known in advance, ${of("always")[0].id} unless the settings name another. Open the pull request, read which two cards the check has drawn, and answer them. If one has nothing to say, write "Nothing" or "n/a", and the check deals another one, once.
+Some repositories shuffle these: see whether \`${place.settings}\` has \`"shuffle"\`. Then only the fixed card is known in advance, ${of("always")[0].id} unless the settings name another. ${place.shuffle} If one has nothing to say, write "Nothing" or "n/a", and the check deals another one, once.
 
 ## Answer these when the diff does it
 
@@ -102,11 +125,7 @@ ${example.good}
 - "TODO", "n/a" and text inside HTML comments do not count.
 - When you push more commits, read your answers again and correct them.
 
-## When the repository keeps a ledger
-
-See whether \`.github/ku-cards.json\` has \`"ledger"\`. If it does, the answers go into a new file and not into the description:
-
-- Add a file to the folder that the setting names, \`known-unknowns\` for \`true\`. Call it something like \`known-unknowns/41-order-export.md\`. Start with a heading that says what the change does, then write the answers as above.
+${place.ledger} Call it something like \`known-unknowns/41-order-export.md\`. Start with a heading that says what the change does, then write the answers as above.
 - The file is merged with the change and stays in the repository. Everyone who can read the code can read it, for years. Leave out keys, passwords and personal data.
 - Never copy an answer from an older entry. The check compares them and refuses the same words.
 - Never change, move or delete an entry that is already there. If one turns out to be wrong, say so in yours.
@@ -190,6 +209,7 @@ const main = () => {
     "templates/known-unknowns/README.md": ledger(deck),
     // this repository uses its own gate
     "known-unknowns/README.md": ledger(deck),
+    "templates/pipelines/ku-cards.md": instructions(deck, ELSEWHERE),
     ".github/ku-cards.md": instructions(deck),
     ".github/PULL_REQUEST_TEMPLATE.md": between(
       readFileSync(at(".github/PULL_REQUEST_TEMPLATE.md"), "utf8"),
