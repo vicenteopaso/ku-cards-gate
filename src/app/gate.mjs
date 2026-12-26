@@ -5,7 +5,7 @@ import { borrowed, copyrightHolders } from "../domain/detect/borrowed.mjs";
 import { env, namesInDotenv } from "../domain/detect/env.mjs";
 import { matchesAny, readFiles } from "../domain/diff.mjs";
 import { judge } from "../domain/judge.mjs";
-import { ledgerProblems, readLedger } from "../domain/ledger.mjs";
+import { keptAnswers, ledgerProblems, readLedger } from "../domain/ledger.mjs";
 import { oneLine } from "../domain/text.mjs";
 import { ApiError, MAX_FILES } from "../infra/github.mjs";
 import { failureMessage, ledgerMessage, MARKER, renderComment, renderNotChecked } from "../ui/comment.mjs";
@@ -94,6 +94,23 @@ const readEntries = async (api, pr, paths) => {
     }
   }
   return entries;
+};
+
+/**
+ * What the ledger already says, to see whether an answer was copied from it. If it cannot
+ * be read, the comment says so: a large ledger must not stop every pull request.
+ *
+ * @param {Api} api @param {PullRequest} pr @param {Config} config @param {Deck} deck @param {Reporter} say
+ * @returns {Promise<Map<string, string> | null>}
+ */
+const readKept = async (api, pr, { ledger, custom }, deck, say) => {
+  if (!ledger) return new Map();
+  try {
+    return keptAnswers(await api.folder(ledger, pr.baseSha), ledger, [...deck.cards, ...custom]);
+  } catch (error) {
+    say.warning(TITLE, `The older entries of the ledger could not be read. ${messageOf(error)}.`);
+    return null;
+  }
 };
 
 /**
@@ -186,6 +203,7 @@ export const run = async ({ event, api, deck, mode, configPath, workflowPath, sa
     }
     const { files, generated } = await readDiff(api, pr, config, others);
     const entries = await readEntries(api, pr, added);
+    const kept = entries.length ? await readKept(api, pr, config, deck, say) : new Map();
     const { owner } = event;
     const knownVariables = await readKnownVariables(api, pr, files);
     const holders = await readHolders(api, pr, files, owner);
@@ -199,6 +217,7 @@ export const run = async ({ event, api, deck, mode, configPath, workflowPath, sa
       baseBranch: pr.baseBranch,
       labels: pr.labels,
       context: { owner, knownVariables, holders, generated },
+      kept: kept ?? new Map(),
     });
 
     const paths = listed.flatMap(bothNames);
@@ -206,6 +225,8 @@ export const run = async ({ event, api, deck, mode, configPath, workflowPath, sa
     if (paths.includes(configPath))
       notes.push("this pull request changes the settings of this check. They count after the merge.");
     if (paths.includes(workflowPath)) notes.push("this pull request changes the workflow that runs this check.");
+    if (!kept)
+      notes.push("the older entries of the ledger could not be read, so nobody has compared these answers with them.");
     const problems = ledgerProblems(rewritten, entries);
     const ledger = config.ledger ? { folder: config.ledger, number: pr.number, entries: added, problems } : undefined;
     const summary = renderComment({ deck, config, result, mode, notes, ledger });

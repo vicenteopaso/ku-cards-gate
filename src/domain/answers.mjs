@@ -16,8 +16,8 @@ const idPattern = ({ id }) => {
   return m ? `${escape(m[1] ?? "")}[-_ \\u2010-\\u2015]?0*${m[2]}(?!\\d)` : `${escape(id)}(?![\\w-])`;
 };
 
-/** @param {string} s */
-const squash = (s) =>
+/** The words alone, so that case, punctuation and spacing make no difference. @param {string} s */
+export const squash = (s) =>
   s
     .toLowerCase()
     .replace(/[^\p{L}\p{N}]+/gu, " ")

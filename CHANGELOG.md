@@ -7,7 +7,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Added
 
 - The setting `shuffle`: one fixed card, KU-14 or one of your choice, and two that are drawn for each pull request. A question that gets "nothing" or "n/a" is replaced once.
-- The setting `ledger`: the answers are kept in the repository. Each pull request brings them in a new file, and older entries cannot be changed.
+- The setting `ledger`: the answers are kept in the repository. Each pull request brings them in a new file, and older entries cannot be changed. An answer that the ledger already has does not count.
 
 ## [0.1.0]
 

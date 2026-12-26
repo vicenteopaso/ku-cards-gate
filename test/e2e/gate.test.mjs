@@ -419,3 +419,24 @@ test("REQ-0008-07: entries that cannot be read, or too many of them, are never a
   assert.equal(many.code, 1);
   assert.match(many.stdout, /adds 11 files to the ledger/);
 });
+
+test("REQ-0008-08: an answer copied from the ledger is not accepted", async () => {
+  const path = "known-unknowns/41-export.md";
+  const old = "# Refunds\n\n### KU-14\nThat names never contain a comma.\n";
+  const contents = { ...LEDGER, "b:known-unknowns/2027/7-refund.md": old, [`a:${path}`]: ALWAYS };
+  const r = await scene({ files: [source, entry(path)], contents }, {});
+  assert.equal(r.code, 1);
+  assert.equal(r.output.open, "KU-14");
+  assert.match(r.stdout, /KU-14 [^\n]*word for word, in known-unknowns\/2027\/7-refund\.md/);
+  assert.match(r.comments[0].body, /word for word, in `known-unknowns\/2027\/7-refund\.md`/);
+});
+
+test("REQ-0008-09: a ledger that cannot be read is said aloud, and does not stop the check", async () => {
+  const path = "known-unknowns/41-export.md";
+  const contents = { ...LEDGER, [`a:${path}`]: ALWAYS };
+  const answer = ({ path: asked }) => (asked === "/graphql" ? 404 : undefined);
+  const r = await scene({ files: [source, entry(path)], contents, answer }, {});
+  assert.equal(r.code, 0, r.stdout);
+  assert.match(r.stdout, /^::warning [^\n]*The older entries of the ledger could not be read/m);
+  assert.match(r.comments[0].body, /nobody has compared these answers with them/);
+});

@@ -36,6 +36,7 @@ export const readSettings = () => {
     token,
     repo,
     url: env.GITHUB_API_URL || "https://api.github.com",
+    graphql: env.GITHUB_GRAPHQL_URL || undefined,
     event: parseEvent(env.GITHUB_EVENT_NAME ?? "", JSON.parse(readFileSync(eventPath, "utf8"))),
     configPath: input("config-path") || ".github/ku-cards.json",
     // owner/repo/.github/workflows/file.yml@refs/... -> .github/workflows/file.yml

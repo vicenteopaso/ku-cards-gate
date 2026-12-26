@@ -1,6 +1,6 @@
 // The few GitHub API calls the gate needs. It talks to no other host.
 
-import { isObject, parseListedFiles } from "../domain/event.mjs";
+import { isObject, parseFolder, parseListedFiles } from "../domain/event.mjs";
 
 /** @typedef {import("../../types/index.d.ts").Api} Api */
 /** @typedef {import("../../types/index.d.ts").ListedFile} ListedFile */
@@ -18,6 +18,13 @@ const MAX_BYTES = 5_000_000;
 const PER_PAGE = 100;
 const MAX_COMMENT_PAGES = 50;
 
+const ENTRIES = (/** @type {string} */ inside) =>
+  `... on Tree { entries { name object { ... on Blob { text } ${inside} } } }`;
+/** All the files of a folder in one request. One request for each file would soon reach the limit of the token. */
+const FOLDER = `query ($owner: String!, $name: String!, $at: String!) {
+  repository(owner: $owner, name: $name) { object(expression: $at) { ${ENTRIES(ENTRIES(ENTRIES("")))} } }
+}`;
+
 /** @param {number} ms @returns {Promise<void>} */
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -28,23 +35,24 @@ const pause = (response, attempt) => {
 };
 
 /**
- * @param {{ url: string, token: string, repo: string, fetch?: typeof globalThis.fetch, wait?: (ms: number) => Promise<void> }} options
+ * @param {{ url: string, graphql?: string, token: string, repo: string, fetch?: typeof globalThis.fetch, wait?: (ms: number) => Promise<void> }} options
  * @returns {Api}
  */
-export const createApi = ({ url, token, repo, fetch = globalThis.fetch, wait = sleep }) => {
+export const createApi = ({ url, graphql = `${url}/graphql`, token, repo, fetch = globalThis.fetch, wait = sleep }) => {
   /**
    * @param {string} method
    * @param {string} path
-   * @param {{ body?: unknown, accept?: string }} [options]
+   * @param {{ body?: unknown, accept?: string, to?: string, tries?: number }} [options]
    */
-  const call = async (method, path, { body, accept = "application/vnd.github+json" } = {}) => {
-    const tries = method === "POST" ? 1 : 3; // a repeated POST could leave two comments
+  const call = async (method, path, options = {}) => {
+    const { body, accept = "application/vnd.github+json", to = `${url}${path}` } = options;
+    const { tries = method === "POST" ? 1 : 3 } = options; // a repeated POST could leave two comments
     for (let attempt = 1; ; attempt += 1) {
       /** @type {Response | undefined} */
       let response;
       let problem;
       try {
-        response = await fetch(`${url}${path}`, {
+        response = await fetch(to, {
           method,
           headers: {
             accept,
@@ -99,6 +107,16 @@ export const createApi = ({ url, token, repo, fetch = globalThis.fetch, wait = s
         if (error instanceof ApiError && error.status === 404) return null;
         throw error;
       }
+    },
+
+    async folder(path, ref) {
+      const [owner, name] = repo.split("/");
+      const body = { query: FOLDER, variables: { owner, name, at: `${ref}:${path}` } };
+      // a question changes nothing, so it may be asked again
+      const answer = await (await call("POST", "/graphql", { body, to: graphql, tries: 3 })).json();
+      const data = isObject(answer) && !answer.errors && isObject(answer.data) ? answer.data : {};
+      if (!isObject(data.repository)) throw new ApiError("GitHub did not list the folder", 0);
+      return parseFolder(data.repository.object, path);
     },
 
     async changedFiles(number) {

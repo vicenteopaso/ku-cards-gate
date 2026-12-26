@@ -59,7 +59,7 @@ const howDealt = (dealt) => {
 };
 
 /** What is wrong with an open card, and what to do. @param {Row} row @param {Show} show @param {{ places?: boolean }} [options] */
-const explain = ({ status, findings, dealt, unnamed = [] }, show, options) => {
+const explain = ({ status, findings, dealt, keptIn = "", unnamed = [] }, show, options) => {
   const diff = (/** @type {Finding[]} */ f) => `the diff ${describe(f, show, options)}`;
   const upper = (/** @type {string} */ s) => s.charAt(0).toUpperCase() + s.slice(1);
   const why = findings.length ? `${upper(diff(findings))}. ` : howDealt(dealt);
@@ -70,6 +70,8 @@ const explain = ({ status, findings, dealt, unnamed = [] }, show, options) => {
       return `${why}The answer is a placeholder.`;
     case "copied":
       return `${why}The answer repeats the card or its example.`;
+    case "repeated":
+      return `${why}The ledger already has this answer, word for word, in ${show(keptIn, 120)}. Write what is true for this change.`;
     case "vague":
       return !findings.length
         ? `${why}One word is not enough here. Write a sentence, even if it is that you do not know.`

@@ -1,7 +1,7 @@
 // Puts the diff and the answers side by side. No network, no clock, no randomness:
 // the same pull request always gets the same result.
 
-import { kindOfAnswer, parseAnswers, saysUnfit } from "./answers.mjs";
+import { kindOfAnswer, parseAnswers, saysUnfit, squash } from "./answers.mjs";
 import { assumed, unasked } from "./detect/contradiction.mjs";
 import { detect } from "./detect/index.mjs";
 import { mentions } from "./detect/shared.mjs";
@@ -31,9 +31,10 @@ const NEEDS_A_SENTENCE = ["always", "custom"];
 
 /**
  * @param {Card} card @param {string | undefined} answer @param {Finding[]} findings @param {ChangedFile[]} files
- * @returns {Pick<Row, "status" | "nothing" | "unnamed">}
+ * @param {Map<string, string>} kept the answers in the ledger, by their words
+ * @returns {Pick<Row, "status" | "nothing" | "unnamed" | "keptIn">}
  */
-const judgeOne = (card, answer, findings, files) => {
+const judgeOne = (card, answer, findings, files, kept) => {
   if (answer === undefined) return { status: "missing" };
   const kind = kindOfAnswer(answer, card);
   if (kind === "empty") return { status: "missing" };
@@ -44,6 +45,8 @@ const judgeOne = (card, answer, findings, files) => {
     const against = CONTRADICTS[slugOf(card)]?.(files) ?? [];
     return against.length ? { status: "contradicted", unnamed: against } : { status: "answered", nothing: true };
   }
+  const keptIn = kept.get(squash(answer));
+  if (keptIn) return { status: "repeated", keptIn };
   const unnamed = findings.filter((f) => !mentions(answer, f));
   const named = findings.length - unnamed.length;
   if (named < Math.min(MUST_NAME, findings.length)) return { status: "unnamed", unnamed };
@@ -59,10 +62,10 @@ const isUnfit = (answer, findings) => !findings.length && saysUnfit(answer);
  * dealt as well, once for each.
  *
  * @param {{ deck: Deck, config: Config, answers: Map<string, string>, files: ChangedFile[], number: number,
- *   findingsOf: (card: Card) => Finding[] }} input
+ *   kept: Map<string, string>, findingsOf: (card: Card) => Finding[] }} input
  * @returns {Map<Card, Dealt>}
  */
-const shuffled = ({ deck, config, answers, files, number, findingsOf }) => {
+const shuffled = ({ deck, config, answers, files, number, kept, findingsOf }) => {
   /** @type {Map<Card, Dealt>} */
   const dealt = new Map();
   const { shuffle } = config;
@@ -77,7 +80,7 @@ const shuffled = ({ deck, config, answers, files, number, findingsOf }) => {
   for (const card of [...dealt.keys()]) {
     const answer = answers.get(card.id);
     if (answer === undefined) continue;
-    const wasted = isUnfit(answer, findingsOf(card)) || judgeOne(card, answer, findingsOf(card), files).nothing;
+    const wasted = isUnfit(answer, findingsOf(card)) || judgeOne(card, answer, findingsOf(card), files, kept).nothing;
     const next = wasted ? pile.shift() : undefined;
     if (next) dealt.set(next, { how: "instead", of: card.id });
   }
@@ -90,18 +93,28 @@ const isRelease = ({ release }, branch, labels) =>
   release.labels.some((l) => labels.some((has) => has.toLowerCase() === l.toLowerCase()));
 
 /**
- * @param {{ deck: Deck, config: Config, files: ChangedFile[], body: string, number: number, baseBranch?: string, labels?: string[], context?: DetectContext }} input
- *   context is what the detectors know besides the diff
+ * @param {{ deck: Deck, config: Config, files: ChangedFile[], body: string, number: number, baseBranch?: string, labels?: string[], context?: DetectContext, kept?: Map<string, string> }} input
+ *   context is what the detectors know besides the diff; kept are the answers in the ledger
  * @returns {Judgement}
  */
-export const judge = ({ deck, config, files, body, number, baseBranch = "", labels = [], context = {} }) => {
+export const judge = ({
+  deck,
+  config,
+  files,
+  body,
+  number,
+  baseBranch = "",
+  labels = [],
+  context = {},
+  kept = new Map(),
+}) => {
   const cards = [...deck.cards, ...config.custom];
   const answers = parseAnswers(body, cards);
   const found = detect(files, context);
   const release = isRelease(config, baseBranch, labels);
   /** @param {Card} card */
   const findingsOf = (card) => (card.trigger ? (found[card.trigger] ?? []) : []);
-  const asked = shuffled({ deck, config, answers, files, number, findingsOf });
+  const asked = shuffled({ deck, config, answers, files, number, kept, findingsOf });
   /** @type {Row[]} */
   const rows = [];
   for (const card of cards) {
@@ -119,8 +132,9 @@ export const judge = ({ deck, config, files, body, number, baseBranch = "", labe
       (card.kind === "custom" && (!paths || touched));
     const answer = answers.get(card.id);
     if (!required) {
-      // an answer nobody asked for is still worth showing
-      if (answer && kindOfAnswer(answer, card) === "text") rows.push({ card, answer, findings, status: "answered" });
+      // an answer nobody asked for is still worth showing, unless it is an old one
+      if (answer && kindOfAnswer(answer, card) === "text")
+        rows.push({ card, answer, findings, ...judgeOne(card, answer, [], files, kept) });
       continue;
     }
     const dealt = asked.get(card);
@@ -128,7 +142,7 @@ export const judge = ({ deck, config, files, body, number, baseBranch = "", labe
     const unfit = dealt && dealt.how !== "instead" && isUnfit(answer ?? "", findings);
     const judged = unfit
       ? { status: /** @type {const} */ ("answered"), nothing: true, unfit }
-      : judgeOne(card, answer, findings, files);
+      : judgeOne(card, answer, findings, files, kept);
     rows.push({ card, answer, findings, ...(dealt && { dealt }), ...judged });
   }
   const answered = rows.filter((r) => r.status === "answered");

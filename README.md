@@ -195,6 +195,7 @@ What nobody checked matters most months later, when something breaks. With `"led
 
 - **Everyone who can read the repository can read them,** in a public one the whole world. People write differently when they know that.
 - **Nobody rewrites them.** The check fails when a pull request changes, moves or deletes an older entry. A correction is a new entry.
+- **Nobody copies them.** An answer that is already in the ledger, word for word, does not count for the next pull request.
 - **They stay on your default branch,** without another branch, a bot or permission to write.
 
 This repository keeps [its own ledger](./known-unknowns). [How to set it up](./docs/CONFIGURATION.md#keep-the-answers-for-good).

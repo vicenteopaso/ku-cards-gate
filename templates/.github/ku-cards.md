@@ -74,4 +74,5 @@ See whether `.github/ku-cards.json` has `"ledger"`. If it does, the answers go i
 
 - Add a file to the folder that the setting names, `known-unknowns` for `true`. Call it something like `known-unknowns/41-order-export.md`. Start with a heading that says what the change does, then write the answers as above.
 - The file is merged with the change and stays in the repository. Everyone who can read the code can read it, for years. Leave out keys, passwords and personal data.
+- Never copy an answer from an older entry. The check compares them and refuses the same words.
 - Never change, move or delete an entry that is already there. If one turns out to be wrong, say so in yours.

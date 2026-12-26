@@ -4,6 +4,7 @@ Each file here belongs to one change. It holds the answers that its author gave 
 
 - **Looking into a problem?** Find the change with `git blame`, then read its file here. The cause may be written down already.
 - **Adding a change?** Add one file, named after the pull request or the change. Write what you did not check, not that everything is fine. Leave out keys, passwords and personal data.
+- **Same answer as last time?** Write it anew, for this change. A check refuses words that are already here.
 - **Found a mistake in an old entry?** Leave it as it is and say so in a new one. A check refuses changes to older entries.
 
 An answer is what its author knew that day. Nobody has confirmed that it is true.

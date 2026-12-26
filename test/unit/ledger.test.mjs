@@ -2,9 +2,12 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { ConfigError, parseConfig } from "../../src/domain/config.mjs";
-import { ledgerProblems, readLedger } from "../../src/domain/ledger.mjs";
+import { parseFolder } from "../../src/domain/event.mjs";
+import { judge } from "../../src/domain/judge.mjs";
+import { keptAnswers, ledgerProblems, readLedger } from "../../src/domain/ledger.mjs";
 import { hasSecret } from "../../src/domain/text.mjs";
 import { loadDeck } from "../../src/infra/deck.mjs";
+import { failureMessage } from "../../src/ui/comment.mjs";
 
 const deck = loadDeck();
 const changed = (filename, status = "added", previousFilename = undefined) => ({
@@ -85,4 +88,75 @@ test("REQ-0008-04: a secret of a known kind keeps an entry out of the ledger", (
     { path: "known-unknowns/1.md", problem: "rewritten" },
     { path: "known-unknowns/2.md", problem: "secret" },
   ]);
+});
+
+const OLD = [
+  { path: "known-unknowns/README.md", text: "### KU-14\nThe example of the folder itself." },
+  {
+    path: "known-unknowns/7-refund.md",
+    text: "# Refunds\n\n### KU-14\nThat every bank answers in a day.\n\n### KU-16\nNothing.",
+  },
+  { path: "known-unknowns/2027/8-tax.md", text: "### KU-15\n`adds tax` would fail. I ran it.\n\n### KU-14\nn/a" },
+  { path: "known-unknowns/notes.txt", text: "### KU-14\nNot an entry." },
+];
+
+test("REQ-0008-08: the ledger is read as answers, without the empty ones and the folder's own text", () => {
+  assert.deepEqual(
+    [...keptAnswers(OLD, "known-unknowns", deck.cards)],
+    [
+      ["that every bank answers in a day", "known-unknowns/7-refund.md"],
+      ["adds tax would fail i ran it", "known-unknowns/2027/8-tax.md"],
+    ],
+  );
+});
+
+test("REQ-0008-08: an old answer is refused under any card, and a bare nothing or a new sentence is not", () => {
+  const config = parseConfig(JSON.stringify({ ledger: true }), deck);
+  const kept = keptAnswers(OLD, "known-unknowns", deck.cards);
+  const open = (body) =>
+    judge({ deck, config, files: [], number: 9, kept, body }).open.map((r) => [r.card.id, r.status, r.keptIn]);
+  const rest = "\n### KU-15\nNo test covers this.\n### KU-16\nNothing.";
+  const refused = [["KU-14", "repeated", "known-unknowns/7-refund.md"]];
+  assert.deepEqual(open(`### KU-14\nThat every bank answers in a day.${rest}`), refused);
+  // case, punctuation, spacing and formatting do not make it a new one
+  assert.deepEqual(open(`### KU-14\n**that** every bank\nanswers, in a day${rest}`), refused);
+  assert.deepEqual(open(`### KU-14\nThat every bank answers in two days.${rest}`), []);
+  // moved to another card, and in an answer that nobody asked for
+  assert.deepEqual(open(`### KU-14\n\`adds tax\` would fail. I ran it.${rest}`), [
+    ["KU-14", "repeated", "known-unknowns/2027/8-tax.md"],
+  ]);
+  assert.deepEqual(open(`### KU-14\nNothing.${rest}\n### KU-20\nThat every bank answers in a day.`), [
+    ["KU-20", "repeated", "known-unknowns/7-refund.md"],
+  ]);
+  const [row] = judge({
+    deck,
+    config,
+    files: [],
+    number: 9,
+    kept,
+    body: `### KU-14\nThat every bank answers in a day.${rest}`,
+  }).open;
+  assert.equal(
+    failureMessage(row),
+    "KU-14 Unchecked assumption: The ledger already has this answer, word for word, in known-unknowns/7-refund.md. Write what is true for this change.",
+  );
+});
+
+test("REQ-0008-08: a folder is read with the folders in it, and without what is not text", () => {
+  const file = (name, text) => ({ name, object: { text } });
+  const tree = {
+    entries: [
+      file("1.md", "one"),
+      file("x.png", null),
+      { name: "sub", object: null },
+      { name: "2027", object: { entries: [file("2.md", "two")] } },
+    ],
+  };
+  assert.deepEqual(parseFolder(tree, "k"), [
+    { path: "k/1.md", text: "one" },
+    { path: "k/2027/2.md", text: "two" },
+  ]);
+  assert.deepEqual(parseFolder(null, "k"), []);
+  assert.deepEqual(parseFolder({}, "k"), []); // the name belongs to a file, not to a folder
+  assert.throws(() => parseFolder({ entries: "x" }, "k"), /not a list/);
 });
