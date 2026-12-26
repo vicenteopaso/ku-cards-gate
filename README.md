@@ -85,6 +85,10 @@ The check itself fails with one line for each open card, such as `KU-01 New depe
 
 ## Set it up
 
+**With an agent:** paste [this prompt](./templates/install-prompt.md) into Claude Code, Codex, Copilot or another coding agent, in your repository. It looks around, asks you five things, and opens a pull request for you to review.
+
+**By hand:**
+
 1. Copy [`templates/.github/workflows/ku-cards.yml`](./templates/.github/workflows/ku-cards.yml) into your repository:
 
    ```yaml
