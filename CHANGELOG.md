@@ -4,15 +4,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
-### Added
-
-- The setting `shuffle`: one fixed card, KU-14 or one of your choice, and two that are drawn for each pull request. A question that gets "nothing" or "n/a" is replaced once.
-- The setting `ledger`: the answers are kept in the repository. Each pull request brings them in a new file, and older entries cannot be changed. An answer that the ledger already has does not count.
-- A prompt that lets a coding agent install the gate: `templates/install-prompt.md`.
-- A command for every pipeline that is not GitHub Actions, with ready-made setups for GitLab, Jenkins, CircleCI, Azure DevOps and Bitbucket in `templates/pipelines/`. It reads the change with Git, keeps the answers in the ledger, and shows the questions in the log and in a test report.
-- Tests that try thousands of random texts and changes, and a job that runs each new version of the action on the real GitHub.
-- A place to say what does not work: a link in every comment, a form for setup problems, and a request for feedback at the end of the prompt.
-
 ## [0.1.0]
 
 ### Added
@@ -23,6 +14,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Settings to turn cards on or off, require more, add cards, ignore paths, and limit which pull requests are checked.
 - Governance after web-app-sdd-template: constitution, `sdd.yaml`, decision records, feature specs whose requirements are cited by tests, and guardrails in CI.
 - Templates: workflow, pull request template, and one instruction file for Claude Code, GitHub Copilot and Codex to point to.
+- The setting `shuffle`: one fixed card, KU-14 or one of your choice, and two that are drawn for each pull request. A question that gets "nothing" or "n/a" is replaced once.
+- The setting `ledger`: the answers are kept in the repository. Each pull request brings them in a new file, and older entries cannot be changed. An answer that the ledger already has does not count.
+- A prompt that lets a coding agent install the gate: `templates/install-prompt.md`.
+- A command for every pipeline that is not GitHub Actions, with ready-made setups for GitLab, Jenkins, CircleCI, Azure DevOps and Bitbucket in `templates/pipelines/`. It reads the change with Git, keeps the answers in the ledger, and shows the questions in the log and in a test report.
+- Tests that try thousands of random texts and changes, and a job that runs each new version of the action on the real GitHub.
+- A place to say what does not work: a link in every comment, a form for setup problems, and a request for feedback at the end of the prompt.
 - KU Cards 0.1.0, with 52 cards.
 
-This version has been tested against a local stand-in for the GitHub API. It has not run on GitHub yet.
+The action runs on every pull request of this repository. It has not run on a pull request from a fork, and the setups for GitLab, Jenkins, CircleCI, Azure DevOps and Bitbucket have only run in containers, not inside those tools.

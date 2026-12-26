@@ -3,27 +3,36 @@ tag-template: "v$RESOLVED_VERSION"
 
 categories:
   - title: "Features"
-    labels: ["enhancement", "feature"]
+    semver-increment: "minor"
+    when: { labels: ["enhancement", "feature"] }
   - title: "Fixes"
-    labels: ["bug", "fix"]
+    semver-increment: "patch"
+    when: { labels: ["bug", "fix"] }
   - title: "Security"
-    labels: ["security"]
+    semver-increment: "patch"
+    when: { labels: ["security"] }
   - title: "Documentation"
-    labels: ["documentation", "docs"]
+    semver-increment: "patch"
+    when: { labels: ["documentation", "docs"] }
   - title: "Maintenance"
-    labels: ["chore", "refactor", "dependencies", "github-actions"]
+    semver-increment: "patch"
+    when: { labels: ["chore", "refactor", "dependencies", "github-actions"] }
+  - type: "pre-exclude"
+    when: { labels: ["skip-changelog"] }
+  # These labels change the number of the next version, and nothing in the text.
+  - type: "version-resolver"
+    semver-increment: "major"
+    when: { labels: ["major"] }
+  - type: "version-resolver"
+    semver-increment: "minor"
+    when: { labels: ["minor"] }
+  - type: "version-resolver"
+    semver-increment: "patch"
+    when: { labels: ["patch"] }
 
-change-template: "- $TITLE (#$NUMBER) by @$AUTHOR"
-exclude-labels: ["skip-changelog"]
+change-template: "- $CHANGE_TITLE ($CHANGE_REFERENCE) by @$CHANGE_AUTHOR"
 
 version-resolver:
-  major:
-    labels: ["major"]
-  minor:
-    labels: ["minor", "enhancement", "feature"]
-  patch:
-    labels:
-      ["patch", "bug", "fix", "security", "chore", "documentation", "docs", "dependencies"]
   default: patch
 
 template: |
