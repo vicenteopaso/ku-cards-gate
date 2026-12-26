@@ -107,7 +107,8 @@ export interface Config {
 }
 
 export type AnswerKind = "empty" | "placeholder" | "copied" | "nothing" | "vague" | "text";
-export type Status = "answered" | "missing" | "placeholder" | "copied" | "vague" | "contradicted" | "unnamed";
+export type Status =
+  "answered" | "missing" | "placeholder" | "copied" | "vague" | "repeated" | "contradicted" | "unnamed";
 
 /** The fixed card, one drawn for this pull request, or one dealt instead of the card with this number. */
 export interface Dealt {
@@ -126,6 +127,8 @@ export interface Row {
   unfit?: boolean;
   /** Only with a shuffle: how the question got here. */
   dealt?: Dealt;
+  /** The older entry that has the same answer. */
+  keptIn?: string;
   /** What the answer leaves out or contradicts. */
   unnamed?: Finding[];
 }
@@ -168,6 +171,11 @@ export interface GateEvent {
   pullRequest?: PullRequest;
 }
 
+export interface FileText {
+  path: string;
+  text: string;
+}
+
 export interface Comment {
   id: number;
   body: string;
@@ -176,6 +184,8 @@ export interface Comment {
 export interface Api {
   raw(path: string, ref: string): Promise<string>;
   optional(path: string, ref: string): Promise<string | null>;
+  /** Every text file in a folder at a commit, three levels deep. Empty when there is no such folder. */
+  folder(path: string, ref: string): Promise<FileText[]>;
   changedFiles(number: number): Promise<number>;
   files(number: number): Promise<ListedFile[]>;
   findComment(number: number, marker: string): Promise<Comment | null>;

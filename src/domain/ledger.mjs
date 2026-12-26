@@ -4,8 +4,11 @@
 
 import { posix } from "node:path";
 
+import { kindOfAnswer, parseAnswers, squash } from "./answers.mjs";
 import { hasSecret } from "./text.mjs";
 
+/** @typedef {import("../../types/index.d.ts").Card} Card */
+/** @typedef {import("../../types/index.d.ts").FileText} FileText */
 /** @typedef {import("../../types/index.d.ts").ListedFile} ListedFile */
 
 /** Where the answers are kept when the settings name no other folder. */
@@ -46,10 +49,31 @@ export const readLedger = (listed, folder) => {
 /**
  * Why the ledger cannot take these changes, in words for the check and the comment.
  *
- * @param {string[]} rewritten @param {{ path: string, text: string }[]} entries
+ * @param {string[]} rewritten @param {FileText[]} entries
  * @returns {{ path: string, problem: "rewritten" | "secret" }[]}
  */
 export const ledgerProblems = (rewritten, entries) => [
   ...rewritten.map((path) => ({ path, problem: /** @type {const} */ ("rewritten") })),
   ...entries.filter((e) => hasSecret(e.text)).map(({ path }) => ({ path, problem: /** @type {const} */ ("secret") })),
 ];
+
+/**
+ * Every answer that the ledger already holds, by its words, with the file it is in. A bare
+ * "nothing" is not in it: that one may be true many times.
+ *
+ * @param {FileText[]} files what is in the folder on the base branch @param {string} folder @param {Card[]} cards
+ * @returns {Map<string, string>}
+ */
+export const keptAnswers = (files, folder, cards) => {
+  /** @type {Map<string, string>} */
+  const kept = new Map();
+  for (const { path, text } of files) {
+    if (!isIn(path, folder) || posix.extname(path).toLowerCase() !== ".md") continue;
+    const answers = parseAnswers(text, cards);
+    for (const card of cards) {
+      const answer = answers.get(card.id);
+      if (answer && kindOfAnswer(answer, card) === "text" && !kept.has(squash(answer))) kept.set(squash(answer), path);
+    }
+  }
+  return kept;
+};

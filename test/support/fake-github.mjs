@@ -46,6 +46,23 @@ export const pullRequest = ({
   sender: { login: author },
 });
 
+/** The answer to the one GraphQL question that the gate asks: what is in a folder. */
+const folderOf = ({ variables }, contents) => {
+  const [ref, folder] = variables.at.split(":");
+  const root = {};
+  for (const [key, text] of Object.entries(contents)) {
+    if (!key.startsWith(`${ref[0]}:${folder}/`)) continue;
+    const names = key.slice(folder.length + 3).split("/");
+    let at = root;
+    for (const name of names.slice(0, -1)) at = at[name] ??= {};
+    at[names.at(-1)] = text;
+  }
+  const tree = (node) => ({
+    entries: Object.entries(node).map(([name, v]) => ({ name, object: typeof v === "string" ? { text: v } : tree(v) })),
+  });
+  return Object.keys(root).length ? tree(root) : null;
+};
+
 /**
  * @param options.files what "list pull request files" returns
  * @param options.contents { "<ref letter>:<path>": text } for the contents API
@@ -85,6 +102,8 @@ export const fakeGitHub = async ({
     if (request.method !== "GET" && readOnly) return send(403, { message: "Resource not accessible by integration" });
 
     const { path } = request;
+    if (path === "/graphql")
+      return send(200, { data: { repository: { object: folderOf(JSON.parse(text), contents) } } });
     if (path === "/repos/acme/shop/pulls/41") return send(200, { number: 41, changed_files: changed });
     if (path === "/repos/acme/shop/pulls/41/files") return send(200, slice(files.slice(0, 3000)));
     if (path.startsWith("/repos/acme/shop/contents/")) {

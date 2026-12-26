@@ -25,6 +25,7 @@ The answers say what nobody checked when a change was made. That is most useful 
 - Writing to the repository. The gate only reads (REQ-0006-10).
 - An index file. Every pull request would change it, and they would conflict. Searching the folder does the same.
 - Judging whether an old answer is still true.
+- Finding old answers in other words. Only a reviewer can.
 
 ## 3. User stories
 
@@ -43,6 +44,8 @@ The answers say what nobody checked when a change was made. That is most useful 
 - REQ-0008-05: With a ledger, the description MUST NOT count as an answer. The comment MUST name the file to write in, and say that it stays in the repository.
 - REQ-0008-06: A pull request that only adds entries MUST be skipped, so that anyone can add a correction.
 - REQ-0008-07: An entry that cannot be read, and more than ten of them in one pull request, MUST give the result `error`.
+- REQ-0008-08: An answer whose words are already in the ledger, under any card, MUST NOT count, and the comment MUST name the older entry. Case, punctuation and spacing make no difference. A bare "nothing" is not a copy.
+- REQ-0008-09: If the older entries cannot be read, the log and the comment MUST say that nobody compared the answers with them. The check goes on.
 
 ## 5. Acceptance criteria
 
@@ -53,14 +56,16 @@ The answers say what nobody checked when a change was made. That is most useful 
 - AC-0008-05 (REQ-0008-05): Given all answers in the description and no entry, when the gate runs, then every question is open and the comment suggests a file name.
 - AC-0008-06 (REQ-0008-06): Given a pull request with one new entry and nothing else, when the gate runs, then the result is `skipped`.
 - AC-0008-07 (REQ-0008-07): Given an entry that GitHub does not return, when the gate runs, then the result is `error`.
+- AC-0008-08 (REQ-0008-08): Given an answer that `known-unknowns/7-refund.md` already has, when the gate runs, then the question is open and the comment names that file.
+- AC-0008-09 (REQ-0008-09): Given a ledger that GitHub does not return, when the gate runs with every answer, then it passes with a note.
 
 ## 6. Cross-cutting concerns
 
 - **Accessibility:** Entries are plain Markdown with headings.
 - **Security:** Entries are text from a pull request and are shown only through `src/domain/text.mjs`. The settings come from the base branch, so a pull request cannot turn the ledger off for itself.
 - **Privacy:** Entries stay in the history of the repository. The text for authors says so, and asks to leave out personal data.
-- **Performance:** One request for each entry, ten at most.
-- **Error states:** See REQ-0008-07.
+- **Performance:** One request for each new entry, ten at most, and one for all the older ones.
+- **Error states:** See REQ-0008-07 and REQ-0008-09.
 - **i18n / localization:** N/A: English only, see the [Constitution](../../CONSTITUTION.md#optional-invariants).
 - **SEO:** N/A: no public pages.
 

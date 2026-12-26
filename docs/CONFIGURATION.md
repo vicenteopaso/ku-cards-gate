@@ -80,6 +80,8 @@ Each pull request then brings its answers in a new file, such as `known-unknowns
 
 - Any name ending in `.md` will do. The number of the pull request in front keeps names apart.
 - A pull request cannot change, move or delete older entries. To correct one, add a new entry that says so. A pull request with nothing but entries is not asked any questions.
+- An old answer does not count again. If its words are already in the ledger, the question stays open and the comment names the older entry. Case and punctuation make no difference, and a bare "nothing" is fine. Folders inside the folder are compared too, two levels down.
+- When you revert a change, keep its entry.
 - An entry that holds a known kind of key or password fails the check. It does not catch every secret.
 - To take something out for good, such as a secret or personal data, use a label from `skip.labels`. The text stays in the history of git until you rewrite that too.
 
@@ -136,7 +138,7 @@ Set by the runner. Nobody has to set them. `src/infra/runner.mjs` is the only mo
 | `INPUT_MODE`, `INPUT_CONFIG-PATH` | No | The inputs above |
 | `INPUT_GITHUB-TOKEN` | Yes | Requests to the GitHub API |
 | `GITHUB_EVENT_NAME`, `GITHUB_EVENT_PATH` | No | The pull request |
-| `GITHUB_REPOSITORY`, `GITHUB_API_URL` | No | Where to send requests. Also works on GitHub Enterprise Server. |
+| `GITHUB_REPOSITORY`, `GITHUB_API_URL`, `GITHUB_GRAPHQL_URL` | No | Where to send requests. Also works on GitHub Enterprise Server. |
 | `GITHUB_WORKFLOW_REF` | No | To notice when a pull request changes the workflow of the gate |
 | `GITHUB_OUTPUT`, `GITHUB_STEP_SUMMARY` | No | Where outputs and the job summary go |
 

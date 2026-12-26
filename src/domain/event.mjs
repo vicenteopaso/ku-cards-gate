@@ -1,6 +1,7 @@
 // Checks what arrives from outside and keeps only the parts the gate uses. Written
 // by hand, because the gate has no runtime dependencies (ADR-0005).
 
+/** @typedef {import("../../types/index.d.ts").FileText} FileText */
 /** @typedef {import("../../types/index.d.ts").GateEvent} GateEvent */
 /** @typedef {import("../../types/index.d.ts").ListedFile} ListedFile */
 
@@ -63,6 +64,25 @@ export const parseEvent = (name, payload) => {
       headSha: sha(object(pr.head, "pull_request.head").sha, "pull_request.head.sha"),
     },
   };
+};
+
+/**
+ * The text files of a folder, from the answer to a GraphQL question about it.
+ *
+ * @param {unknown} value the folder, or null when there is none @param {string} path
+ * @returns {FileText[]}
+ */
+export const parseFolder = (value, path) => {
+  if (value === null) return [];
+  const { entries = [] } = object(value, "the folder");
+  if (!Array.isArray(entries)) throw new InputError("the content of the folder is not a list");
+  return entries.flatMap((one) => {
+    const entry = object(one, "an entry of the folder");
+    const at = `${path}/${text(entry.name, "the name of an entry")}`;
+    const what = isObject(entry.object) ? entry.object : {}; // nothing for a submodule
+    if (typeof what.text === "string") return [{ path: at, text: what.text }]; // null when it is binary
+    return Array.isArray(what.entries) ? parseFolder(what, at) : [];
+  });
 };
 
 /**

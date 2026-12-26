@@ -108,6 +108,7 @@ See whether \`.github/ku-cards.json\` has \`"ledger"\`. If it does, the answers 
 
 - Add a file to the folder that the setting names, \`known-unknowns\` for \`true\`. Call it something like \`known-unknowns/41-order-export.md\`. Start with a heading that says what the change does, then write the answers as above.
 - The file is merged with the change and stays in the repository. Everyone who can read the code can read it, for years. Leave out keys, passwords and personal data.
+- Never copy an answer from an older entry. The check compares them and refuses the same words.
 - Never change, move or delete an entry that is already there. If one turns out to be wrong, say so in yours.
 `;
 };
@@ -121,6 +122,7 @@ Each file here belongs to one change. It holds the answers that its author gave 
 
 - **Looking into a problem?** Find the change with \`git blame\`, then read its file here. The cause may be written down already.
 - **Adding a change?** Add one file, named after the pull request or the change. Write what you did not check, not that everything is fine. Leave out keys, passwords and personal data.
+- **Same answer as last time?** Write it anew, for this change. A check refuses words that are already here.
 - **Found a mistake in an old entry?** Leave it as it is and say so in a new one. A check refuses changes to older entries.
 
 An answer is what its author knew that day. Nobody has confirmed that it is true.

@@ -34,7 +34,7 @@ The owner wants the answers to stay in the repository for good, on the default b
 
 **Positive**
 
-- The answers are reviewed with the change, merged in the same commit and reverted with it. `git log` and `git blame` lead from the code to them.
+- The answers are reviewed with the change, and merged in the same commit. `git log` and `git blame` lead from the code to them.
 - No bot, no extra commit, no exception to the branch protection. It works for forks.
 - One file for each pull request, so there is nothing to conflict on.
 
@@ -42,6 +42,7 @@ The owner wants the answers to stay in the repository for good, on the default b
 
 - A new commit is needed to correct an answer before the merge. Editing the description was quicker.
 - No index. To read all answers to one card, search the folder.
+- A revert takes the entry out as well, and the check refuses that. Keep the entry when you revert.
 - Whoever can skip the check can rewrite an entry. That is on purpose: a secret or personal data has to be removable.
 - An answer that everyone can read for years may make some people write less. The gate cannot see that, only a reviewer can.
 
