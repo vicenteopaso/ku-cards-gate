@@ -36,5 +36,11 @@
     "prettier": "3.10.3",
     "typescript": "6.0.3",
     "typescript-eslint": "8.77.0"
+  },
+  "pnpm": {
+    "overrides": {
+      "test-exclude>glob": "^14.0.6",
+      "test-exclude>minimatch": "^11.0.22"
+    }
   }
 }
