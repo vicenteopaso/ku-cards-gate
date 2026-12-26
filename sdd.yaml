@@ -65,6 +65,7 @@ stack:
     unit: node-test
     e2e: node-test-with-a-local-github # the real entry point in its own process
     a11y: node-test # structure of the comment
+    contract: github-actions # the action on its own pull request, on the real GitHub
     component: not-applicable # no components: the comment is covered by unit tests
     visual: not-applicable # GitHub renders the comment, see ADR-0004
   distribution: git-tag # users refer to a tag or a commit, there is no hosting
@@ -174,6 +175,7 @@ devex:
       - verify # lint, typecheck, all tests + coverage, generated files
       - test-e2e # the real entry point against a local GitHub
       - test-a11y # structure of the comment
+      - test-github # this version of the action on the real GitHub, and the command agrees
       - codeql # static security analysis
       - known-unknowns # this gate, on its own pull requests
     coverage-thresholds:

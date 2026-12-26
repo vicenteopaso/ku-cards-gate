@@ -133,3 +133,41 @@ jobs:
 
       - name: Structure of the comment
         run: pnpm test:a11y
+
+  # Every other test uses a stand-in for GitHub. Here this version of the action reads its own
+  # pull request on the real one, and the command reads the same commits with Git.
+  # The token can only read, so the action says that it cannot comment. That is expected.
+  test-github:
+    name: test-github
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    if: github.event_name == 'pull_request'
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - name: Checkout the pull request, with its history
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: ".nvmrc"
+
+      - name: This version of the action, on the real GitHub
+        id: action
+        uses: ./
+        with:
+          mode: advise
+
+      - name: The command comes to the same verdict
+        env:
+          RESULT: ${{ steps.action.outputs.result }}
+          OPEN: ${{ steps.action.outputs.open }}
+          NUMBER: ${{ github.event.pull_request.number }}
+          BASE: ${{ github.event.pull_request.base.ref }}
+        run: node scripts/compare-readers.mjs

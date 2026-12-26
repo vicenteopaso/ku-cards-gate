@@ -161,6 +161,7 @@ Types vanish at runtime. Two kinds of checks cover what the compiler cannot:
 | `verify`              | Lint, types, all tests with coverage thresholds, generated files          |
 | `test-e2e`            | Every way a run can end, with the real entry point                        |
 | `test-a11y`           | Structure of the comment                                                  |
+| `test-github`         | This version of the action reads its own pull request on the real GitHub, and the command agrees |
 | `codeql`              | Static security analysis                                                  |
 | `known-unknowns`      | The KU Cards are answered in the description and name what the diff contains |
 
