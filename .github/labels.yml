@@ -12,6 +12,9 @@
   color: "000000"
 
 # Type
+- name: question
+  description: A setup problem or a question
+  color: "d876e3"
 - name: enhancement
   description: New feature or request
   color: "a2eeef"

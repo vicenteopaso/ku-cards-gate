@@ -37,6 +37,7 @@ Setting up the gate takes a workflow, a settings file, instructions for agents a
 - REQ-0009-02: The settings and the commands in the prompt MUST work as they are written.
 - REQ-0009-03: The prompt MUST announce exactly the questions that the gate asks on the installing pull request.
 - REQ-0009-04: The prompt MUST ask for a branch and a pull request, MUST forbid made-up answers, and MUST NOT ask for more permissions than the workflow has.
+- REQ-0009-05: The prompt MUST ask for a report when its steps did not work, and MUST NOT let the agent send one before the owner has read it.
 
 ## 5. Acceptance criteria
 
@@ -44,6 +45,7 @@ Setting up the gate takes a workflow, a settings file, instructions for agents a
 - AC-0009-02 (REQ-0009-02): Given the settings from the prompt, when its own command checks them, then it prints `ok`. With a mistake in them it names the mistake.
 - AC-0009-03 (REQ-0009-03): Given the files that the prompt adds and no settings on the base branch, when the gate judges them, then it asks the cards that the prompt lists.
 - AC-0009-04 (REQ-0009-04): Given the workflow template, when its permissions change, then the tests fail until the prompt says the same.
+- AC-0009-05 (REQ-0009-05): Given the prompt, when it is read, then it has the address of the issue forms, names what to leave out, and asks for a yes first.
 
 ## 6. Cross-cutting concerns
 

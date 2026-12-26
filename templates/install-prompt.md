@@ -16,7 +16,7 @@ Work through the steps in order. Talk to me in the language I use with you.
 
 Find out, and tell me in a few lines:
 
-- Is this repository on GitHub, and may GitHub Actions run in it? Do its settings allow actions from other owners? You may not be able to see that. If so, say it.
+- Is this repository on GitHub, and may GitHub Actions run in it? The gate works nowhere else yet. If it cannot run here, stop, and offer to report which tool this repository uses, as in step 9. Do its settings allow actions from other owners? You may not be able to see that. If so, say it.
 - Which branch is the default one?
 - Is the gate here already? Look for `ku-cards-gate` in `.github/workflows/`. If it is, do not install it twice: compare it with these steps and suggest an update.
 - Which of these files exist: `AGENTS.md`, `CLAUDE.md`, `.github/copilot-instructions.md`, a pull request template, `.github/ku-cards.json`? Does `CLAUDE.md` already import `AGENTS.md`?
@@ -131,3 +131,5 @@ Finish with a short report:
   2. Watch it for some pull requests. Those that are already open need an answer as well, in a new file if I chose the ledger.
   3. When I trust it, set `mode: block` and make the check `ku-cards` required in the branch rules. Without that, a failed check is only a red cross. Offer to prepare the change, and touch the branch rules only if I say so.
 - How to remove it: delete the workflow, `.github/ku-cards.json`, `.github/ku-cards.md` and the lines that point to it. The entries in `known-unknowns/` can stay.
+
+If one of these steps was wrong, unclear or did not work, its makers want to know. Write a short report: the step, what you ran, what came back, and which agent you are. Leave out code, names, paths and everything else that is private in this repository. Show it to me with this link, and send it only if I say yes: https://github.com/vicenteopaso/ku-cards-gate/issues/new/choose

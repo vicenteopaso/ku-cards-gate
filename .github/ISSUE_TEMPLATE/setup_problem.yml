@@ -1,0 +1,59 @@
+name: Setup problem or question
+description: The installation did not work, something is unclear, or you use another pipeline
+title: "[Setup]: "
+labels: ["question"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        A few lines are enough. If something was unclear to you, it is unclear to others too.
+        **Security issue?** Do not file it here. See SECURITY.md.
+
+  - type: dropdown
+    id: way
+    attributes:
+      label: How did you set it up?
+      options:
+        - With the AI prompt
+        - By hand
+        - Not yet, I have a question
+    validations:
+      required: true
+
+  - type: dropdown
+    id: pipeline
+    attributes:
+      label: Which tool runs your checks?
+      description: Only GitHub Actions works today. Choose yours all the same. It helps to decide what comes next.
+      options:
+        - GitHub Actions
+        - GitLab CI/CD
+        - Jenkins
+        - CircleCI
+        - Azure DevOps
+        - Bitbucket Pipelines
+        - Other
+    validations:
+      required: true
+
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, or what do you want to know?
+      description: The step, what you ran and what came back. Take out secrets, private names and code that is not yours to share.
+    validations:
+      required: true
+
+  - type: input
+    id: agent
+    attributes:
+      label: Your coding agent, if you used one
+      placeholder: Claude Code, Codex, Copilot, Cursor
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before submitting
+      options:
+        - label: I removed secrets and personal data from this report
+          required: true
