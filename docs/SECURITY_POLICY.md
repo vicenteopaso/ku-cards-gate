@@ -55,6 +55,10 @@ What the gate cannot protect against is listed in [Detection](./DETECTION.md#way
 - Development tools: lockfile committed, CI installs frozen, exact versions in `package.json`.
 - `security-audit` runs on every PR that touches the manifests, and weekly. High and critical findings block merge.
 
+### Pinned higher than a tool asks for
+
+`c8` measures coverage and still brings in versions of `glob` and `minimatch` with known faults. `pnpm.overrides` in `package.json` replaces them. Take the lines out when a new `c8` no longer needs them: remove them, run `pnpm install` and then `pnpm audit`.
+
 ### Accepted dependency advisories
 
 An advisory with no available patch may be accepted temporarily. Record every acceptance here; undocumented ignores are not allowed.
