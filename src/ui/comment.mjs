@@ -1,7 +1,7 @@
 // The comment, the same text for the job summary, and the message of a failing check.
 
 import { MUST_NAME } from "../domain/judge.mjs";
-import { code, inert, oneLine, quote } from "../domain/text.mjs";
+import { code, inert, oneLine, quote, REPORT_URL } from "../domain/text.mjs";
 
 /** @typedef {import("../../types/index.d.ts").Card} Card */
 /** @typedef {import("../../types/index.d.ts").Config} Config */
@@ -140,7 +140,7 @@ const howToAnswer = (id, ledger) => {
 
 /** @param {Deck} deck */
 const footer = (deck) =>
-  `<sub>This check sees that each question has an answer and that the answer names what the diff contains. It cannot see whether the answer is true. That part is for the reviewer. [${deck.name}](${deck.repository}/tree/${deck.tag}) ${deck.version} by ${deck.author}, ${deck.licence.name}.</sub>`;
+  `<sub>This check sees that each question has an answer and that the answer names what the diff contains. It cannot see whether the answer is true. That part is for the reviewer. If the check itself is wrong, [tell its makers](${REPORT_URL}). [${deck.name}](${deck.repository}/tree/${deck.tag}) ${deck.version} by ${deck.author}, ${deck.licence.name}.</sub>`;
 
 const MAX_COMMENT = 60_000; // GitHub refuses more than 65,536 characters
 

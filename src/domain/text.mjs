@@ -1,6 +1,9 @@
 // Everything the gate shows may come from a stranger: the pull request text, file
 // names, package names. This module makes such text safe to print.
 
+/** Where people say that the gate itself is wrong. A plain link: nothing is sent. */
+export const REPORT_URL = "https://github.com/vicenteopaso/ku-cards-gate/issues/new/choose";
+
 const INVISIBLE =
   // control characters, zero-width characters, text direction overrides, tag characters
   /[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u00ad\u061c\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff\u{e0000}-\u{e007f}]/gu;

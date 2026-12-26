@@ -11,6 +11,7 @@ import { fileURLToPath } from "node:url";
 
 import { parseConfig } from "../../src/domain/config.mjs";
 import { judge } from "../../src/domain/judge.mjs";
+import { REPORT_URL } from "../../src/domain/text.mjs";
 import { loadDeck } from "../../src/infra/deck.mjs";
 import { file } from "../support/helpers.mjs";
 
@@ -87,4 +88,11 @@ test("REQ-0009-04: it asks for a branch and a pull request, and for no more perm
   const granted = workflow.match(/^permissions:\n((?: {2}.*\n)+)/m)[1].match(/[\w-]+: (?:read|write)/g);
   for (const permission of granted) assert.ok(prompt.includes(`\`${permission}\``), permission);
   assert.match(workflow, /^ {2}ku-cards:$/m); // the name of the check
+});
+
+test("REQ-0009-05: it asks for a report when something failed, and sends none without a yes", () => {
+  const report = prompt.split("\n").find((line) => line.includes("Write a short report"));
+  assert.ok(report?.includes(REPORT_URL));
+  assert.match(report, /Leave out code, names, paths/);
+  assert.match(report, /send it only if I say yes/);
 });

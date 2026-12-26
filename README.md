@@ -75,7 +75,7 @@ To answer, edit the description of this pull request and write under a heading s
 
 **How did you check this, and can I repeat it?** <sub>KU-29</sub>
 
-<sub>This check sees that each question has an answer and that the answer names what the diff contains. It cannot see whether the answer is true. That part is for the reviewer. [KU Cards](https://github.com/vicenteopaso/ku-cards/tree/v0.1.0) 0.1.0 by Vicente Opaso, CC BY-NC 4.0.</sub>
+<sub>This check sees that each question has an answer and that the answer names what the diff contains. It cannot see whether the answer is true. That part is for the reviewer. If the check itself is wrong, [tell its makers](https://github.com/vicenteopaso/ku-cards-gate/issues/new/choose). [KU Cards](https://github.com/vicenteopaso/ku-cards/tree/v0.1.0) 0.1.0 by Vicente Opaso, CC BY-NC 4.0.</sub>
 
 </td></tr></table>
 
@@ -227,7 +227,15 @@ Others work on the same problem from other sides. This is what we found on their
 - [known-unknowns](https://www.npmjs.com/package/known-unknowns) is a TypeScript library that lets an LLM application return "unknown" in place of a guess. It shares the name, not the purpose.
 - [MergeShield](https://github.com/apps/mergeshield) is a hosted GitHub App that scores the risk of pull requests by agents and applies merge rules.
 
-## Contribute
+## Feedback and contributions
+
+**Something does not work?** [Tell us](https://github.com/vicenteopaso/ku-cards-gate/issues/new/choose). It is the most useful thing you can do for this project. Three kinds of report help most:
+
+- A question that came for no reason, or one that did not come. The lines of the diff are enough to turn it into a test.
+- A setup that failed, by hand or with the prompt.
+- The pipeline you use, if it is not GitHub Actions.
+
+**Want to change it?** Pull requests are welcome, from people and from agents. Good places to start are a language or tool that the [detectors](./docs/DETECTION.md) miss, and text that you had to read twice.
 
 This project is spec-driven, after [web-app-sdd-template](https://github.com/vicenteopaso/web-app-sdd-template): what it must do is written down before it is built, and tests cite the requirement they prove. Start with [CONTRIBUTING.md](./CONTRIBUTING.md), or with [AGENTS.md](./AGENTS.md) if you are an agent. [docs/](./docs/README.md) has the map: [specs](./docs/specs/README.md), [decisions](./docs/adr/README.md), [architecture](./docs/ARCHITECTURE.md).
 

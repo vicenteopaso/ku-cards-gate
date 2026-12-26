@@ -5,7 +5,7 @@
 import { appendFileSync, readFileSync } from "node:fs";
 
 import { parseEvent } from "../domain/event.mjs";
-import { command } from "../domain/text.mjs";
+import { command, REPORT_URL } from "../domain/text.mjs";
 
 /** @typedef {import("../../types/index.d.ts").Mode} Mode */
 /** @typedef {import("../../types/index.d.ts").Outcome} Outcome */
@@ -54,6 +54,9 @@ export const writeOutcome = ({ result, open, summary, failed }) => {
 /** The gate could not start at all. @param {unknown} error */
 export const giveUp = (error) => {
   const message = error instanceof Error ? error.message : String(error);
-  reporter.error("Known unknowns", `The gate could not start: ${message}`);
+  reporter.error(
+    "Known unknowns",
+    `The gate could not start: ${message}. If your setup is right, please report it: ${REPORT_URL}`,
+  );
   process.exitCode = 1;
 };

@@ -300,6 +300,7 @@ test("REQ-0006-08: an event that makes no sense stops the gate before it does an
   const r = await scene({ files: [source] }, { event });
   assert.equal(r.code, 1);
   assert.match(r.stdout, /could not start: pull_request\.base\.sha is not a commit/);
+  assert.match(r.stdout, /ku-cards-gate\/issues\/new\/choose/); // REQ-0004-09
   assert.equal(r.requests.length, 0);
 });
 

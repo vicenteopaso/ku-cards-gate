@@ -45,6 +45,7 @@ The point of the gate is not the red cross. It is that the reviewer reads what i
 - REQ-0004-06: If the token may not comment, the same text MUST go to the job summary, and the result MUST NOT change.
 - REQ-0004-07: The comment MUST stay below what GitHub accepts. Long answers are cut and marked as cut.
 - REQ-0004-08: The comment MUST meet WCAG 2.1 AA as far as the gate controls it: headings in order, a text for each picture, a name for each link, and nothing that is said by a picture or a colour alone.
+- REQ-0004-09: Every comment, and the message of a gate that could not start, MUST say where to report a problem with the gate. It is a plain link, and the gate sends nothing there.
 
 ## 5. Acceptance criteria
 
@@ -56,6 +57,7 @@ The point of the gate is not the red cross. It is that the reviewer reads what i
 - AC-0004-06 (REQ-0004-06): Given a pull request from a fork, when an answer is missing, then the check fails and the job summary holds the full text.
 - AC-0004-07 (REQ-0004-07): Given 60 long answers, when the comment is written, then it has fewer than 65,536 characters.
 - AC-0004-08 (REQ-0004-08): Given the comment without its pictures, when it is read, then every question, reason and instruction is still there.
+- AC-0004-09 (REQ-0004-09): Given a comment with answers, a comment that says "Not checked" and a gate that cannot start, when they are read, then each has the address of the issue forms.
 
 ## 6. Cross-cutting concerns
 

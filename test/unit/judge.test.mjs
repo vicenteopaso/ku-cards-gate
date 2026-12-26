@@ -4,8 +4,9 @@ import test from "node:test";
 import { ConfigError, parseConfig, reasonToSkip } from "../../src/domain/config.mjs";
 import { judge } from "../../src/domain/judge.mjs";
 import { LARGE, slugOf } from "../../src/domain/suggest.mjs";
+import { REPORT_URL } from "../../src/domain/text.mjs";
 import { loadDeck } from "../../src/infra/deck.mjs";
-import { failureMessage, renderComment } from "../../src/ui/comment.mjs";
+import { failureMessage, renderComment, renderNotChecked } from "../../src/ui/comment.mjs";
 import { file } from "../support/helpers.mjs";
 
 const deck = loadDeck();
@@ -184,6 +185,11 @@ test("REQ-0004-07: the comment never outgrows what GitHub accepts", () => {
   }));
   const g = gate([], ALWAYS + custom.map((c) => `### ${c.id}\n${"*<&>_".repeat(300)}`).join("\n"), { custom });
   assert.ok(g.comment.length < 65_536, `${g.comment.length}`);
+});
+
+test("REQ-0004-09: every comment says where to report a problem with the gate", () => {
+  assert.ok(gate([dep], ALWAYS).comment.includes(REPORT_URL));
+  assert.ok(renderNotChecked({ deck: loadDeck(), reason: "No diff." }).includes(REPORT_URL));
 });
 
 test("REQ-0004-04: every comment says what the gate cannot know", () => {

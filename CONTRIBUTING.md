@@ -2,6 +2,8 @@
 
 Thanks for helping. This project is **spec-driven**: intent is written down, reviewed, and checked before and alongside code. The rules apply equally to people and AI agents.
 
+You do not have to write code to help. [Say what did not work](https://github.com/vicenteopaso/ku-cards-gate/issues/new/choose), also when it is only the setup or a sentence that was unclear.
+
 Bug reports are most useful with the lines of the diff that were missed or wrongly flagged.
 
 ## Prerequisites
