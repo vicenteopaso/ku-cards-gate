@@ -4,6 +4,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- The logo of KU Cards at the top of the README.
+
 ## [0.1.0]
 
 ### Added

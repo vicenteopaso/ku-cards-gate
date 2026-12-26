@@ -1,3 +1,5 @@
+<img src=".github/logo.svg" width="96" height="96" alt="">
+
 # KU Cards gate
 
 **A check that asks a pull request what it does not know, and shows the answers to the reviewer.** For GitHub, GitLab and any other pipeline.
