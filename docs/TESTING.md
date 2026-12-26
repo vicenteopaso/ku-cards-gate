@@ -6,7 +6,7 @@ How we prove behavior. Tests are the executable half of the spec: every requirem
 
 1. **Test behavior, not implementation.** Assert what a user, a reviewer or GitHub observes.
 2. **Fast feedback first.** Most tests are unit tests that run in milliseconds.
-3. **Deterministic.** No fixed sleeps, real network calls, wall-clock time, or randomness.
+3. **Deterministic.** No fixed sleeps, real network calls, wall-clock time, or randomness. Random input comes from a seed, so a failure can be repeated. One job, `test-github`, does call the real GitHub, because that is what it tests.
 4. **Tests are code.** Review them, keep them readable, refactor them.
 5. **Never skip or weaken a test to merge** (CONSTITUTION-13). Our own gate asks about it (KU-04).
 
@@ -16,12 +16,14 @@ How we prove behavior. Tests are the executable half of the spec: every requirem
 | --- | --- | --- | --- |
 | Unit | Node's test runner | One rule or module, with short patches as input | `test/unit/` |
 | End-to-end | Node's test runner | The real `src/main.mjs` in its own process, with the environment the runner gives it, against a local stand-in for GitHub | `test/e2e/` |
+| Properties | Node's test runner | What must hold for any text and any change, tried with thousands of random ones | `test/unit/properties.test.mjs` |
 | Accessibility | Node's test runner | Structure of the comment | `test/a11y/` |
-| Governance scripts | Node's test runner | The checks from the template | `scripts/__tests__/` |
+| Real GitHub | GitHub Actions | The action as the pull request leaves it reads that pull request through the real API, and the command must come to the same verdict with Git | job `test-github`, `scripts/compare-readers.mjs` |
+| Governance scripts | Node's test runner | The checks from the template, and the script above | `scripts/__tests__/` |
 
 Not applicable here: component tests, browser tests and visual tests ([ADR-0004](./adr/0004-fit-the-template-to-a-github-action.md)).
 
-**What no test here can show:** how GitHub renders the comment, whether it turns some text into a mention after all, and how the runner starts the action. That needs a real pull request ([Deployment §3](./DEPLOYMENT.md)).
+**What no test here can show:** how GitHub renders the comment, whether it turns some text into a mention after all, how the action writes that comment on the real GitHub, and whether the setups for other pipelines work inside those tools. The first three can be seen on any pull request of this repository. The last one needs somebody who uses the tool.
 
 ## 3. What to test
 
@@ -31,6 +33,7 @@ Not applicable here: component tests, browser tests and visual tests ([ADR-0004]
 | A way to write an answer | The form itself, and that nothing else starts to count |
 | A rule for judging | Answered, open, and the message |
 | The comment | What it says, that hostile text stays text, `pnpm generate` |
+| Text that is shown somewhere new | The way it is made safe, in the property tests |
 | A request to GitHub | Success, refusal, odd answer, no answer |
 | An input or setting | Default, each value, a mistake |
 | Bug fix | A regression test that fails before the fix and passes after |
@@ -92,6 +95,7 @@ A flaky test is a bug. Two tests measure time on hostile input. Their limits are
 | `verify` | lint, types, all tests with coverage, generated files |
 | `test-e2e` | the end-to-end tests by themselves, so that a failure is easy to see |
 | `test-a11y` | the accessibility tests by themselves |
+| `test-github` | this version of the action on the real GitHub, with a token that can only read |
 | `test-coverage-check` | PR must change tests when it changes `src/` |
 | `sdd-check` | the tests of the governance scripts |
 

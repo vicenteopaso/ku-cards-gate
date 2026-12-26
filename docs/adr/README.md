@@ -46,18 +46,18 @@ Never rewrite an accepted ADR to change the decision. Write a new ADR that super
 | [0001](./0001-adopt-architecture-decision-records.md) | Adopt Architecture Decision Records | Accepted | 2026-12-24 |
 | [0002](./0002-enforce-ai-guardrails-in-ci.md) | Enforce AI guardrails in CI | Accepted | 2026-12-24 |
 | [0003](./0003-adopt-spec-driven-development.md) | Adopt spec-driven development | Accepted | 2026-12-24 |
-| [0004](./0004-fit-the-template-to-a-github-action.md) | Fit the template to a GitHub Action | Proposed | 2026-12-24 |
-| [0005](./0005-plain-javascript-no-dependencies.md) | Plain JavaScript, no runtime dependencies, no bundle | Proposed | 2026-12-24 |
-| [0006](./0006-fixed-rules-no-ai.md) | Fixed rules, no AI calls | Proposed | 2026-12-24 |
-| [0007](./0007-answers-name-the-diff.md) | An answer has to name what the diff contains | Proposed | 2026-12-24 |
-| [0008](./0008-read-through-the-api.md) | Read through the API, settings from the base branch | Proposed | 2026-12-24 |
-| [0009](./0009-vendor-the-cards.md) | Vendor the cards at a version, under their own licence | Proposed | 2026-12-24 |
-| [0010](./0010-a-large-deck-a-light-gate.md) | A large deck, a light gate | Proposed | 2026-12-25 |
-| [0011](./0011-shuffle-by-number.md) | Shuffle by the number of the pull request | Proposed | 2026-12-26 |
-| [0012](./0012-the-ledger-travels-with-the-change.md) | The ledger travels with the change | Proposed | 2026-12-26 |
-| [0013](./0013-one-command-for-every-other-pipeline.md) | One command for every other pipeline | Proposed | 2026-12-26 |
+| [0004](./0004-fit-the-template-to-a-github-action.md) | Fit the template to a GitHub Action | Accepted | 2026-12-24 |
+| [0005](./0005-plain-javascript-no-dependencies.md) | Plain JavaScript, no runtime dependencies, no bundle | Accepted | 2026-12-24 |
+| [0006](./0006-fixed-rules-no-ai.md) | Fixed rules, no AI calls | Accepted | 2026-12-24 |
+| [0007](./0007-answers-name-the-diff.md) | An answer has to name what the diff contains | Accepted | 2026-12-24 |
+| [0008](./0008-read-through-the-api.md) | Read through the API, settings from the base branch | Accepted | 2026-12-24 |
+| [0009](./0009-vendor-the-cards.md) | Vendor the cards at a version, under their own licence | Accepted | 2026-12-24 |
+| [0010](./0010-a-large-deck-a-light-gate.md) | A large deck, a light gate | Accepted | 2026-12-25 |
+| [0011](./0011-shuffle-by-number.md) | Shuffle by the number of the pull request | Accepted | 2026-12-26 |
+| [0012](./0012-the-ledger-travels-with-the-change.md) | The ledger travels with the change | Accepted | 2026-12-26 |
+| [0013](./0013-one-command-for-every-other-pipeline.md) | One command for every other pipeline | Accepted | 2026-12-26 |
 
-ADRs 0001 to 0003 come from the template and were decided there. ADRs 0004 to 0013 are `Proposed` until the owner has reviewed them.
+ADRs 0001 to 0003 come from the template and were decided there. The owner accepts a record by merging the pull request that marks it as accepted.
 
 ## Resources
 

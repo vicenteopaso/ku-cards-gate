@@ -63,7 +63,7 @@ The authoritative list is `sdd.yaml` → `devex.commands`.
 
 ## What CI enforces
 
-`pr-template-check`, `test-coverage-check`, `sdd-check`, `audit-secrets`, `verify`, `test-e2e`, `test-a11y`, `codeql`, `known-unknowns`. Details in [AI Guardrails §8](./docs/AI_GUARDRAILS.md). Don't bypass hooks (`--no-verify`) or gates; fix the cause.
+`pr-template-check`, `test-coverage-check`, `sdd-check`, `audit-secrets`, `verify`, `test-e2e`, `test-a11y`, `test-github`, `codeql`, `known-unknowns`. Details in [AI Guardrails §8](./docs/AI_GUARDRAILS.md). Don't bypass hooks (`--no-verify`) or gates; fix the cause.
 
 ## Definition of done
 

@@ -2,7 +2,7 @@
 
 |                |                                        |
 | -------------- | -------------------------------------- |
-| **Status**     | Proposed                               |
+| **Status**     | Accepted                               |
 | **Date**       | 2026-12-24                             |
 | **Deciders**   | vicenteopaso                           |
 | **Area**       | Architecture, supply chain             |

@@ -2,7 +2,7 @@
 
 |                |                                        |
 | -------------- | -------------------------------------- |
-| **Status**     | Proposed                               |
+| **Status**     | Accepted                               |
 | **Date**       | 2026-12-25                             |
 | **Deciders**   | vicenteopaso                           |
 | **Area**       | Product                                |
