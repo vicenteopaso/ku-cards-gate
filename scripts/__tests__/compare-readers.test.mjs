@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import { renderJUnit } from "../../src/ui/report.mjs";
-import { compare, verdictOf } from "../compare-readers.mjs";
+import { compare, unread, verdictOf } from "../compare-readers.mjs";
 
 const card = (id) => ({ id, title: "A title", question: "What is this?", reason: "", kind: "always" });
 const row = (id, status) => ({ card: card(id), status, findings: [], answer: "Words." });
@@ -28,7 +28,10 @@ describe("compare-readers", () => {
   });
 
   it("never takes a run that could not read the pull request for a good one", () => {
-    for (const result of ["error", "", "fail"])
+    for (const result of ["error", "", "fail"]) {
       assert.match(compare({ result, open: "" }, { result, open: "" }), /could not be read/);
+      assert.match(unread({ result }), /could not be read/, "also when the settings change and nothing is compared");
+    }
+    for (const result of ["pass", "advise", "skipped"]) assert.equal(unread({ result }), "");
   });
 });

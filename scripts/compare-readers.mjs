@@ -8,6 +8,10 @@
  * this script runs the command on the same commits. It is the only test that notices when
  * GitHub answers differently from the stand-in in test/support/fake-github.mjs.
  *
+ * The action always takes the settings of the branch that the pull request goes into. When the
+ * pull request changes them, the two may look for the answers in different places, so there is
+ * nothing to compare. Then only the action has to succeed, and this script says so.
+ *
  * Environment:
  *   RESULT, OPEN   Outputs of the action
  *   NUMBER, BASE   Number of the pull request, and the branch it goes into
@@ -29,20 +33,40 @@ export const verdictOf = (report) => {
   return { result: /<failure /.test(report) ? "advise" : "pass", open: open.join(",") };
 };
 
+/** What is wrong if the action could not read the pull request. @param {{ result: string }} api */
+export const unread = ({ result }) =>
+  ["pass", "advise", "skipped"].includes(result) ? "" : `GitHub's API could not be read: the action says "${result}"`;
+
 /** @param {{ result: string, open: string }} api @param {{ result: string, open: string }} git */
 export const compare = (api, git) => {
-  if (!["pass", "advise", "skipped"].includes(api.result))
-    return `GitHub's API could not be read: the action says "${api.result}"`;
+  if (unread(api)) return unread(api);
   const [a, b] = [api, git].map(({ result, open }) => `${result} ${open}`.trim());
   return a === b ? "" : `the action says "${a}" and the command says "${b}"`;
 };
 
+const SETTINGS = ".github/ku-cards.json";
+
+/** The settings on a branch, or "" if it has none. @param {string} branch */
+const settingsOn = (branch) => {
+  const args = ["ls-tree", "-r", `origin/${branch}`, "--", SETTINGS];
+  if (!execFileSync("git", args, { encoding: "utf8" })) return "";
+  return execFileSync("git", ["show", `origin/${branch}:${SETTINGS}`], { encoding: "utf8" });
+};
+
 const main = () => {
   const { RESULT = "", OPEN = "", NUMBER = "", BASE = "" } = process.env;
+  if (settingsOn(BASE) !== readFileSync(SETTINGS, "utf8")) {
+    const wrong = unread({ result: RESULT });
+    if (wrong) {
+      console.error(`compare-readers: ${wrong}`);
+      process.exitCode = 1;
+    } else console.log(`compare-readers: not compared, because this pull request changes ${SETTINGS}`);
+    return;
+  }
   const folder = mkdtempSync(join(tmpdir(), "ku-cards-"));
   try {
     const cli = fileURLToPath(new URL("../src/cli.mjs", import.meta.url));
-    const options = ["--number", NUMBER, "--base", BASE, "--config", ".github/ku-cards.json", "--mode", "advise"];
+    const options = ["--number", NUMBER, "--base", BASE, "--config", SETTINGS, "--mode", "advise"];
     execFileSync(process.execPath, [cli, ...options, "--report", folder], { stdio: "inherit" });
     const wrong = compare(
       { result: RESULT, open: OPEN },
