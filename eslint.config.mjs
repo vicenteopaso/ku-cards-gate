@@ -73,11 +73,14 @@ export default tseslint.config(
       "no-console": "error",
       "no-restricted-globals": [
         "error",
-        { name: "process", message: "Only src/infra/runner.mjs reads the environment (CONSTITUTION-05)." },
+        {
+          name: "process",
+          message: "Only src/infra/runner.mjs and terminal.mjs read the environment (CONSTITUTION-05).",
+        },
       ],
     },
   },
-  { files: ["src/infra/runner.mjs"], rules: { "no-restricted-globals": "off" } },
+  { files: ["src/infra/runner.mjs", "src/infra/terminal.mjs"], rules: { "no-restricted-globals": "off" } },
   layer(
     ["src/domain/**"],
     ["**/ui/**", "**/app/**", "**/infra/**", "node:fs*", "node:http*", "node:net", "node:child_process"],
@@ -93,7 +96,8 @@ export default tseslint.config(
     ["**/ui/**", "**/app/**", "node:child_process"],
     "Adapters know the domain, not the app or the comment.",
   ),
-  layer(["src/app/**", "src/main.mjs"], ["node:*"], "I/O belongs in src/infra."),
+  layer(["src/infra/git.mjs"], ["**/ui/**", "**/app/**"], "The only module that starts a process (ADR-0013)."),
+  layer(["src/app/**", "src/main.mjs", "src/cli.mjs"], ["node:*"], "I/O belongs in src/infra."),
 
   // Repository automation and tests start processes on purpose, with fixed commands.
   { files: ["scripts/**", "test/**"], rules: { "security/detect-child-process": "off" } },

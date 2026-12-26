@@ -5,7 +5,7 @@ import { borrowed, copyrightHolders } from "../domain/detect/borrowed.mjs";
 import { env, namesInDotenv } from "../domain/detect/env.mjs";
 import { matchesAny, readFiles } from "../domain/diff.mjs";
 import { judge } from "../domain/judge.mjs";
-import { keptAnswers, ledgerProblems, readLedger } from "../domain/ledger.mjs";
+import { FOLDER, keptAnswers, ledgerProblems, readLedger } from "../domain/ledger.mjs";
 import { oneLine } from "../domain/text.mjs";
 import { ApiError, MAX_FILES } from "../infra/github.mjs";
 import { failureMessage, ledgerMessage, MARKER, renderComment, renderNotChecked } from "../ui/comment.mjs";
@@ -33,7 +33,9 @@ const messageOf = (error) => (error instanceof Error ? error.message : String(er
 const readConfig = async (api, pr, path, deck) => {
   try {
     // from the base branch, so a pull request cannot loosen its own gate
-    return parseConfig(await api.optional(path, pr.baseSha), deck);
+    const config = parseConfig(await api.optional(path, pr.baseSha), deck);
+    // where nobody can read the description, the ledger is the only place for the answers
+    return pr.body === null && !config.ledger ? { ...config, ledger: FOLDER } : config;
   } catch (error) {
     throw new NotChecked(
       error instanceof ConfigError
@@ -74,7 +76,7 @@ const readDiff = async (api, pr, config, listed) => {
   if (!unread.length) return { files, generated };
   const more = unread.length > 5 ? ` and ${unread.length - 5} more` : "";
   throw new NotChecked(
-    `GitHub gave no readable diff for ${unread.slice(0, 5).join(", ")}${more}. If nobody needs to be asked about these files, add them to "ignore" in the settings.`,
+    `There is no readable diff for ${unread.slice(0, 5).join(", ")}${more}. If nobody needs to be asked about these files, add them to "ignore" in the settings.`,
   );
 };
 
@@ -212,10 +214,10 @@ export const run = async ({ event, api, deck, mode, configPath, workflowPath, sa
       config,
       files,
       // with a ledger the answers have one home, and that is not the description
-      body: config.ledger ? entries.map((e) => e.text).join("\n\n") : pr.body,
+      body: config.ledger ? entries.map((e) => e.text).join("\n\n") : (pr.body ?? ""),
       number: pr.number,
       baseBranch: pr.baseBranch,
-      labels: pr.labels,
+      labels: pr.labels ?? [],
       context: { owner, knownVariables, holders, generated },
       kept: kept ?? new Map(),
     });
@@ -238,7 +240,8 @@ export const run = async ({ event, api, deck, mode, configPath, workflowPath, sa
     const open = result.open.map((r) => r.card.id);
     if (!open.length) say.notice(TITLE, "Every question has an answer.");
     const good = !open.length && !problems.length;
-    return { result: good ? "pass" : block ? "fail" : "advise", open, summary, failed: block && !good };
+    const judged = { result, ledger, notes };
+    return { result: good ? "pass" : block ? "fail" : "advise", open, summary, failed: block && !good, judged };
   } catch (error) {
     // an unexpected error is described in the log only: the comment may be public
     const expected = error instanceof NotChecked;

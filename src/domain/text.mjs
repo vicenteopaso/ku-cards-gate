@@ -88,6 +88,24 @@ export const oneLine = (text, max = 80) => {
   return c.cut ? `${c.text}…` : c.text;
 };
 
+/** The text of a file. Binary files have no lines. @param {Buffer} bytes */
+export const decodeText = (bytes) => (bytes.includes(0) ? "" : bytes.toString("utf8"));
+
+/**
+ * Plain text for the log of a pipeline. Azure Pipelines takes "##vso[" and "##[" for orders,
+ * wherever they are in a line, and others have orders of the same form.
+ *
+ * @param {string} text
+ */
+export const logText = (text) => visible(text).replace(/##(?=\w*\[)/g, "# #");
+
+/** Text inside an XML element or attribute. @param {string} text */
+export const xml = (text) =>
+  visible(text)
+    .toWellFormed()
+    .replace(/[\ufffe\uffff]/g, "")
+    .replace(/[&<>"']/g, entity);
+
 /** A name from the diff, shown as code. @param {string} text */
 export const code = (text, max = 80) => span(oneLine(text, max) || "(no name)");
 

@@ -1,6 +1,6 @@
 # KU Cards gate
 
-**A GitHub Action that asks a pull request what it does not know, and shows the answers to the reviewer.**
+**A check that asks a pull request what it does not know, and shows the answers to the reviewer.** For GitHub, GitLab and any other pipeline.
 
 <p>
   <img src="https://raw.githubusercontent.com/vicenteopaso/ku-cards/v0.1.0/dist/png/KU-01.png" width="200" alt="Card KU-01. What did you add that someone else maintains?">
@@ -85,9 +85,15 @@ The check itself fails with one line for each open card, such as `KU-01 New depe
 
 ## Set it up
 
-**With an agent:** paste [this prompt](./templates/install-prompt.md) into Claude Code, Codex, Copilot or another coding agent, in your repository. It looks around, asks you five things, and opens a pull request for you to review.
+**With an agent:** paste [this prompt](./templates/install-prompt.md) into Claude Code, Codex, Copilot or another coding agent, in your repository. It finds out which of the three setups below you need, asks you five things, and opens a pull request for you to review.
 
-**By hand:**
+| Setup | For | Where the questions appear |
+| --- | --- | --- |
+| [**GitHub**](#github) | Code on GitHub, whatever builds it | A comment on the pull request |
+| [**GitLab**](#gitlab) | GitLab CI/CD | The job log and the test report in the merge request |
+| [**Any other pipeline**](#any-other-pipeline) | Jenkins, CircleCI, Azure DevOps, Bitbucket, or anything that runs a command | The job log and the test report of the tool |
+
+### GitHub
 
 1. Copy [`templates/.github/workflows/ku-cards.yml`](./templates/.github/workflows/ku-cards.yml) into your repository:
 
@@ -120,6 +126,23 @@ The check itself fails with one line for each open card, such as `KU-01 New depe
 5. To stop a merge, and not only show a red cross, make the check **required** in your branch rules.
 
 Start with `mode: advise` if you want to see it work first. It comments and never fails.
+
+### GitLab
+
+1. Add the job from [`templates/pipelines/gitlab-ci.yml`](./templates/pipelines/gitlab-ci.yml) to your `.gitlab-ci.yml`. Its comment says what to do if your other jobs do not run in merge request pipelines.
+2. Copy [`templates/pipelines/ku-cards.md`](./templates/pipelines/ku-cards.md) to `.ku-cards.md`, and point your agents to it as above.
+3. Copy the [guide for the ledger](./templates/known-unknowns/README.md) to `known-unknowns/README.md`. Here the answers are always files in that folder, because the check cannot see the description.
+4. To stop a merge, set `--mode block` and turn on "Pipelines must succeed".
+
+### Any other pipeline
+
+The same steps, with the setup for [Jenkins](./templates/pipelines/Jenkinsfile), [CircleCI](./templates/pipelines/circleci-config.yml), [Azure DevOps](./templates/pipelines/azure-pipelines.yml) or [Bitbucket](./templates/pipelines/bitbucket-pipelines.yml). Anything else that has Git and Node.js 24 can run the command itself, in a clone with the whole history:
+
+```bash
+node ku-cards-gate/src/cli.mjs --number 41 --base main --report test-results
+```
+
+Settings go into `.ku-cards.json`. The [configuration guide](./docs/CONFIGURATION.md#4-the-command-for-every-other-pipeline) has the options and the differences from GitHub. We have tested the command and the lines of each setup, but not inside every one of these tools. [Tell us](https://github.com/vicenteopaso/ku-cards-gate/issues/new/choose) how it went.
 
 ## The cards
 
@@ -233,7 +256,7 @@ Others work on the same problem from other sides. This is what we found on their
 
 - A question that came for no reason, or one that did not come. The lines of the diff are enough to turn it into a test.
 - A setup that failed, by hand or with the prompt.
-- The pipeline you use, if it is not GitHub Actions.
+- Which pipeline you use, and whether our setup for it worked. We run the GitHub one ourselves, and need you for the others.
 
 **Want to change it?** Pull requests are welcome, from people and from agents. Good places to start are a language or tool that the [detectors](./docs/DETECTION.md) miss, and text that you had to read twice.
 

@@ -1,0 +1,30 @@
+# KU Cards for GitLab. Add this job to your .gitlab-ci.yml. Its result is in the log of the
+# job and, as a test report, in the merge request.
+#
+# Do your other jobs run in merge request pipelines too? If not, add this, or GitLab may
+# look at this small pipeline alone when it decides whether to merge:
+#
+#   include:
+#     - template: Workflows/MergeRequest-Pipelines.gitlab-ci.yml
+
+ku-cards:
+  image: node:24
+  needs: []
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+  variables:
+    GIT_DEPTH: "0" # the whole history
+    KU_CARDS_GATE: v0.1.0 # better: the commit of the release
+  script:
+    - base="$CI_MERGE_REQUEST_TARGET_BRANCH_NAME"
+    - git fetch --quiet origin "+refs/heads/$base:refs/remotes/origin/$base"
+    - gate="$(mktemp -d)/gate"
+    - git clone --quiet https://github.com/vicenteopaso/ku-cards-gate "$gate"
+    - git -C "$gate" checkout --quiet "$KU_CARDS_GATE"
+    - node "$gate/src/cli.mjs" --mode advise --report test-results # "block" fails the job
+  artifacts:
+    when: always
+    paths:
+      - test-results/ku-cards.md
+    reports:
+      junit: test-results/ku-cards.xml

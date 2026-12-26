@@ -156,9 +156,12 @@ export interface LedgerPart {
 /** The parts of the webhook payload that the gate uses, checked. */
 export interface PullRequest {
   number: number;
-  body: string;
-  author: string;
-  labels: string[];
+  /** Null when the pipeline cannot read the description. The answers are in the ledger then. */
+  body: string | null;
+  /** Null when the pipeline does not say who it is. */
+  author: string | null;
+  /** Null when the pipeline does not say which there are. */
+  labels: string[] | null;
   changedFiles: number;
   baseBranch: string;
   baseSha: string;
@@ -169,6 +172,17 @@ export interface GateEvent {
   name: string;
   owner?: string;
   pullRequest?: PullRequest;
+}
+
+/** What the command knows about the change before it reads it. */
+export interface Change {
+  number: number;
+  /** The branch it goes into. */
+  base: string;
+  mode: Mode;
+  configPath: string;
+  labels: string[] | null;
+  owner?: string;
 }
 
 export interface FileText {
@@ -207,4 +221,12 @@ export interface Outcome {
   /** Markdown for the job summary, or "". */
   summary: string;
   failed: boolean;
+  /** What was judged, when it came to that. */
+  judged?: Judged;
+}
+
+export interface Judged {
+  result: Judgement;
+  ledger?: LedgerPart;
+  notes: string[];
 }

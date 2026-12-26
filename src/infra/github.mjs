@@ -1,6 +1,7 @@
 // The few GitHub API calls the gate needs. It talks to no other host.
 
 import { isObject, parseFolder, parseListedFiles } from "../domain/event.mjs";
+import { decodeText } from "../domain/text.mjs";
 
 /** @typedef {import("../../types/index.d.ts").Api} Api */
 /** @typedef {import("../../types/index.d.ts").ListedFile} ListedFile */
@@ -93,7 +94,7 @@ export const createApi = ({ url, graphql = `${url}/graphql`, token, repo, fetch 
     });
     const bytes = Buffer.from(await response.arrayBuffer());
     if (bytes.length > MAX_BYTES) throw new ApiError(`${path} is too large to read`, 0);
-    return bytes.includes(0) ? "" : bytes.toString("utf8"); // binary files have no lines
+    return decodeText(bytes);
   };
 
   return {

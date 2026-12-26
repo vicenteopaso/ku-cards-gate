@@ -1,0 +1,19 @@
+# KU Cards for Bitbucket. Add this step to your bitbucket-pipelines.yml. Bitbucket finds the
+# report in test-results by itself.
+
+pipelines:
+  pull-requests:
+    "**":
+      - step:
+          name: KU Cards
+          image: node:24
+          clone:
+            depth: full # the whole history
+          script:
+            - export KU_CARDS_GATE=v0.1.0 # better: the commit of the release
+            - base="$BITBUCKET_PR_DESTINATION_BRANCH"
+            - git fetch --quiet origin "+refs/heads/$base:refs/remotes/origin/$base"
+            - gate="$(mktemp -d)/gate"
+            - git clone --quiet https://github.com/vicenteopaso/ku-cards-gate "$gate"
+            - git -C "$gate" checkout --quiet "$KU_CARDS_GATE"
+            - node "$gate/src/cli.mjs" --mode advise --report test-results # "block" fails the step

@@ -77,8 +77,30 @@ test("REQ-0006-09: the code imports Node modules and its own files, nothing else
       const from = direct ?? typed;
       assert.ok(from.startsWith(".") || builtinModules.includes(from.replace(/^node:/, "")), `${path}: ${from}`);
     }
-    assert.doesNotMatch(read(path), /child_process|\beval\(|new Function/, path);
+    assert.doesNotMatch(read(path), /\beval\(|new Function/, path);
   }
+});
+
+test("REQ-0006-09, REQ-0010-03: the action starts no process, and the command starts only git", () => {
+  const starters = all.filter((f) => f.startsWith("src/") && /child_process/.test(read(f)));
+  assert.deepEqual(starters, ["src/infra/git.mjs"]);
+  const git = read("src/infra/git.mjs");
+  assert.match(git, /^import \{ execFile \} from "node:child_process";$/m);
+  assert.deepEqual(
+    [...git.matchAll(/\bexecFile\(\s*([^,]+),/g)].map((m) => m[1]),
+    ['"git"'],
+  );
+  assert.doesNotMatch(git, /shell\s*:|"(?:fetch|push|pull|clone|config|checkout|remote)"/);
+
+  const loaded = new Set();
+  const load = (path) => {
+    if (loaded.has(path)) return;
+    loaded.add(path);
+    for (const [, from] of read(path).matchAll(/^import [^"]*"(\.[^"]+)";$/gm)) load(join(dirname(path), from));
+  };
+  load("src/main.mjs"); // what the action runs
+  assert.ok(loaded.size > 5);
+  assert.equal(loaded.has("src/infra/git.mjs"), false);
 });
 
 test("REQ-0006-10: the workflow for users needs no checkout and two permissions", () => {

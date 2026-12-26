@@ -24,7 +24,7 @@ body:
     id: pipeline
     attributes:
       label: Which tool runs your checks?
-      description: Only GitHub Actions works today. Choose yours all the same. It helps to decide what comes next.
+      description: GitHub Actions is the one we run ourselves. For the others, your report is how we learn what does not work.
       options:
         - GitHub Actions
         - GitLab CI/CD

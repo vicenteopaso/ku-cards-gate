@@ -31,12 +31,13 @@ There is no server, no database and no account. The only data that leaves the jo
 | UI | `src/ui` | Builds the comment and the messages of the check | domain |
 | App | `src/app`, `src/main.mjs` | Runs the gate once, in order | ui, domain, infra |
 | Domain | `src/domain` | All rules: parse, detect, judge, make text safe | nothing |
-| Infra | `src/infra` | GitHub API, runner, vendored cards | domain |
+| Infra | `src/infra` | GitHub API, runner, Git, terminal, vendored cards | domain |
 
 Rules (CONSTITUTION-04 to CONSTITUTION-07):
 
 1. Dependencies point to the domain. The domain has no I/O, no clock and no randomness.
-2. `src/infra/runner.mjs` is the only module that sees the environment and the token.
+2. `src/infra/runner.mjs` is the only module that sees the token. It and `src/infra/terminal.mjs` are the only ones that see the environment.
+   `src/infra/git.mjs` is the only one that starts a process, and only the command uses it ([ADR-0013](./adr/0013-one-command-for-every-other-pipeline.md)).
 3. Outside data is checked in `src/domain/event.mjs` or `src/domain/config.mjs` before anything uses it.
 4. Untrusted text is shown and printed only through `src/domain/text.mjs`.
 5. A new layer needs an ADR and an `sdd.yaml` update.
@@ -90,7 +91,7 @@ src/
     suggest.mjs           which question to hand to the reviewer
     text.mjs              makes text safe
     detect/               one file for each trigger, and the contradictions
-  infra/                GitHub API, runner, vendored cards
+  infra/                GitHub API, runner, Git, terminal, vendored cards
   ui/comment.mjs        The comment and the messages
 types/                  Shared shapes, for the type checker only
 vendor/ku-cards/        The cards, under their own licence
@@ -108,7 +109,7 @@ docs/                   Governance, standards, ADRs, specs
 - **A new trigger:** first a card in ku-cards that names it, then a detector and an entry in `src/domain/detect/index.mjs`.
 - **Another way to write an answer:** `src/domain/answers.mjs`.
 - **Other words in the comment:** `src/ui/comment.mjs`, then `pnpm generate`.
-- **A new setting:** the checklist in [Configuration §6](./CONFIGURATION.md).
+- **A new setting:** the checklist in [Configuration §7](./CONFIGURATION.md).
 
 ## 8. Related
 
