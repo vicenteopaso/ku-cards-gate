@@ -172,11 +172,6 @@ const PLACEHOLDER = new Set([
   "fixme",
   "xxx",
   "wip",
-  "n a",
-  "na",
-  "not applicable",
-  "does not apply",
-  "doesn t apply",
   "your answer",
   "your answer here",
   "answer",
@@ -196,6 +191,9 @@ const PLACEHOLDER = new Set([
   "pending",
   "later",
 ]);
+
+/** The author says that the question does not fit. */
+const UNFIT = new Set(["n a", "na", "not applicable", "does not apply", "doesn t apply"]);
 
 const NOTHING = new Set([
   "nothing",
@@ -251,6 +249,9 @@ const VAGUE = new Set([
   "idk",
 ]);
 
+/** Is this only "n/a" or the like? @param {string} text */
+export const saysUnfit = (text) => UNFIT.has(squash(text));
+
 /**
  * What kind of text is this, before anyone looks at the diff?
  *
@@ -260,7 +261,7 @@ const VAGUE = new Set([
 export const kindOfAnswer = (text, card) => {
   const plain = squash(text.replace(/<[a-z/][^<>]{0,500}>/gi, " "));
   if (!plain) return text.trim() ? "placeholder" : "empty";
-  if (PLACEHOLDER.has(plain)) return "placeholder";
+  if (PLACEHOLDER.has(plain) || UNFIT.has(plain)) return "placeholder";
   if ([card.question, card.good, card.weak].some((t) => t && squash(t) === plain)) return "copied";
   if (NOTHING.has(plain)) return "nothing";
   if (VAGUE.has(plain)) return "vague";

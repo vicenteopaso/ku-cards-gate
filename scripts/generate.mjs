@@ -63,6 +63,8 @@ ${of("always")
   )
   .join("\n")}
 
+Some repositories shuffle these: see whether \`.github/ku-cards.json\` has \`"shuffle"\`. Then only the fixed card is known in advance, ${of("always")[0].id} unless the settings name another. Open the pull request, read which two cards the check has drawn, and answer them. If one has nothing to say, write "Nothing" or "n/a", and the check deals another one, once.
+
 ## Answer these when the diff does it
 
 | Card | When the diff | Question | Name this in the answer |

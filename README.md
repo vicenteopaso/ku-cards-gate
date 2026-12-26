@@ -187,7 +187,7 @@ None are needed. To change something, add `.github/ku-cards.json`:
 }
 ```
 
-This turns one card off, requires another, leaves documentation alone, checks only pull requests with the label `agent`, and adds a card for one folder. All settings are in [docs/CONFIGURATION.md](./docs/CONFIGURATION.md).
+This turns one card off, requires another, leaves documentation alone, checks only pull requests with the label `agent`, and adds a card for one folder. With `"shuffle": true` two of the three standing questions change from one pull request to the next. All settings are in [docs/CONFIGURATION.md](./docs/CONFIGURATION.md).
 
 ## Safe to run
 

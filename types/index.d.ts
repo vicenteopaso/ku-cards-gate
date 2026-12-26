@@ -98,12 +98,20 @@ export interface Config {
   only: Filter;
   skip: Filter;
   images: boolean;
+  /** Ask one fixed card and draw the others for each pull request. Null asks the same ones every time. */
+  shuffle: { fixed: string } | null;
   /** When the cards of kind "release" come into play, and which of them are required then. */
   release: { branches: string[]; labels: string[]; cards: string[] };
 }
 
 export type AnswerKind = "empty" | "placeholder" | "copied" | "nothing" | "vague" | "text";
 export type Status = "answered" | "missing" | "placeholder" | "copied" | "vague" | "contradicted" | "unnamed";
+
+/** The fixed card, one drawn for this pull request, or one dealt instead of the card with this number. */
+export interface Dealt {
+  how: "fixed" | "drawn" | "instead";
+  of?: string;
+}
 
 export interface Row {
   card: Card;
@@ -112,6 +120,10 @@ export interface Row {
   status: Status;
   /** The answer is a bare "nothing", and that is fine. */
   nothing?: boolean;
+  /** The answer says that the question does not fit, and another one was dealt. */
+  unfit?: boolean;
+  /** Only with a shuffle: how the question got here. */
+  dealt?: Dealt;
   /** What the answer leaves out or contradicts. */
   unnamed?: Finding[];
 }

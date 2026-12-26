@@ -51,11 +51,17 @@ const plainText = (s, max) => {
   return /\s/.test(text) && !text.startsWith('"') ? `"${text}"` : text;
 };
 
+/** Why a shuffle asks this question here. @param {Row["dealt"]} dealt */
+const howDealt = (dealt) => {
+  if (dealt?.how === "instead") return `Dealt because ${dealt.of} had nothing to say. `;
+  return dealt?.how === "drawn" ? "Drawn for this pull request. " : "";
+};
+
 /** What is wrong with an open card, and what to do. @param {Row} row @param {Show} show @param {{ places?: boolean }} [options] */
-const explain = ({ status, findings, unnamed = [] }, show, options) => {
+const explain = ({ status, findings, dealt, unnamed = [] }, show, options) => {
   const diff = (/** @type {Finding[]} */ f) => `the diff ${describe(f, show, options)}`;
   const upper = (/** @type {string} */ s) => s.charAt(0).toUpperCase() + s.slice(1);
-  const why = findings.length ? `${upper(diff(findings))}. ` : "";
+  const why = findings.length ? `${upper(diff(findings))}. ` : howDealt(dealt);
   switch (status) {
     case "missing":
       return `${why}There is no answer yet.`;
@@ -65,7 +71,7 @@ const explain = ({ status, findings, unnamed = [] }, show, options) => {
       return `${why}The answer repeats the card or its example.`;
     case "vague":
       return !findings.length
-        ? "One word is not enough here. Write a sentence, even if it is that you do not know."
+        ? `${why}One word is not enough here. Write a sentence, even if it is that you do not know.`
         : `${why}One word is not enough here.`;
     case "contradicted":
       return `The answer says nothing, but ${diff(unnamed)}.`;
@@ -77,14 +83,14 @@ const explain = ({ status, findings, unnamed = [] }, show, options) => {
 };
 
 /** @param {Row} row @param {number} chars */
-const answeredBlock = ({ card, answer, findings, nothing }, chars) => {
+const answeredBlock = ({ card, answer, findings, nothing, unfit }, chars) => {
   const seen = findings.length
     ? `. In the diff: ${findings
         .slice(0, MAX_NAMES)
         .map((f) => code(f.name))
         .join(", ")}${findings.length > MAX_NAMES ? ` and ${findings.length - MAX_NAMES} more` : ""}`
     : "";
-  return `**${inert(card.question)}** <sub>${card.id}${seen}</sub>\n${nothing ? "> Nothing." : quote(answer ?? "", { chars })}`;
+  return `**${inert(card.question)}** <sub>${card.id}${seen}</sub>\n${nothing ? `> ${unfit ? "Does not apply" : "Nothing"}.` : quote(answer ?? "", { chars })}`;
 };
 
 /** @param {Row} row */

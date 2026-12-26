@@ -6,7 +6,7 @@
 | **Date**       | 2026-12-25                             |
 | **Deciders**   | vicenteopaso                           |
 | **Area**       | Product                                |
-| **Related**    | SPEC-0002, SPEC-0003, SPEC-0005, ADR-0006 |
+| **Related**    | SPEC-0002, SPEC-0003, SPEC-0005, ADR-0006, amended by ADR-0011 |
 
 ## Context and problem statement
 

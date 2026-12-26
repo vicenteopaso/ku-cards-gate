@@ -35,7 +35,7 @@ Some text under a heading proves little. The gate has to say whether each questi
 
 ## 4. Requirements
 
-- REQ-0003-01: The gate MUST ask the cards of kind `always` on every pull request, and a triggered card only when its trigger found something.
+- REQ-0003-01: Unless the settings ask for a shuffle ([SPEC-0007](../0007-shuffle-the-questions/spec.md)), the gate MUST ask the cards of kind `always` on every pull request, and a triggered card only when its trigger found something.
 - REQ-0003-02: On a triggered card the answer MUST name each finding. With more than five findings, naming five is enough.
 - REQ-0003-03: A bare "nothing" MUST fail on a card with findings and on KU-15. It MUST pass on KU-14 and KU-16, unless the diff contradicts it (REQ-0002-09).
 - REQ-0003-04: Empty answers, placeholders, copies of the card and one-word replies MUST NOT count.
