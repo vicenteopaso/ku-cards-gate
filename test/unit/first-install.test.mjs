@@ -89,3 +89,8 @@ test("REQ-0009-01: the templates are as the formatter wants them", () => {
   const root = new URL("../..", import.meta.url);
   execFileSync("node_modules/.bin/prettier", ["--check", "templates/**/*.md"], { cwd: root, stdio: "pipe" });
 });
+
+test("REQ-0009-01: the copied README works in a ledger folder of any name", () => {
+  const readme = readFileSync(new URL("../../templates/known-unknowns/README.md", import.meta.url), "utf8");
+  assert.doesNotMatch(readme, /known-unknowns/);
+});

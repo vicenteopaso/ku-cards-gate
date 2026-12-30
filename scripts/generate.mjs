@@ -58,7 +58,8 @@ See whether \`.github/ku-cards.json\` has \`"ledger"\`. If it does, the answers 
 
 const ELSEWHERE = {
   settings: ".ku-cards.json",
-  intro: "Answer them in a new file in `known-unknowns/`, in every pull or merge request you open or update.",
+  intro:
+    "Answer them in a new file in the ledger, the folder `known-unknowns/` unless the settings name another, in every pull or merge request you open or update.",
   shuffle: "Open the pull request, read in the log of the job which two cards the check has drawn, and answer them.",
   ledger: `## Where the answers go
 
@@ -159,7 +160,7 @@ An answer is what its author knew that day. Nobody has confirmed that it is true
 ${cards.map((c) => `${heading(c)}\n\n${c.good}`).join("\n\n")}
 \`\`\`
 
-To read every answer to one card: \`git grep -A 6 -E "^#+ ${cards[0].id}" -- known-unknowns\`
+To read every answer to one card, run this in this folder: \`git grep -A 6 -E "^#+ ${cards[0].id}" -- .\`
 `;
 };
 

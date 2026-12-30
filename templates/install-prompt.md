@@ -27,7 +27,7 @@ Find out, and tell me in a few lines:
   | **Any other** | Jenkins, CircleCI, Azure DevOps, Bitbucket, or a tool that can run a command              | the file for that tool in `templates/pipelines/` |
 
 - On GitHub: do the settings of the repository allow actions from other owners? `gh api repos/{owner}/{repo}/actions/permissions` shows it. If you may not read that, say so.
-- Does CI skip work when only documentation changes (`paths`, `paths-ignore`, GitLab `rules:changes`, or a script)? If so, the ledger belongs in a folder that this filter already counts as documentation, such as `docs/known-unknowns`. Otherwise each ledger file starts the whole of CI.
+- Does CI skip work when only documentation changes (`paths`, `paths-ignore`, GitLab `rules:changes`, or a script)? If so, the ledger belongs in a folder that this filter already counts as documentation, such as `docs/known-unknowns`. Otherwise each ledger file starts the whole of CI. Tell me that this helps documentation-only pull requests alone: one with code in it runs everything again when its answers are pushed.
 - On GitLab: do the other jobs run in merge request pipelines? Look for `workflow` and `rules`. It matters in step 4.
 - Which branch is the default one?
 - Is the gate here already? Look for `ku-cards-gate` in the pipeline files. If it is, do not install it twice: compare it with these steps and suggest an update.
@@ -113,6 +113,8 @@ Write `.github/ku-cards.json` with what I chose. Outside GitHub the file is `.ku
 Every setting is explained in `$gate/docs/CONFIGURATION.md`. Do not add one that I did not ask for. If this repository has a part where a question of its own would help, such as payments or migrations, suggest it to me at the end. Do not add it now.
 
 ## 6. Tell people and agents how to answer
+
+If the ledger is not in `known-unknowns/`, write its folder wherever the files you copy name `known-unknowns`, also in the command of the README. That is a change you may make to them.
 
 - Copy `$gate/templates/.github/ku-cards.md` to `.github/ku-cards.md`. It says which questions to answer, when and how. Outside GitHub, copy `$gate/templates/pipelines/ku-cards.md` to `.ku-cards.md` instead, and use that name in the lines below.
 - With the ledger, copy `$gate/templates/known-unknowns/README.md` to `known-unknowns/README.md`.
