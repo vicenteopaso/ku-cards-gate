@@ -94,9 +94,12 @@ const OLD = [
   { path: "known-unknowns/README.md", text: "### KU-14\nThe example of the folder itself." },
   {
     path: "known-unknowns/7-refund.md",
-    text: "# Refunds\n\n### KU-14\nThat every bank answers in a day.\n\n### KU-16\nNothing.",
+    text: "# Refunds\n\n### KU-14\nThat every bank we work with answers within one day.\n\n### KU-16\nNothing.",
   },
-  { path: "known-unknowns/2027/8-tax.md", text: "### KU-15\n`adds tax` would fail. I ran it.\n\n### KU-14\nn/a" },
+  {
+    path: "known-unknowns/2027/8-tax.md",
+    text: "### KU-15\nThe test `adds tax` would fail, and I ran it here.\n\n### KU-14\nn/a",
+  },
   { path: "known-unknowns/notes.txt", text: "### KU-14\nNot an entry." },
 ];
 
@@ -104,8 +107,8 @@ test("REQ-0008-08: the ledger is read as answers, without the empty ones and the
   assert.deepEqual(
     [...keptAnswers(OLD, "known-unknowns", deck.cards)],
     [
-      ["that every bank answers in a day", "known-unknowns/7-refund.md"],
-      ["adds tax would fail i ran it", "known-unknowns/2027/8-tax.md"],
+      ["that every bank we work with answers within one day", "known-unknowns/7-refund.md"],
+      ["the test adds tax would fail and i ran it here", "known-unknowns/2027/8-tax.md"],
     ],
   );
 });
@@ -117,24 +120,26 @@ test("REQ-0008-08: an old answer is refused under any card, and a bare nothing o
     judge({ deck, config, files: [], number: 9, kept, body }).open.map((r) => [r.card.id, r.status, r.keptIn]);
   const rest = "\n### KU-15\nNo test covers this.\n### KU-16\nNothing.";
   const refused = [["KU-14", "repeated", "known-unknowns/7-refund.md"]];
-  assert.deepEqual(open(`### KU-14\nThat every bank answers in a day.${rest}`), refused);
+  assert.deepEqual(open(`### KU-14\nThat every bank we work with answers within one day.${rest}`), refused);
   // case, punctuation, spacing and formatting do not make it a new one
-  assert.deepEqual(open(`### KU-14\n**that** every bank\nanswers, in a day${rest}`), refused);
-  assert.deepEqual(open(`### KU-14\nThat every bank answers in two days.${rest}`), []);
+  assert.deepEqual(open(`### KU-14\n**that** every bank we\nwork with answers, within one day${rest}`), refused);
+  assert.deepEqual(open(`### KU-14\nThat every bank we work with answers within two days.${rest}`), []);
   // moved to another card, and in an answer that nobody asked for
-  assert.deepEqual(open(`### KU-14\n\`adds tax\` would fail. I ran it.${rest}`), [
+  assert.deepEqual(open(`### KU-14\nThe test \`adds tax\` would fail, and I ran it here.${rest}`), [
     ["KU-14", "repeated", "known-unknowns/2027/8-tax.md"],
   ]);
-  assert.deepEqual(open(`### KU-14\nNothing.${rest}\n### KU-20\nThat every bank answers in a day.`), [
-    ["KU-20", "repeated", "known-unknowns/7-refund.md"],
-  ]);
+  // a card that nobody asked for never fails the check
+  assert.deepEqual(
+    open(`### KU-14\nNothing.${rest}\n### KU-20\nThat every bank we work with answers within one day.`),
+    [],
+  );
   const [row] = judge({
     deck,
     config,
     files: [],
     number: 9,
     kept,
-    body: `### KU-14\nThat every bank answers in a day.${rest}`,
+    body: `### KU-14\nThat every bank we work with answers within one day.${rest}`,
   }).open;
   assert.equal(
     failureMessage(row),

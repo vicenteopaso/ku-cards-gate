@@ -31,7 +31,7 @@ Lines longer than 2,000 characters are read up to that point. Files with tests a
 
 **Missed:** container images, scripts from a CDN, tools installed in a shell script or with `npx`, Maven plugins, `requires` in `setup.py` without a version, other ecosystems such as PHP, Swift and Elixir.
 
-**False alarms to expect:** a package that another manifest in a monorepo already has.
+A package that another manifest on the base branch already has is not new either. The gate reads up to 60 manifests there to see it.
 
 ### KU-02 Data or schema change
 
@@ -146,7 +146,7 @@ Lines longer than 2,000 characters are read up to that point. Files with tests a
 
 ### KU-13 Borrowed code
 
-**Detected:** new files under `vendor/` or `third_party/`, new minified files, a new file whose header has a copyright line with another name, and comments such as "copied from" or "adapted from" with an address, or with a link to Stack Overflow or a gist.
+**Detected:** new files under `vendor/` or `third_party/`, new minified files, a new file whose header has a copyright line with a sign or a year and another name, and comments such as "copied from" or "adapted from" with an address, or with a link to Stack Overflow or a gist.
 
 **Not borrowed:** folders that a package manager keeps (Go's `vendor/modules.txt`, Composer, Bundler), headers with the name of the repository's owner or of somebody in its licence file on the base branch.
 
@@ -202,7 +202,7 @@ Each comment suggests one card from KU-27 to KU-39. These rules look for one tha
 | touches components | KU-35, what does it look like when it is empty, slow or broken? |
 | touches code and no test | KU-38, what do the tests not cover? |
 
-When several fit, the number of the pull request picks one of them. When none fits, it picks one of all thirteen. The same pull request gets the same question as long as its files stay the same.
+When several fit, the number of the pull request picks one of them. When none fits, it picks one of the nine without a rule here: the four above ask about a situation that the change is not in. The same pull request gets the same question as long as its files stay the same.
 
 ## Ways around it
 

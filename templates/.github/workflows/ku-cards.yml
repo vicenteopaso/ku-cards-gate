@@ -9,7 +9,7 @@ permissions:
   pull-requests: write # the comment
 
 concurrency:
-  group: ku-cards-${{ github.event.pull_request.number }}
+  group: ku-cards-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:

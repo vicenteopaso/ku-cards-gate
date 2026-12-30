@@ -34,6 +34,8 @@ export const RULES = [
  */
 export const suggest = (cards, files, number) => {
   const suited = RULES.filter(({ when }) => when(files)).flatMap(({ card }) => cards.filter((c) => slugOf(c) === card));
-  const pool = suited.length ? suited : cards;
+  // a card with a rule asks about a situation, so it is no fallback when its rule says no
+  const general = cards.filter((c) => !RULES.some(({ card }) => card === slugOf(c)));
+  const pool = suited.length ? suited : general.length ? general : cards;
   return pool[number % pool.length];
 };

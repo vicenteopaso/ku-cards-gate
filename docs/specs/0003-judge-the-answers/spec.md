@@ -39,8 +39,8 @@ Some text under a heading proves little. The gate has to say whether each questi
 - REQ-0003-02: On a triggered card the answer MUST name each finding. With more than five findings, naming five is enough.
 - REQ-0003-03: A bare "nothing" MUST fail on a card with findings and on KU-15. It MUST pass on KU-14 and KU-16, unless the diff contradicts it (REQ-0002-09).
 - REQ-0003-04: Empty answers, placeholders, copies of the card and one-word replies MUST NOT count.
-- REQ-0003-05: An answer to a card that was not asked MUST be shown to the reviewer all the same. A card of kind `author` MUST NOT be missing unless the settings require it.
-- REQ-0003-06: Exactly one card of kind `reviewer` MUST be suggested, and not one that is already answered. A card that suits the diff goes first, by the rules in [Detection](../../DETECTION.md#the-question-for-the-reviewer). When several fit, or none, the number of the pull request decides.
+- REQ-0003-05: An answer to a card that was not asked MUST be shown to the reviewer all the same, MUST NOT be counted as asked, and MUST NOT fail the check. A card of kind `author` MUST NOT be missing unless the settings require it.
+- REQ-0003-06: Exactly one card of kind `reviewer` MUST be suggested, and not one that is already answered. A card that suits the diff goes first, by the rules in [Detection](../../DETECTION.md#the-question-for-the-reviewer). When several fit, the number of the pull request decides. When none fits, it decides among the cards that no rule names.
 
 ## 5. Acceptance criteria
 

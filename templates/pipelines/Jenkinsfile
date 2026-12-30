@@ -9,7 +9,7 @@ pipeline {
       when { changeRequest() }
       agent { docker { image 'node:24' } }
       environment {
-        KU_CARDS_GATE = 'v0.1.0' // better: the commit of the release
+        KU_CARDS_GATE = 'v0.1.0' // replace it with the commit of the release, a tag can move
       }
       steps {
         // The checkout has to bring the whole history and the target branch. If the check says

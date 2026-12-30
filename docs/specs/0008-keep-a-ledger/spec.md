@@ -39,12 +39,12 @@ The answers say what nobody checked when a change was made. That is most useful 
 
 - REQ-0008-01: The setting `ledger` MUST accept `true`, `false` or the path of a folder in the repository. `true` means `known-unknowns`. Without it nothing changes.
 - REQ-0008-02: With a ledger, the gate MUST read the answers from the new Markdown files that the pull request adds to the folder, whatever their names. The `README.md` of the folder is not an entry.
-- REQ-0008-03: A pull request that changes, moves or deletes an existing entry MUST fail the check, also when every question is answered or the settings ignore the other files.
+- REQ-0008-03: A pull request that changes, moves or deletes an existing entry MUST fail the check, also when every question is answered or the settings ignore the other files. The comment SHOULD give the command that brings the entry back, when both names are safe to paste into a shell.
 - REQ-0008-04: An entry that holds a secret of a known kind MUST fail the check, and neither the log nor the comment may repeat the secret.
 - REQ-0008-05: With a ledger, the description MUST NOT count as an answer. The comment MUST name the file to write in, and say that it stays in the repository.
 - REQ-0008-06: A pull request that only adds entries MUST be skipped, so that anyone can add a correction.
 - REQ-0008-07: An entry that cannot be read, and more than ten of them in one pull request, MUST give the result `error`.
-- REQ-0008-08: An answer whose words are already in the ledger, under any card, MUST NOT count, and the comment MUST name the older entry. Case, punctuation and spacing make no difference. A bare "nothing" is not a copy.
+- REQ-0008-08: An answer of more than eight words whose words are already in the ledger, under any card, MUST NOT count, and the comment MUST name the older entry. Case, punctuation and spacing make no difference. A bare "nothing" is not a copy.
 - REQ-0008-09: If the older entries cannot be read, the log and the comment MUST say that nobody compared the answers with them. The check goes on.
 
 ## 5. Acceptance criteria

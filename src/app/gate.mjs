@@ -2,8 +2,9 @@
 
 import { ConfigError, parseConfig, reasonToSkip } from "../domain/config.mjs";
 import { borrowed, copyrightHolders } from "../domain/detect/borrowed.mjs";
+import { declaredIn, dependency, isManifest } from "../domain/detect/dependency.mjs";
 import { env, namesInDotenv } from "../domain/detect/env.mjs";
-import { matchesAny, readFiles } from "../domain/diff.mjs";
+import { compareTexts, makeFile, matchesAny, readFiles } from "../domain/diff.mjs";
 import { judge } from "../domain/judge.mjs";
 import { FOLDER, keptAnswers, ledgerProblems, readLedger } from "../domain/ledger.mjs";
 import { oneLine } from "../domain/text.mjs";
@@ -130,6 +131,25 @@ const readKnownVariables = async (api, pr, files) => {
   return names;
 };
 
+const MAX_MANIFESTS = 60; // each costs a request
+
+/**
+ * What the base branch already depends on, so that a second package of a monorepo that takes
+ * the same one is not asked. The same rule applies: not readable counts as absent.
+ *
+ * @param {Api} api @param {PullRequest} pr @param {ChangedFile[]} files @param {string | undefined} owner
+ */
+const readKnownDependencies = async (api, pr, files, owner) => {
+  if (!dependency(files, { owner }).length) return [];
+  const paths = (await api.paths(pr.baseSha).catch(() => [])).filter(isManifest).slice(0, MAX_MANIFESTS);
+  const manifests = [];
+  for (const path of paths) {
+    const text = await api.optional(path, pr.baseSha).catch(() => null);
+    if (text !== null) manifests.push(makeFile({ path, lines: compareTexts("", text) }));
+  }
+  return declaredIn(manifests);
+};
+
 /**
  * Whose code this repository is, according to its licence. The same rule applies: not
  * readable counts as absent.
@@ -209,6 +229,7 @@ export const run = async ({ event, api, deck, mode, configPath, workflowPath, sa
     const { owner } = event;
     const knownVariables = await readKnownVariables(api, pr, files);
     const holders = await readHolders(api, pr, files, owner);
+    const knownDependencies = await readKnownDependencies(api, pr, files, owner);
     const result = judge({
       deck,
       config,
@@ -218,7 +239,7 @@ export const run = async ({ event, api, deck, mode, configPath, workflowPath, sa
       number: pr.number,
       baseBranch: pr.baseBranch,
       labels: pr.labels ?? [],
-      context: { owner, knownVariables, holders, generated },
+      context: { owner, knownVariables, holders, generated, knownDependencies },
       kept: kept ?? new Map(),
     });
 
@@ -229,7 +250,7 @@ export const run = async ({ event, api, deck, mode, configPath, workflowPath, sa
     if (paths.includes(workflowPath)) notes.push("this pull request changes the workflow that runs this check.");
     if (!kept)
       notes.push("the older entries of the ledger could not be read, so nobody has compared these answers with them.");
-    const problems = ledgerProblems(rewritten, entries);
+    const problems = ledgerProblems(rewritten, entries, pr.baseBranch);
     const ledger = config.ledger ? { folder: config.ledger, number: pr.number, entries: added, problems } : undefined;
     const summary = renderComment({ deck, config, result, mode, notes, ledger });
 

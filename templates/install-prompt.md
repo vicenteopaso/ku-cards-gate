@@ -1,6 +1,6 @@
 Install the KU Cards gate in this repository, from the first look to an open pull request.
 
-KU Cards are short questions about what the author of a change does not know. The gate, https://github.com/vicenteopaso/ku-cards-gate, is a check for your pipeline. It reads each pull request, asks the questions that the diff calls for, and shows the answers to the reviewer. It makes no AI calls. On GitHub it is an Action that talks only to the GitHub API. In every other pipeline it is one command that reads the repository with Git and talks to no server.
+KU Cards are short questions about what the author of a change does not know. The gate, https://github.com/vicenteopaso/ku-cards-gate, is a check for your pipeline. It reads each pull request, asks the questions that the diff calls for, and shows the answers to the reviewer. It makes no AI calls. On GitHub it is an Action that talks only to the GitHub API. In every other pipeline it is one command that reads the repository with Git. The command talks to no server, but the job clones the gate from github.com each time.
 
 I say "pull request" for what GitLab calls a merge request.
 
@@ -10,7 +10,7 @@ Work through the steps in order. Talk to me in the language I use with you.
 
 - Work on a new branch and open a pull request. Never push to the default branch, and never merge.
 - Change only what these steps name. Leave my other workflows, checks and branch rules alone.
-- Copy the files of the gate as they are. Do not write them from memory.
+- Copy the files of the gate as they are. Do not write them from memory. Changes that the formatter of this repository makes to them are fine.
 - Never make up an answer to one of the questions, now or later. "I do not know" and "I did not check" are good answers.
 - If a step fails, stop there. Tell me what you ran, what came back and what you suggest.
 
@@ -20,13 +20,14 @@ Find out, and tell me in a few lines:
 
 - Which of the three setups fits? Look at the remote of the repository and at its pipeline files:
 
-  | Setup | When | Template in the gate |
-  | --- | --- | --- |
-  | **GitHub** | The code is on GitHub and GitHub Actions may run, also when Jenkins or CircleCI builds it | `templates/.github/workflows/ku-cards.yml` |
-  | **GitLab** | There is a `.gitlab-ci.yml`, or the code is on GitLab | `templates/pipelines/gitlab-ci.yml` |
-  | **Any other** | Jenkins, CircleCI, Azure DevOps, Bitbucket, or a tool that can run a command | the file for that tool in `templates/pipelines/` |
+  | Setup         | When                                                                                      | Template in the gate                             |
+  | ------------- | ----------------------------------------------------------------------------------------- | ------------------------------------------------ |
+  | **GitHub**    | The code is on GitHub and GitHub Actions may run, also when Jenkins or CircleCI builds it | `templates/.github/workflows/ku-cards.yml`       |
+  | **GitLab**    | There is a `.gitlab-ci.yml`, or the code is on GitLab                                     | `templates/pipelines/gitlab-ci.yml`              |
+  | **Any other** | Jenkins, CircleCI, Azure DevOps, Bitbucket, or a tool that can run a command              | the file for that tool in `templates/pipelines/` |
 
-- On GitHub: do the settings of the repository allow actions from other owners? You may not be able to see that. If so, say it.
+- On GitHub: do the settings of the repository allow actions from other owners? `gh api repos/{owner}/{repo}/actions/permissions` shows it. If you may not read that, say so.
+- Does CI skip work when only documentation changes (`paths`, `paths-ignore`, GitLab `rules:changes`, or a script)? If so, the ledger belongs in a folder that this filter already counts as documentation, such as `docs/known-unknowns`. Otherwise each ledger file starts the whole of CI.
 - On GitLab: do the other jobs run in merge request pipelines? Look for `workflow` and `rules`. It matters in step 4.
 - Which branch is the default one?
 - Is the gate here already? Look for `ku-cards-gate` in the pipeline files. If it is, do not install it twice: compare it with these steps and suggest an update.
@@ -37,13 +38,19 @@ Find out, and tell me in a few lines:
 
 ## 2. Ask me five things, all in one message
 
-Give me your recommendation for each. If I say "go", or if you cannot ask me, use the defaults.
+Give me your recommendation for each. If I say "go", use the defaults. If you cannot ask me, use them too, with one exception: in a public repository leave the ledger off, because publishing answers cannot be undone. Outside GitHub the ledger cannot be off, so there, stop before you push and tell me.
 
 1. **Should it block?** Default: no. `advise` shows the questions and never fails the check. `block` fails it while a question is open. Start with the first and change later.
 2. **Keep the answers in a ledger?** Default: yes. Each pull request then adds a small file with its answers to `known-unknowns/`, and that file stays on the default branch. Tell me plainly that everyone who can read the repository can read those answers, for good. In a public repository that is the whole world. Only GitHub offers a choice here: elsewhere the gate cannot read descriptions, so the ledger is always on. Say so instead of asking.
-3. **Shuffle the questions?** Default: yes. One question comes every time, KU-14, "What did you assume and never check?". Two others are drawn for each pull request, which are known only once it is open. Without the shuffle, the same three come every time.
-4. **Whose pull requests?** Default: everybody's, except Dependabot's and Renovate's. The other choice is only those with a label such as `agent`. Outside GitHub the gate does not know the author, and only GitLab tells it the labels. Elsewhere it is everybody's.
-5. **What should it leave alone?** Suggest paths after looking at the repository, such as `docs/**`. Default: nothing.
+3. **Shuffle the questions?** Default: no. The same three come every time, the first of them KU-14, "What did you assume and never check?". With a shuffle only KU-14 is known in advance: two others are drawn for each pull request once it is open. Tell me the cost: with a ledger, a shuffle means a second push on every pull request, so a first red check and another full CI run.
+4. **Whose pull requests?** Offer these three, and take "all" or "every pull request" to mean (a) unless I name bots:
+   - (a) People and agents, not dependency bots such as Dependabot and Renovate. This is the default.
+   - (b) Everything, bots included. A bot cannot answer: with a ledger its check stays open, and in `block` mode that stops its merge.
+   - (c) Only those with a label such as `agent`.
+
+   Outside GitHub the gate does not know the author, and only GitLab tells it the labels. Elsewhere it is everybody's. If the repository has release pull requests, from release-please, Changesets or the like, suggest skipping their label too.
+
+5. **What should it leave alone?** Suggest paths after looking at the repository. `*` matches within one folder, `**` across folders, and a pattern without a slash matches a file name anywhere, as in `docs/**` or `*.svg`. Default: nothing.
 
 ## 3. Get the files of the gate
 
@@ -53,9 +60,10 @@ Clone the release into a temporary folder outside this repository:
 gate="$(mktemp -d)/gate"
 git clone --quiet --depth 1 --branch v0.1.0 https://github.com/vicenteopaso/ku-cards-gate "$gate"
 git -C "$gate" rev-parse HEAD
+echo "$gate"
 ```
 
-Keep the commit that the last command prints. You need it in the next step. If the release or the repository cannot be found, stop and tell me.
+Keep the commit and the path that the last two commands print. Your shell may forget `$gate` between calls, so write the path itself wherever this prompt says `$gate`. If the release or the repository cannot be found, stop and tell me.
 
 ## 4. Add it to the pipeline
 
@@ -67,7 +75,7 @@ Copy `$gate/templates/.github/workflows/ku-cards.yml` to `.github/workflows/ku-c
 
 - Pin the action to the commit, and keep the version beside it: `uses: vicenteopaso/ku-cards-gate@<the commit> # v0.1.0`. A tag can move, a commit cannot.
 - Set `mode` to `advise` or `block`, as I chose.
-- If there is a merge queue, add `merge_group:` under `on:`. Otherwise a required check would wait there forever.
+- If there is a merge queue, add `merge_group:` under `on:`. Otherwise a required check would wait there forever. Then make the concurrency group `ku-cards-${{ github.event.pull_request.number || github.ref }}`, or the runs of the queue cancel each other.
 
 Keep both permissions as they are, and add no others: `contents: read` for the settings, and `pull-requests: write` for the comment. It needs no checkout and no secret.
 
@@ -92,13 +100,14 @@ Write `.github/ku-cards.json` with what I chose. Outside GitHub the file is `.ku
 ```json
 {
   "$schema": "https://raw.githubusercontent.com/vicenteopaso/ku-cards-gate/v0.1.0/schema/ku-cards.schema.json",
-  "ledger": true,
-  "shuffle": { "fixed": "KU-14" }
+  "ledger": true
 }
 ```
 
-- Leave out `ledger` or `shuffle` if I said no.
-- For labelled pull requests only, add `"only": { "labels": ["agent"] }`, and create the label if it is missing.
+- Leave out `ledger` if I said no. To keep it in another folder, name it, as in `"ledger": "docs/known-unknowns"`, and use that folder wherever this prompt says `known-unknowns/`. Choose it now: entries left behind in an old folder are no longer protected or compared.
+- For a shuffle, add `"shuffle": { "fixed": "KU-14" }`.
+- For (b), add `"skip": { "authors": [] }`. For (c), add `"only": { "labels": ["agent"] }`, and create the label if it is missing.
+- For release pull requests, add their label: `"skip": { "labels": ["..."] }`.
 - For paths to leave alone, add `"ignore": ["docs/**"]`.
 
 Every setting is explained in `$gate/docs/CONFIGURATION.md`. Do not add one that I did not ask for. If this repository has a part where a question of its own would help, such as payments or migrations, suggest it to me at the end. Do not add it now.
@@ -108,8 +117,8 @@ Every setting is explained in `$gate/docs/CONFIGURATION.md`. Do not add one that
 - Copy `$gate/templates/.github/ku-cards.md` to `.github/ku-cards.md`. It says which questions to answer, when and how. Outside GitHub, copy `$gate/templates/pipelines/ku-cards.md` to `.ku-cards.md` instead, and use that name in the lines below.
 - With the ledger, copy `$gate/templates/known-unknowns/README.md` to `known-unknowns/README.md`.
 - Point the agents to it, in the files they already read. Add to what is there and rewrite nothing:
-  - `AGENTS.md` gets the text of `$gate/templates/AGENTS.md`, without its comment. Create the file if the repository has none of these files.
-  - `CLAUDE.md` gets the line `@.github/ku-cards.md`, unless it already imports `AGENTS.md`.
+  - `AGENTS.md` gets the text of `$gate/templates/AGENTS.md`, without its comment. If there is no `AGENTS.md`, create it. Where folders have an `AGENTS.md` of their own, the one in the root is enough, unless it says that they replace it.
+  - `CLAUDE.md` gets the line `@.github/ku-cards.md`, unless it already imports `AGENTS.md`. If there is no `CLAUDE.md`, create it with that line.
   - `.github/copilot-instructions.md`, if it exists, gets the same text as `AGENTS.md`.
 - The pull request template depends on the ledger:
   - With it, the answers do not go into the description. If there is a template, add one line: "Known unknowns: in the file that this pull request adds to `known-unknowns/`."
@@ -118,31 +127,33 @@ Every setting is explained in `$gate/docs/CONFIGURATION.md`. Do not add one that
 ## 7. Check your work
 
 - The pipeline file is valid and names a full commit of 40 characters. On GitHub the workflow has exactly those two permissions.
-- The gate accepts the settings. With Node.js 20 or newer, this prints `ok` or says what is wrong. Outside GitHub, end it with `.ku-cards.json`:
+- The gate accepts the settings. With Node.js 24, this prints `ok` or says what is wrong. Outside GitHub, end it with `.ku-cards.json`:
 
 ```bash
 node --input-type=module -e '
   import { readFileSync } from "node:fs";
+  import { resolve } from "node:path";
+  import { pathToFileURL } from "node:url";
   const [gate, file] = process.argv.slice(1);
-  const { parseConfig } = await import(`${gate}/src/domain/config.mjs`);
-  const { loadDeck } = await import(`${gate}/src/infra/deck.mjs`);
+  const load = (path) => import(pathToFileURL(resolve(gate, path)).href);
+  const { parseConfig } = await load("src/domain/config.mjs");
+  const { loadDeck } = await load("src/infra/deck.mjs");
   parseConfig(readFileSync(file, "utf8"), loadDeck());
   console.log("ok");
 ' "$gate" .github/ku-cards.json
 ```
 
-- `git status` lists only the files from steps 4 to 6.
+- `git status` adds only the files from steps 4 to 6 to what it listed before you began.
 - The formatters and linters of this repository pass on the new files.
 
-- Outside GitHub, try it once before you push. After your commit, this shows the questions in the terminal, with any number and the name of the default branch: `node "$gate/src/cli.mjs" --number 1 --base main --mode advise`.
-
-Then delete the temporary folder.
+- Commit the files.
+- Outside GitHub, try it once before you push. This shows the questions in the terminal: `node "$gate/src/cli.mjs" --number 1 --base main --mode advise`, with the name of the default branch and, if the pull request exists already, its number. The number decides which question the reviewer gets, and which are drawn. Where the tool does not say who owns the repository, a preview may ask about your own packages.
 
 ## 8. Open the pull request
 
-Commit, push the branch and open a pull request. Say in it what the gate does, what I chose, and which permissions it gets and why.
+Push the branch and open a pull request. If the repository has its own rules for titles and descriptions, or a template that a check enforces, follow them and put everything else inside it. Say in it what the gate does, what I chose, and which permissions it gets and why.
 
-**On GitHub, answer the questions in the description this once, also with the ledger.** The gate takes its settings from the default branch, and there are none yet. It will ask KU-14, KU-15 and KU-16, KU-01 because you add an action from another owner, and KU-05 because the workflow may write to pull requests. Use the headings from `.github/ku-cards.md`, and name `vicenteopaso/ku-cards-gate` and `pull-requests: write` in the answers. What you did not check belongs in there, for example that you did not read the source of the gate.
+**On GitHub, answer the questions in the description this once, also with the ledger.** The gate takes its settings from the branch that the change goes into, and there are none yet. It will ask KU-14, KU-15 and KU-16, KU-01 if this repository belongs to someone other than vicenteopaso, and KU-05 because the workflow may write to pull requests. Use the headings from `.github/ku-cards.md`, and name `vicenteopaso/ku-cards-gate` and `pull-requests: write` in the answers. What you did not check belongs in there, for example that you did not read the source of the gate.
 
 **Everywhere else, answer them in a new file in `known-unknowns/` from the start.** It will ask KU-14, KU-15 and KU-16 too. Run the command from step 7 to see whether your change calls for more.
 
@@ -154,6 +165,8 @@ Wait for the check and read what it says. On GitHub it is called `ku-cards` and 
 - **"Could not start":** outside GitHub, the history or the target branch is missing in the clone. The message says which.
 - **"Not checked":** read the reason in the log and tell me.
 
+Then delete the temporary folder.
+
 ## 9. Tell me how it went
 
 Finish with a short report:
@@ -163,7 +176,7 @@ Finish with a short report:
 - What is left for me, in this order:
   1. Review and merge the pull request. The settings count from then on.
   2. Watch it for some pull requests. Those that are already open need an answer as well, in a new file if I chose the ledger.
-  3. When I trust it, set the mode to `block` and let the check stop a merge: on GitHub a required check in the branch rules, on GitLab "Pipelines must succeed", elsewhere what the tool calls it. Without that, a failed check is only a red cross. Offer to prepare the change, and touch the branch rules only if I say so.
+  3. When I trust it, set the mode to `block` and let the check stop a merge: on GitHub a required check in the branch rules, on GitLab "Pipelines must succeed", elsewhere what the tool calls it. Without that, a failed check is only a red cross. Before you offer, look for what a required check would stop, and report each one: jobs that merge by themselves, such as for Dependabot; commits pushed with `[skip ci]`, which get no check on the new head; and bot authors that cannot answer. Offer to prepare the change, and touch the branch rules only if I say so.
 - Outside GitHub: whoever can edit the pipeline file can also take the check out in the same pull request. The reviewer has to notice that.
 - How to remove it: delete the workflow or the job, the settings file, the copy of `ku-cards.md` and the lines that point to it. The entries in `known-unknowns/` can stay.
 

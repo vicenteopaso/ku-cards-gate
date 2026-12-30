@@ -7,6 +7,8 @@ import { CODE, fileTerms, isDoc, isTest, unique, usable } from "./shared.mjs";
 /** @typedef {import("../../../types/index.d.ts").Finding} Finding */
 
 const COPYRIGHT = /\bcopyright\b\s*(?:\(c\)|©|&copy;)?\s*(?:[\d,\s–-]+)?(?:by\s+)?([^\d\s][^\n]{2,80})/i;
+/** In a file of code the word alone says nothing: it takes a sign or a year. */
+const MARKED = /\bcopyright\b\s*(?:\(c\)|©|&copy;)|©|\bcopyright\b[^\n]{0,40}?\b(?:19|20)\d\d\b/i;
 const COPIED =
   /(?:\/\/|#|\*|<!--|--)\s?.*?\b(?:(?:copied|adapted|borrowed|ported|lifted|taken)\s+(?:\w+\s+){0,2}from|source:|based on)\s+(https?:\/\/([\w.-]+)\/[^\s)>"']*)/i;
 const SNIPPET = /https?:\/\/((?:[\w-]+\.)?(?:stackoverflow|stackexchange)\.com|gist\.github\.com)\/[^\s)>"']+/i;
@@ -46,7 +48,7 @@ export const borrowed = (files, { owner = "", holders = [], generated = [] } = {
     if (!CODE.test(file.ext) || isTest(file) || isDoc(file)) continue;
     const header = file.status === "added" ? file.added.slice(0, 30) : [];
     for (const l of header) {
-      const holder = COPYRIGHT.exec(l.text)?.[1]
+      const holder = (MARKED.test(l.text) ? COPYRIGHT.exec(l.text) : null)?.[1]
         .replace(/\s*(\*\/|-->).*$/, "")
         .replace(/[.,]?\s*all rights reserved.*$/i, "")
         .trim();

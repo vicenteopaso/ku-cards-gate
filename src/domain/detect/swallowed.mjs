@@ -118,6 +118,11 @@ const dropped = (file, lines, i) => {
   }
 };
 
+const IGNORES_ALL = /\|\|\s*(true|:)(\s|$|["'])|^\s*set \+e\b/;
+
+/** The first word of a command, or the name of a script, to know a line again after a change. @param {string} text */
+const startOf = (text) => /^\s*(?:-\s*)?(?:run:\s*)?(\S+)/.exec(text)?.[1];
+
 const SCRIPT = /(^|\/)(Dockerfile[^/]*|Makefile|\.github\/workflows\/[^/]+\.ya?ml|\.gitlab-ci\.ya?ml|package\.json)$/;
 
 /** @type {Detector} */
@@ -137,9 +142,12 @@ export const swallowed = (files, { found = {} } = {}) => {
       // Go: "f()" that becomes "_ = f()" ignored the error before as well
       before.has(bare(lines[i].text).replace(file.ext === "go" ? /^_\s*=\s*/ : "", "")) &&
       (!/\{\s*$|:\s*$/.test(lines[i].text) || before.has(bare(lines[i + 1]?.text ?? "")));
+    // a command that was already forgiven, and got another argument
+    const forgivenBefore = new Set(file.removed.filter((l) => IGNORES_ALL.test(l.text)).map((l) => startOf(l.text)));
     const hits = lines.flatMap((l, i) => {
       if (l.type !== "+" || isComment(l.text, file.ext) || isOld(i) || asked.has(`${file.path}:${l.n}`)) return [];
-      if (isScript) return /\|\|\s*(true|:)(\s|$|["'])|^\s*set \+e\b/.test(l.text) && !HARMLESS.test(l.text) ? [i] : [];
+      if (isScript)
+        return IGNORES_ALL.test(l.text) && !HARMLESS.test(l.text) && !forgivenBefore.has(startOf(l.text)) ? [i] : [];
       return dropped(file, lines, i) ? [i] : [];
     });
     if (!hits.length) continue;

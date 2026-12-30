@@ -46,6 +46,8 @@ export interface DetectContext {
   owner?: string;
   /** Environment variables that the base branch already lists. */
   knownVariables?: string[];
+  /** What the base branch depends on, as "kind name". */
+  knownDependencies?: string[];
   /** Copyright holders in the licence file of the base branch. Their code is not borrowed. */
   holders?: string[];
   /** Files that nobody reads, such as vendored or minified ones. */
@@ -117,6 +119,8 @@ export interface Dealt {
 }
 
 export interface Row {
+  /** Answered although nobody asked: shown, and not counted. */
+  extra?: boolean;
   card: Card;
   answer?: string;
   findings: Finding[];
@@ -150,7 +154,7 @@ export interface LedgerPart {
   number: number;
   /** Its new files, which hold the answers. */
   entries: string[];
-  problems: { path: string; problem: "rewritten" | "secret" }[];
+  problems: { path: string; problem: "rewritten" | "secret"; restore?: string }[];
 }
 
 /** The parts of the webhook payload that the gate uses, checked. */
@@ -198,6 +202,8 @@ export interface Comment {
 export interface Api {
   raw(path: string, ref: string): Promise<string>;
   optional(path: string, ref: string): Promise<string | null>;
+  /** Every file at a commit, by its path. */
+  paths(ref: string): Promise<string[]>;
   /** Every text file in a folder at a commit, three levels deep. Empty when there is no such folder. */
   folder(path: string, ref: string): Promise<FileText[]>;
   changedFiles(number: number): Promise<number>;

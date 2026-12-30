@@ -13,7 +13,7 @@ import { repository } from "../support/repository.mjs";
 const MANIFEST = '{\n  "dependencies": {\n    "react": "^19.0.0"\n  }\n}\n';
 const WITH_DEP = '{\n  "dependencies": {\n    "date-fns": "^4.1.0",\n    "react": "^19.0.0"\n  }\n}\n';
 const ANSWERS =
-  "# Export\n\n### KU-14\nThat names never contain a comma.\n\n### KU-15\n`adds tax` would fail. I ran it.\n\n### KU-16\nNothing.\n";
+  "# Export\n\n### KU-14\nThat the names in our export never contain a comma.\n\n### KU-15\n`adds tax` would fail. I ran it.\n\n### KU-16\nNothing.\n";
 const NAMED = `${ANSWERS}\n### KU-01\nAdded \`date-fns\`. I did not check its licence.\n`;
 const ENTRY = "known-unknowns/41-export.md";
 const BY_HAND = ["--number", "41", "--base", "main"];
@@ -60,7 +60,7 @@ test("REQ-0010-06: the reports are a JUnit file and the text of the comment", ()
     const xml = repo.read("test-results/ku-cards.xml");
     assert.match(xml, /tests="4" failures="1" errors="0" skipped="0"/);
     assert.match(xml, /name="KU-01 What did you add that someone else maintains\?"><failure message="The diff adds/);
-    assert.match(xml, /<system-out>That names never contain a comma\.<\/system-out>/);
+    assert.match(xml, /<system-out>That the names in our export never contain a comma\.<\/system-out>/);
     assert.match(repo.read("test-results/ku-cards.md"), /## Known unknowns for this PR/);
   });
 });

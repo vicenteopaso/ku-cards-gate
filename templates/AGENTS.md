@@ -2,4 +2,4 @@
 
 ## Pull requests
 
-Before you write or change a pull request description, open `.github/ku-cards.md` and follow it.
+Before you open a pull request or push to one, open `.github/ku-cards.md` and follow it.

@@ -73,9 +73,11 @@ There is no answer yet.
 
 To answer, edit the description of this pull request and write under a heading such as `### KU-01`. The check then runs again.
 
-### For the reviewer to ask
+### A question you could ask the author
 
-**How did you check this, and can I repeat it?** <sub>KU-29</sub>
+**What must the next person know before changing this?** <sub>KU-32</sub>
+
+Optional and not checked. Ask it in your review if the answer would change your decision.
 
 <sub>This check sees that each question has an answer and that the answer names what the diff contains. It cannot see whether the answer is true. That part is for the reviewer. If the check itself is wrong, [tell its makers](https://github.com/vicenteopaso/ku-cards-gate/issues/new/choose). [KU Cards](https://github.com/vicenteopaso/ku-cards/tree/v0.1.0) 0.1.0 by Vicente Opaso, CC BY-NC 4.0.</sub>
 
@@ -176,7 +178,7 @@ The deck has 52 cards. A pull request sees few of them: these three every time, 
 The other 36 are never required unless you say so:
 
 - **KU-17 to KU-26** are for the author, when they fit. An answer is shown to the reviewer. No answer is fine.
-- **KU-27 to KU-39** are for the reviewer. The comment suggests one, picked to suit the diff.
+- **KU-27 to KU-39** are for the reviewer to ask the author. The comment suggests one, picked to suit the diff. Nothing checks whether it was asked or answered.
 - **KU-40 to KU-52** are for a release. They appear only when your settings say [what a release is](./docs/CONFIGURATION.md#questions-before-a-release).
 
 ## What counts as an answer
@@ -224,7 +226,7 @@ What nobody checked matters most months later, when something breaks. With `"led
 
 - **Everyone who can read the repository can read them,** in a public one the whole world. People write differently when they know that.
 - **Nobody rewrites them.** The check fails when a pull request changes, moves or deletes an older entry. A correction is a new entry.
-- **Nobody copies them.** An answer that is already in the ledger, word for word, does not count for the next pull request.
+- **Nobody copies them.** An answer of more than eight words that is already in the ledger, word for word, does not count for the next pull request.
 - **They stay on your default branch,** without another branch, a bot or permission to write.
 
 This repository keeps [its own ledger](./known-unknowns). [How to set it up](./docs/CONFIGURATION.md#keep-the-answers-for-good).

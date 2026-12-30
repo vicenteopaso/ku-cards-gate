@@ -113,17 +113,24 @@ const openBlocks = (open, { deck, images }) => {
 
 /** @param {Judgement} result */
 export const headline = ({ answered, open }) => {
-  const total = answered.length + open.length;
-  if (!total) return "No card applies to this pull request.";
-  if (!open.length) return total === 1 ? "The question is answered." : `All ${total} questions are answered.`;
-  return `${answered.length} of ${plural(total, "question")} answered. Still open: ${list(open.map((r) => `**${r.card.id}**`))}.`;
+  const asked = answered.filter((r) => !r.extra).length;
+  const extra = answered.length - asked;
+  const more = extra ? ` ${plural(extra, "more answer")} ${extra === 1 ? "was" : "were"} not asked for.` : "";
+  const total = asked + open.length;
+  if (!total) return `No card applies to this pull request.${more}`;
+  if (!open.length)
+    return `${total === 1 ? "The question is answered." : `All ${total} questions are answered.`}${more}`;
+  return `${asked} of ${plural(total, "question")} answered. Still open: ${list(open.map((r) => `**${r.card.id}**`))}.${more}`;
 };
 
 /** What the ledger cannot take, in one sentence. @param {LedgerPart["problems"][number]} p @param {Show} show */
-export const explainLedger = ({ path, problem }, show) =>
-  problem === "rewritten"
-    ? `${show(path, 120)} is already in the ledger and must stay as it is. To correct it, say so in a new entry.`
-    : `${show(path, 120)} holds what looks like a key or a password. Take it out before the merge, and replace that key: the branch has already shown it.`;
+export const explainLedger = ({ path, problem, restore }, show) => {
+  if (problem === "secret")
+    return `${show(path, 120)} holds what looks like a key or a password. Take it out before the merge, and replace that key: the branch has already shown it.`;
+  // a revert removes the entry that came with the change, and this is how to get it back
+  const back = restore ? ` To bring it back, run ${show(restore, 300)} and commit.` : "";
+  return `${show(path, 120)} is already in the ledger and must stay as it is, also when the change is reverted.${back} To correct it, say so in a new entry.`;
+};
 
 /** One line for the check itself. @param {LedgerPart["problems"][number]} p */
 export const ledgerMessage = (p) => `Ledger: ${explainLedger(p, plainText)}`;
@@ -161,7 +168,9 @@ const render = ({ deck, config, result, mode, notes = [], ledger }, chars) => {
   const parts = [MARKER, TITLE, headline(result)];
   for (const n of notes) parts.push(`**Note:** ${n}`);
   // answers with something in them first: that is what a reviewer came for
-  const order = [...answered].sort((a, b) => Number(Boolean(a.nothing)) - Number(Boolean(b.nothing)));
+  // and those nobody asked for last
+  const rank = (/** @type {Row} */ r) => (r.extra ? 2 : Number(Boolean(r.nothing)));
+  const order = [...answered].sort((a, b) => rank(a) - rank(b));
   const where = ledger && "in the ledger";
   parts.push(...order.map((row) => answeredBlock(row, { chars, where })));
   if (open.length) {
@@ -177,7 +186,11 @@ const render = ({ deck, config, result, mode, notes = [], ledger }, chars) => {
     parts.push(`Kept in the ledger: ${list(ledger.entries.map((path) => code(path, 120)))}.`);
   }
   if (suggestion) {
-    parts.push("### For the reviewer to ask", `**${inert(suggestion.question)}** <sub>${suggestion.id}</sub>`);
+    parts.push(
+      "### A question you could ask the author",
+      `**${inert(suggestion.question)}** <sub>${suggestion.id}</sub>`,
+      "Optional and not checked. Ask it in your review if the answer would change your decision.",
+    );
   }
   if (beforeRelease) {
     parts.push("### Before it ships", `**${inert(beforeRelease.question)}** <sub>${beforeRelease.id}</sub>`);

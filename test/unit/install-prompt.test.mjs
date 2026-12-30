@@ -41,7 +41,7 @@ test("REQ-0009-02: its settings are valid, and its own command says so", () => {
   const [settings] = block("json");
   const { ledger, shuffle } = parseConfig(settings, deck);
   assert.equal(ledger, "known-unknowns");
-  assert.deepEqual(shuffle, { fixed: "KU-14" });
+  assert.equal(shuffle, null); // with a ledger a shuffle costs a second push
 
   const dir = mkdtempSync(join(tmpdir(), "ku-prompt-"));
   try {

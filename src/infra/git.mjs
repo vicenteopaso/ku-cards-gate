@@ -193,6 +193,11 @@ export const createRepository = ({ forkSha, headSha }) => {
     optional,
     files,
 
+    async paths(ref) {
+      const out = await git(["ls-tree", "-r", "-z", "--name-only", ref]);
+      return out.toString("utf8").split("\0").filter(Boolean);
+    },
+
     async raw(path, ref) {
       const text = await optional(path, ref);
       if (text === null) throw new GitError(`${path} is not there`);

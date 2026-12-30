@@ -236,8 +236,13 @@ const termsFor = (kind, name) => {
 const isOwn = (name, owner) =>
   Boolean(owner) && [`@${owner}/`, `github.com/${owner}/`].some((p) => name.toLowerCase().startsWith(p.toLowerCase()));
 
-/** @type {Detector} */
-export const dependency = (files, ctx = {}) => {
+/** Is this a file that names dependencies? @param {string} path */
+export const isManifest = (path) =>
+  !/(^|\/)(fixtures?|testdata|__fixtures__|node_modules|vendor|third_party|dist)\//.test(path) &&
+  READERS.some(([, name]) => name.test(path));
+
+/** @param {ChangedFile[]} files @param {DetectContext} ctx */
+const readAll = (files, ctx) => {
   /** @type {(Found & { kind: string, path: string })[]} */
   const all = [];
   for (const file of files) {
@@ -246,10 +251,23 @@ export const dependency = (files, ctx = {}) => {
       if (name.test(file.path)) all.push(...reader(file, ctx).map((d) => ({ ...d, kind, path: file.path })));
     }
   }
-  const gone = new Set(all.filter((d) => d.type === "-").map((d) => `${d.kind} ${d.name.toLowerCase()}`));
+  return all;
+};
+
+/** @param {{ kind: string, name: string }} d */
+const keyOf = (d) => `${d.kind} ${d.name.toLowerCase()}`;
+
+/** What the given files already depend on, to leave it out of what a change adds. @param {ChangedFile[]} files */
+export const declaredIn = (files) => readAll(files, {}).map(keyOf);
+
+/** @type {Detector} */
+export const dependency = (files, ctx = {}) => {
+  const all = readAll(files, ctx);
+  const known = new Set(ctx.knownDependencies);
+  const gone = new Set(all.filter((d) => d.type === "-").map(keyOf));
   return unique(
     all
-      .filter((d) => d.type === "+" && !isOwn(d.name, ctx.owner) && !gone.has(`${d.kind} ${d.name.toLowerCase()}`))
+      .filter((d) => d.type === "+" && !isOwn(d.name, ctx.owner) && !gone.has(keyOf(d)) && !known.has(keyOf(d)))
       .map(({ kind, name, path, line }) => ({
         does: "adds",
         name,
