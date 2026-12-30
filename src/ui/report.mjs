@@ -35,7 +35,8 @@ export const renderLog = ({ judged }, { mode, said }) => {
     );
   }
   for (const p of ledger?.problems ?? []) parts.push(`Ledger: ${explainLedger(p, plainText)}`);
-  if (result.suggestion) parts.push(`For the reviewer to ask:\n  ${asked(result.suggestion)}`);
+  if (result.suggestion)
+    parts.push(`A question you could ask the author (optional, not checked):\n  ${asked(result.suggestion)}`);
   if (result.beforeRelease) parts.push(`Before it ships:\n  ${asked(result.beforeRelease)}`);
   parts.push(`${HONEST}\nIf the check itself is wrong, tell its makers: ${REPORT_URL}`);
   return `${logText(parts.join("\n\n"))}\n`;

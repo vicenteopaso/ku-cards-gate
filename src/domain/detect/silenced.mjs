@@ -71,15 +71,41 @@ const forgiven = (file) => {
   });
 };
 
+/** A call of a test whose title is not on this line. */
+const OPENS_TEST = /\b(?:x|f)?(?:it|test|specify)(?:\.\w+)*\s*[(`]/;
+const WRAPPED_LINES = 8;
+
+/**
+ * The line, joined with those that follow it on the same side of the diff, since a
+ * formatter puts a long title on a line of its own.
+ *
+ * @param {ChangedFile} file @param {number} index @param {string} types
+ */
+const unwrapped = (file, index, types) => {
+  const side = types.includes("+") ? "+ " : "- ";
+  const next = [];
+  for (const l of file.lines.slice(index + 1, index + WRAPPED_LINES)) {
+    if (l.type === "@" || OPENS_TEST.test(l.text)) break;
+    if (side.includes(l.type)) next.push(l.text.trim());
+  }
+  return [file.lines[index].text, ...next].join(" ");
+};
+
 /** Names of the tests declared on lines of the given types. @param {ChangedFile} file @param {string} types */
 const declared = (file, types) => {
   /** @type {{ name: string, line: number }[]} */
   const names = [];
   let annotated = 0;
-  for (const l of file.lines) {
+  for (const [index, l] of file.lines.entries()) {
     if (!types.includes(l.type) || isComment(l.text, file.ext)) continue;
     for (const [ext, pattern, group] of DECLARED) {
-      const m = ext.test(file.ext) ? pattern.exec(l.text) : null;
+      if (!ext.test(file.ext)) continue;
+      let m = pattern.exec(l.text);
+      if (!m && ext === JS && OPENS_TEST.test(l.text)) {
+        const joined = pattern.exec(unwrapped(file, index, types));
+        // the call has to start here, not on one of the lines that follow
+        if (joined && joined.index < l.text.length) m = joined;
+      }
       if (m) names.push({ name: m[group], line: l.n });
     }
     if (ANNOTATED.test(file.ext)) {
@@ -114,6 +140,28 @@ const testAt = (file, index) => {
 
 /** @param {ChangedFile} file @returns {(l: Line) => boolean} */
 const isCheck = (file) => (l) => ASSERTION.test(l.text) && !isComment(l.text, file.ext);
+
+/** @param {string} name */
+const words = (name) =>
+  new Set(
+    name
+      .toLowerCase()
+      .split(/[^\p{L}\p{N}]+/u)
+      .filter(Boolean),
+  );
+
+/** The largest share of words that a name has in common with one of the others. @param {string} name @param {{ name: string }[]} others */
+const likeness = (name, others) => {
+  const own = words(name);
+  return Math.max(
+    0,
+    ...others.map((other) => {
+      const theirs = words(other.name);
+      const shared = [...own].filter((w) => theirs.has(w)).length;
+      return shared / (own.size + theirs.size - shared || 1);
+    }),
+  );
+};
 
 /** A place in the file where checks were removed and none can be seen any more. @param {ChangedFile} file @param {Set<string>} keptChecks */
 const lostItsChecks = (file, keptChecks) => {
@@ -176,7 +224,9 @@ export const silenced = (files) => {
     }
     // as many new tests as lost ones reads as a rename, not as a removal
     if (removed.length > fresh.length && !(fresh.length && file.added.some((l) => TABLE.test(l.text)))) {
-      for (const t of removed.slice(0, removed.length - fresh.length)) add(file, "removes", t.name);
+      // those that look least like a new test: the others were most likely renamed
+      const lost = [...removed].sort((a, b) => likeness(a.name, fresh) - likeness(b.name, fresh));
+      for (const t of lost.slice(0, removed.length - fresh.length)) add(file, "removes", t.name);
       continue;
     }
     if (!removed.length && lostItsChecks(file, keptChecks) && !found.some((f) => f.path === file.path)) {

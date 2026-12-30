@@ -20,3 +20,6 @@ sdd.schema.json
 .github/workflows/release-drafter.yml
 .github/workflows/security-audit.yml
 .github/workflows/sync-labels.yml
+
+# the files that other repositories copy must pass their formatters
+!templates/**/*.md

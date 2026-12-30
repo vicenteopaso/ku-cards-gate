@@ -26,7 +26,7 @@ Real output for two sample pull requests: [passing](../../examples/passing.md) a
 
 ## Accessibility
 
-- **Structure:** a level 2 heading, then level 3 for "Still open" and "For the reviewer to ask".
+- **Structure:** a level 2 heading, then level 3 for "Still open" and "A question you could ask the author".
 - **Pictures and links:** each picture is a link to its card and carries the text "Card KU-01".
 - **Without pictures or colour:** every question, reason and instruction is text.
 

@@ -80,7 +80,7 @@ Each pull request then brings its answers in a new file, such as `known-unknowns
 
 - Any name ending in `.md` will do. The number of the pull request in front keeps names apart.
 - A pull request cannot change, move or delete older entries. To correct one, add a new entry that says so. A pull request with nothing but entries is not asked any questions.
-- An old answer does not count again. If its words are already in the ledger, the question stays open and the comment names the older entry. Case and punctuation make no difference, and a bare "nothing" is fine. Folders inside the folder are compared too, two levels down.
+- An old answer does not count again. If it has more than eight words and they are already in the ledger, the question stays open and the comment names the older entry. Case and punctuation make no difference, and a bare "nothing" is fine. Folders inside the folder are compared too, two levels down.
 - When you revert a change, keep its entry.
 - An entry that holds a known kind of key or password fails the check. It does not catch every secret.
 - To take something out for good, such as a secret or personal data, use a label from `skip.labels`. The text stays in the history of git until you rewrite that too.
@@ -127,11 +127,11 @@ With `paths` the card is asked when a changed file matches. Without, it is asked
 
 Use `pull_request`. The `edited` type matters: without it, a new answer does not start a new check. Running an old job again uses the description from that time, so edit the description or push instead.
 
-**Merge queues.** A required check has to report in the queue as well. Add `merge_group:` to `on:` in the workflow. The gate has nothing to read there and reports success, because the answers were checked on the pull request.
+**Merge queues.** A required check has to report in the queue as well. Add `merge_group:` to `on:` in the workflow. The gate has nothing to read there and reports success, because the answers were checked on the pull request. Name the concurrency group `ku-cards-${{ github.event.pull_request.number || github.ref }}`, or the runs of the queue cancel each other.
 
 ## 4. The command, for every other pipeline
 
-GitLab, Jenkins, CircleCI, Azure DevOps, Bitbucket and others run `node src/cli.mjs` from a copy of this repository. It reads the clone it is started in with Git, and talks to no server. Ready-made setups are in [`templates/pipelines/`](../templates/pipelines). It needs Node.js 24, Git, the whole history, and the branch that the change goes into.
+GitLab, Jenkins, CircleCI, Azure DevOps, Bitbucket and others run `node src/cli.mjs` from a copy of this repository. It reads the clone it is started in with Git, and talks to no server. The ready-made jobs do clone this repository from github.com each time: pin them to a commit. Ready-made setups are in [`templates/pipelines/`](../templates/pipelines). It needs Node.js 24, Git, the whole history, and the branch that the change goes into.
 
 | Option | Default | Meaning |
 | --- | --- | --- |

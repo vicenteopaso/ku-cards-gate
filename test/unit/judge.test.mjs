@@ -28,7 +28,7 @@ test("REQ-0004-02: a full set of answers passes and shows the answers first", ()
   const g = gate([dep], `${ALWAYS}### KU-01\nAdded date-fns, licence not checked.`);
   assert.deepEqual(g.open, []);
   assert.match(g.comment, /All 4 questions are answered\./);
-  assert.ok(g.comment.indexOf("licence not checked") < g.comment.indexOf("For the reviewer to ask"));
+  assert.ok(g.comment.indexOf("licence not checked") < g.comment.indexOf("A question you could ask the author"));
   assert.ok(g.comment.indexOf("UTF-8") < g.comment.indexOf("> Nothing."), "answers with content come first");
 });
 
@@ -90,7 +90,9 @@ test("REQ-0003-05: an answer nobody asked for is shown, and a card that is only 
 const pick = (files, number, body = ALWAYS) => gate(files, body, null, number).suggestion;
 
 test("REQ-0003-06: without a rule that fits, the number of the pull request decides", () => {
-  const reviewer = deck.cards.filter((c) => c.kind === "reviewer").map((c) => c.id);
+  // the four that ask about a situation wait for their rule
+  const situational = ["KU-35", "KU-36", "KU-37", "KU-38"];
+  const reviewer = deck.cards.filter((c) => c.kind === "reviewer" && !situational.includes(c.id)).map((c) => c.id);
   assert.deepEqual(
     reviewer.map((_, n) => pick([], n).id),
     reviewer,

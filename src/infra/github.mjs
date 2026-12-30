@@ -110,6 +110,13 @@ export const createApi = ({ url, graphql = `${url}/graphql`, token, repo, fetch 
       }
     },
 
+    async paths(ref) {
+      const answer = await get(`/git/trees/${encodeURIComponent(ref)}?recursive=1`);
+      const tree = isObject(answer) && Array.isArray(answer.tree) ? answer.tree.filter(isObject) : null;
+      if (!tree) throw new ApiError("GitHub did not list the files", 0);
+      return tree.flatMap((e) => (e.type === "blob" && typeof e.path === "string" ? [e.path] : []));
+    },
+
     async folder(path, ref) {
       const [owner, name] = repo.split("/");
       const body = { query: FOLDER, variables: { owner, name, at: `${ref}:${path}` } };

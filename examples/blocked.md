@@ -45,8 +45,10 @@ There is no answer yet.
 
 To answer, edit the description of this pull request and write under a heading such as `### KU-01`. The check then runs again.
 
-### For the reviewer to ask
+### A question you could ask the author
 
-**How did you check this, and can I repeat it?** <sub>KU-29</sub>
+**What must the next person know before changing this?** <sub>KU-32</sub>
+
+Optional and not checked. Ask it in your review if the answer would change your decision.
 
 <sub>This check sees that each question has an answer and that the answer names what the diff contains. It cannot see whether the answer is true. That part is for the reviewer. If the check itself is wrong, [tell its makers](https://github.com/vicenteopaso/ku-cards-gate/issues/new/choose). [KU Cards](https://github.com/vicenteopaso/ku-cards/tree/v0.1.0) 0.1.0 by Vicente Opaso, CC BY-NC 4.0.</sub>

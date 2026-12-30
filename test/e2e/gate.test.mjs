@@ -13,7 +13,7 @@ const manifest = listed(
 );
 const source = listed("src/export.ts", '+export const toCsv = (rows) => rows.join("\\n");');
 const ALWAYS =
-  "### KU-14 What did you assume and never check?\nThat names never contain a comma.\n\n### KU-15\n`adds tax` would fail. I ran it.\n\n### KU-16\nNothing.\n";
+  "### KU-14 What did you assume and never check?\nThat the names in our export never contain a comma.\n\n### KU-15\n`adds tax` would fail. I ran it.\n\n### KU-16\nNothing.\n";
 const NAMED = `${ALWAYS}\n### KU-01\nAdded \`date-fns\`. I did not check its licence.\n`;
 
 const scene = async (options, { body, files = options.files, mode, event, ...run } = {}) => {
@@ -423,7 +423,7 @@ test("REQ-0008-07: entries that cannot be read, or too many of them, are never a
 
 test("REQ-0008-08: an answer copied from the ledger is not accepted", async () => {
   const path = "known-unknowns/41-export.md";
-  const old = "# Refunds\n\n### KU-14\nThat names never contain a comma.\n";
+  const old = "# Refunds\n\n### KU-14\nThat the names in our export never contain a comma.\n";
   const contents = { ...LEDGER, "b:known-unknowns/2027/7-refund.md": old, [`a:${path}`]: ALWAYS };
   const r = await scene({ files: [source, entry(path)], contents }, {});
   assert.equal(r.code, 1);

@@ -26,6 +26,9 @@ export const MUST_NAME = 5;
 /** What can contradict a bare "nothing", by the name of the card's file, which never changes. @type {Record<string, Detector>} */
 export const CONTRADICTS = { "unchecked-assumption": assumed, "unrequested-addition": unasked };
 
+/** An answer of up to this many words may be honest twice: "I did not check", "No test covers it". */
+export const SHORT_ANSWER = 8;
+
 /** Cards of these kinds need a sentence, unless the card itself accepts "nothing". */
 const NEEDS_A_SENTENCE = ["always", "custom"];
 
@@ -45,7 +48,8 @@ const judgeOne = (card, answer, findings, files, kept) => {
     const against = CONTRADICTS[slugOf(card)]?.(files) ?? [];
     return against.length ? { status: "contradicted", unnamed: against } : { status: "answered", nothing: true };
   }
-  const keptIn = kept.get(squash(answer));
+  const words = squash(answer);
+  const keptIn = words.split(" ").length > SHORT_ANSWER ? kept.get(words) : undefined;
   if (keptIn) return { status: "repeated", keptIn };
   const unnamed = findings.filter((f) => !mentions(answer, f));
   const named = findings.length - unnamed.length;
@@ -132,9 +136,13 @@ export const judge = ({
       (card.kind === "custom" && (!paths || touched));
     const answer = answers.get(card.id);
     if (!required) {
-      // an answer nobody asked for is still worth showing, unless it is an old one
-      if (answer && kindOfAnswer(answer, card) === "text")
-        rows.push({ card, answer, findings, ...judgeOne(card, answer, [], files, kept) });
+      // an answer nobody asked for is still worth showing, unless it is an old one. It never fails the check
+      if (
+        answer &&
+        kindOfAnswer(answer, card) === "text" &&
+        judgeOne(card, answer, [], files, kept).status === "answered"
+      )
+        rows.push({ card, answer, findings, status: "answered", extra: true });
       continue;
     }
     const dealt = asked.get(card);

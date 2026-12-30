@@ -106,6 +106,11 @@ export const fakeGitHub = async ({
       return send(200, { data: { repository: { object: folderOf(JSON.parse(text), contents) } } });
     if (path === "/repos/acme/shop/pulls/41") return send(200, { number: 41, changed_files: changed });
     if (path === "/repos/acme/shop/pulls/41/files") return send(200, slice(files.slice(0, 3000)));
+    if (path.startsWith("/repos/acme/shop/git/trees/")) {
+      const ref = path.slice("/repos/acme/shop/git/trees/".length)[0];
+      const tree = Object.keys(contents).filter((key) => key.startsWith(`${ref}:`));
+      return send(200, { tree: tree.map((key) => ({ type: "blob", path: key.slice(2) })) });
+    }
     if (path.startsWith("/repos/acme/shop/contents/")) {
       const file = decodeURIComponent(path.slice("/repos/acme/shop/contents/".length));
       const found = contents[`${url.searchParams.get("ref")[0]}:${file}`];

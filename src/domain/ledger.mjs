@@ -46,14 +46,27 @@ export const readLedger = (listed, folder) => {
   return found;
 };
 
+/** Names that a shell reads as they stand. Anything else gets no command to paste. */
+const PLAIN = /^[A-Za-z0-9_][\w./-]*$/;
+
+/** @param {string} path @param {string} base */
+const restoreWith = (path, base) =>
+  PLAIN.test(path) && PLAIN.test(base)
+    ? { restore: `git fetch origin ${base} && git checkout origin/${base} -- ${path}` }
+    : {};
+
 /**
  * Why the ledger cannot take these changes, in words for the check and the comment.
  *
- * @param {string[]} rewritten @param {FileText[]} entries
- * @returns {{ path: string, problem: "rewritten" | "secret" }[]}
+ * @param {string[]} rewritten @param {FileText[]} entries @param {string} [base] the branch the change goes into
+ * @returns {{ path: string, problem: "rewritten" | "secret", restore?: string }[]}
  */
-export const ledgerProblems = (rewritten, entries) => [
-  ...rewritten.map((path) => ({ path, problem: /** @type {const} */ ("rewritten") })),
+export const ledgerProblems = (rewritten, entries, base = "") => [
+  ...rewritten.map((path) => ({
+    path,
+    problem: /** @type {const} */ ("rewritten"),
+    ...restoreWith(path, base),
+  })),
   ...entries.filter((e) => hasSecret(e.text)).map(({ path }) => ({ path, problem: /** @type {const} */ ("secret") })),
 ];
 

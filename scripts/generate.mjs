@@ -67,6 +67,14 @@ Into the ledger, and not into the description, which this check cannot see:
 - Add a file to the folder \`known-unknowns\`, or to the one that \`"ledger"\` names in \`.ku-cards.json\`.`,
 };
 
+/** A table with its columns padded, as formatters write it: other repositories check the copy. */
+const aligned = (rows) => {
+  const widths = rows[0].map((_, i) => Math.max(3, ...rows.map((row) => [...row[i]].length)));
+  const line = (cells) => `| ${cells.join(" | ")} |`;
+  const pad = (row) => line(row.map((cell, i) => cell + " ".repeat(widths[i] - [...cell].length)));
+  return [pad(rows[0]), line(widths.map((w) => "-".repeat(w))), ...rows.slice(1).map(pad)].join("\n");
+};
+
 export const instructions = (deck, place = ON_GITHUB) => {
   const of = (kind) => deck.cards.filter((c) => c.kind === kind);
   const example = deck.cards.find((c) => c.trigger === "dependency");
@@ -90,11 +98,10 @@ Some repositories shuffle these: see whether \`${place.settings}\` has \`"shuffl
 
 ## Answer these when the diff does it
 
-| Card | When the diff | Question | Name this in the answer |
-| --- | --- | --- | --- |
-${of("triggered")
-  .map((c) => `| **${c.id}** | ${TRIGGERS[c.trigger][0]} | ${c.question} | ${TRIGGERS[c.trigger][1]} |`)
-  .join("\n")}
+${aligned([
+  ["Card", "When the diff", "Question", "Name this in the answer"],
+  ...of("triggered").map((c) => [`**${c.id}**`, TRIGGERS[c.trigger][0], c.question, TRIGGERS[c.trigger][1]]),
+])}
 
 If the diff contains several, name each one. From six on, five are enough.
 
@@ -141,7 +148,7 @@ Each file here belongs to one change. It holds the answers that its author gave 
 
 - **Looking into a problem?** Find the change with \`git blame\`, then read its file here. The cause may be written down already.
 - **Adding a change?** Add one file, named after the pull request or the change. Write what you did not check, not that everything is fine. Leave out keys, passwords and personal data.
-- **Same answer as last time?** Write it anew, for this change. A check refuses words that are already here.
+- **Same answer as last time?** Write it anew, for this change. A check refuses a sentence of more than eight words that is already here.
 - **Found a mistake in an old entry?** Leave it as it is and say so in a new one. A check refuses changes to older entries.
 
 An answer is what its author knew that day. Nobody has confirmed that it is true.

@@ -8,6 +8,24 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - The logo of KU Cards at the top of the README.
 
+### Changed
+
+The first installation in another repository showed these.
+
+- The comment says who asks whom: "A question you could ask the author", optional and not checked, in place of "For the reviewer to ask".
+- A ledger answer is refused as repeated only when it has more than eight words, so "I did not check" can be true twice.
+- An answer that nobody asked for never fails the check, and the headline counts it apart from the questions.
+- KU-13 takes a copyright line only with a sign or a year. KU-04 follows a test title that moved to the next line, and names the test that was deleted rather than the renamed one. KU-10 leaves alone a command that already ignored its failure.
+- KU-01 does not ask about a package that another manifest on the base branch already has.
+- The reviewer's question no longer falls back on a card about a situation that the change is not in.
+- A deleted or changed ledger entry comes with the command that brings it back.
+- The install prompt: three choices for whose pull requests, no shuffle by default, no ledger by default when nobody can be asked about a public repository, documentation-only CI filters, `AGENTS.md` and `CLAUDE.md` created when missing, and what a required check would stop.
+
+### Fixed
+
+- In a merge queue the runs of the workflow no longer cancel each other.
+- The Markdown that other repositories copy passes Prettier.
+
 ## [0.1.0]
 
 ### Added
