@@ -58,7 +58,7 @@ Clone the release into a temporary folder outside this repository:
 
 ```bash
 gate="$(mktemp -d)/gate"
-git clone --quiet --depth 1 --branch v0.1.0 https://github.com/vicenteopaso/ku-cards-gate "$gate"
+git clone --quiet --depth 1 --branch v0.2.0 https://github.com/vicenteopaso/ku-cards-gate "$gate"
 git -C "$gate" rev-parse HEAD
 echo "$gate"
 ```
@@ -73,9 +73,9 @@ Create a branch such as `add-ku-cards`.
 
 Copy `$gate/templates/.github/workflows/ku-cards.yml` to `.github/workflows/ku-cards.yml`, then change only this:
 
-- Pin the action to the commit, and keep the version beside it: `uses: vicenteopaso/ku-cards-gate@<the commit> # v0.1.0`. A tag can move, a commit cannot.
+- Pin the action to the commit, and keep the version beside it: `uses: vicenteopaso/ku-cards-gate@<the commit> # v0.2.0`. A tag can move, a commit cannot.
 - Set `mode` to `advise` or `block`, as I chose.
-- If there is a merge queue, add `merge_group:` under `on:`. Otherwise a required check would wait there forever. Then make the concurrency group `ku-cards-${{ github.event.pull_request.number || github.ref }}`, or the runs of the queue cancel each other.
+- If there is a merge queue, add `merge_group:` under `on:`. Otherwise a required check would wait there forever.
 
 Keep both permissions as they are, and add no others: `contents: read` for the settings, and `pull-requests: write` for the comment. It needs no checkout and no secret.
 
@@ -83,7 +83,7 @@ Keep both permissions as they are, and add no others: `contents: read` for the s
 
 Add the job from `$gate/templates/pipelines/gitlab-ci.yml` to `.gitlab-ci.yml`, or create that file. Then:
 
-- Set `KU_CARDS_GATE` to the commit from step 3, with `# v0.1.0` beside it, and `--mode` to `advise` or `block`.
+- Set `KU_CARDS_GATE` to the commit from step 3, with `# v0.2.0` beside it, and `--mode` to `advise` or `block`.
 - If the file has its own `stages`, give the job one of them.
 - This job starts a merge request pipeline. If the other jobs run only in branch pipelines, GitLab may look at this small pipeline alone when it decides whether to merge, and a failed test would no longer stop it. Tell me, and suggest the `include` from the comment in the template. It changes when all jobs run, so add it only if I say yes.
 
@@ -99,7 +99,7 @@ Write `.github/ku-cards.json` with what I chose. Outside GitHub the file is `.ku
 
 ```json
 {
-  "$schema": "https://raw.githubusercontent.com/vicenteopaso/ku-cards-gate/v0.1.0/schema/ku-cards.schema.json",
+  "$schema": "https://raw.githubusercontent.com/vicenteopaso/ku-cards-gate/v0.2.0/schema/ku-cards.schema.json",
   "ledger": true
 }
 ```
@@ -114,7 +114,7 @@ Every setting is explained in `$gate/docs/CONFIGURATION.md`. Do not add one that
 
 ## 6. Tell people and agents how to answer
 
-If the ledger is not in `known-unknowns/`, write its folder wherever the files you copy name `known-unknowns`, also in the command of the README. That is a change you may make to them.
+If the ledger is not in `known-unknowns/`, write its folder wherever the files you copy name `known-unknowns`. That is a change you may make to them.
 
 - Copy `$gate/templates/.github/ku-cards.md` to `.github/ku-cards.md`. It says which questions to answer, when and how. Outside GitHub, copy `$gate/templates/pipelines/ku-cards.md` to `.ku-cards.md` instead, and use that name in the lines below.
 - With the ledger, copy `$gate/templates/known-unknowns/README.md` to `known-unknowns/README.md`.

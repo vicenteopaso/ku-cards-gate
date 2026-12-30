@@ -14,7 +14,7 @@ ku-cards:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
   variables:
     GIT_DEPTH: "0" # the whole history
-    KU_CARDS_GATE: v0.1.0 # replace it with the commit of the release, a tag can move
+    KU_CARDS_GATE: v0.2.0 # replace it with the commit of the release, a tag can move
   script:
     - base="$CI_MERGE_REQUEST_TARGET_BRANCH_NAME"
     - git fetch --quiet origin "+refs/heads/$base:refs/remotes/origin/$base"
