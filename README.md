@@ -114,7 +114,7 @@ The check itself fails with one line for each open card, such as `KU-01 New depe
      ku-cards:
        runs-on: ubuntu-latest
        steps:
-         - uses: vicenteopaso/ku-cards-gate@v0.1.0 # better: pin the commit of the release
+         - uses: vicenteopaso/ku-cards-gate@v0.2.0 # better: pin the commit of the release
    ```
 
 2. Copy [`templates/.github/ku-cards.md`](./templates/.github/ku-cards.md). It tells agents and people which cards to answer and how.

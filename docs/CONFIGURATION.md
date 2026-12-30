@@ -24,7 +24,7 @@ Optional. It is read **from the base branch**, so changes count after they are m
 For help in your editor, add this line. The schema is [in this repository](../schema/ku-cards.schema.json).
 
 ```text
-"$schema": "https://raw.githubusercontent.com/vicenteopaso/ku-cards-gate/v0.1.0/schema/ku-cards.schema.json"
+"$schema": "https://raw.githubusercontent.com/vicenteopaso/ku-cards-gate/v0.2.0/schema/ku-cards.schema.json"
 ```
 
 | Setting | Default | Meaning |
