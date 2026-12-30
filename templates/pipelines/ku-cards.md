@@ -2,7 +2,7 @@
 
 <!-- Written by scripts/generate.mjs in ku-cards-gate. The questions are from KU Cards 0.1.0 by Vicente Opaso, CC BY-NC 4.0 with an additional permission: https://github.com/vicenteopaso/ku-cards -->
 
-KU Cards (short for Known Unknowns Cards) are questions about what the author of a change does not know. Answer them in a new file in `known-unknowns/`, in every pull or merge request you open or update. A check reads the answers next to the diff, and the reviewer reads them first.
+KU Cards (short for Known Unknowns Cards) are questions about what the author of a change does not know. Answer them in a new file in the ledger, the folder `known-unknowns/` unless the settings name another, in every pull or merge request you open or update. A check reads the answers next to the diff, and the reviewer reads them first.
 
 ## Answer these every time
 
