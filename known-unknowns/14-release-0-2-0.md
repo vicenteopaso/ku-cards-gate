@@ -11,3 +11,7 @@ The version sync check and `REQ-0009-01`, which fails when the install prompt na
 ### KU-16 What did you add that nobody asked for?
 
 Two sentences left the install prompt: what they told an agent to change by hand is already right in the files of this release.
+
+### KU-24 What does this make slower, larger or harder?
+
+Nothing in how the gate runs: the change is version numbers and two sentences of the install prompt. It makes one thing harder until the release is published: the prompt and the templates on the default branch name a tag that does not exist yet.
