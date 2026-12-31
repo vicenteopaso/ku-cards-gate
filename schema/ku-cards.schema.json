@@ -48,7 +48,7 @@
       }
     },
     "ignore": {
-      "description": "Paths the gate does not look at. Supports **, * and ?.",
+      "description": "Paths the gate does not look at. Supports **, * and ?. They start at the root of the repository, without ./ or / in front. A whole folder is docs/**.",
       "$ref": "#/$defs/texts"
     },
     "only": {

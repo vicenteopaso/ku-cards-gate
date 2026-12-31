@@ -40,7 +40,17 @@ For help in your editor, add this line. The schema is [in this repository](../sc
 | `images` | `true` | Pictures of the open cards in the comment, three at most. |
 | `custom` | `[]` | Cards of your own, see below. |
 
-Path patterns know `**`, `*` and `?`. A pattern without a slash, such as `*.md`, matches the file name in any folder.
+Path patterns know `**`, `*` and `?`. A pattern without a slash, such as `*.md`, matches the file name in any folder. One with a slash starts at the root of the repository.
+
+These would never match, so the gate refuses them and says what to write:
+
+| Instead of | Write |
+| --- | --- |
+| `docs/`, `./docs/**`, `/docs/**` | `docs/**` |
+| `*.{png,svg}` | `*.png` and `*.svg` |
+| `!src/**` | only what you want to match: there are no exceptions |
+
+A setting that is in the file twice is refused too, because only the last one would count.
 
 ### Only pull requests by agents
 

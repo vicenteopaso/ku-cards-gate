@@ -2,6 +2,7 @@
 // A mistake in it stops the gate with a clear message: a setting that is silently
 // ignored would look like a gate that works.
 
+import { insteadOf } from "./diff.mjs";
 import { isObject } from "./event.mjs";
 import { FOLDER } from "./ledger.mjs";
 import { FIXED } from "./shuffle.mjs";
@@ -52,6 +53,16 @@ const texts = (v, what, otherwise) => {
   return isTexts(v) ? v : fail(`${what} must be a list of texts`);
 };
 
+/** @param {unknown} v @param {string} what @param {"file" | "branch"} [names] what the patterns are for @returns {string[]} */
+const patterns = (v, what, names = "file") => {
+  const globs = texts(v, what, []);
+  for (const glob of globs) {
+    const instead = insteadOf(glob);
+    if (instead) fail(`"${glob}" in ${what} matches no ${names}. Write ${instead}`);
+  }
+  return globs;
+};
+
 /** @param {unknown} v @param {string} what @param {boolean} otherwise @returns {boolean} */
 const yesOrNo = (v, what, otherwise) => {
   if (v === undefined) return otherwise;
@@ -92,10 +103,38 @@ const custom = (value, deck) => {
       title: shortText(title, `${where}.title`),
       question: shortText(question, `${where}.question`),
       kind: "custom",
-      ...(paths === undefined ? {} : { paths: texts(paths, `${where}.paths`, []) }),
+      ...(paths === undefined ? {} : { paths: patterns(paths, `${where}.paths`) }),
       ...(yesOrNo(nothing, `${where}.nothing`, false) ? { nothing: "accepted" } : {}),
     };
   });
+};
+
+/** @param {string} where @param {string} name */
+const twice = (where, name) =>
+  `${where} has "${name}" twice, and the first would be lost. Write one "${name}" with all of it`;
+
+/**
+ * Of two settings with the same name, JSON.parse keeps the last one and says nothing.
+ *
+ * @param {string} text valid JSON
+ */
+const refuseTwice = (text) => {
+  /** @type {{ where: string, names: Set<string> | null, name: string, at: number }[]} the objects and lists around a place */
+  const around = [];
+  for (const [token, colon] of text.matchAll(/"(?:[^"\\]|\\.)*"(\s*:)?|[{}[\],]/g)) {
+    const inside = around.at(-1);
+    if (token === "{" || token === "[") {
+      const { where = "", names, name = "", at = 0 } = inside ?? {};
+      const here = names ? [where, name].filter(Boolean).join(".") : inside ? `${where}[${at}]` : "";
+      around.push({ where: here, names: token === "{" ? new Set() : null, name: "", at: 0 });
+    } else if (token === "}" || token === "]") around.pop();
+    else if (token === "," && inside) inside.at += 1;
+    else if (colon && inside?.names) {
+      inside.name = JSON.parse(token.slice(0, -colon.length));
+      if (inside.names.has(inside.name)) fail(twice(inside.where || "the file", inside.name));
+      inside.names.add(inside.name);
+    }
+  }
 };
 
 /** @param {unknown} value @param {Deck} deck */
@@ -109,6 +148,7 @@ const cardSettings = (value, deck) => {
       ids.get(name.toUpperCase()) ?? fail(`cards has "${name}", which is not a card in ${deck.name} ${deck.version}`);
     if (setting !== "on" && setting !== "off" && setting !== "required")
       return fail(`cards.${name} must be "on", "off" or "required"`);
+    if (settings[id]) fail(twice("cards", name));
     settings[id] = setting;
   }
   return settings;
@@ -119,7 +159,7 @@ const releaseSettings = (value, deck) => {
   if (value === undefined) return DEFAULTS.release;
   const { branches, labels, cards } = onlyKeys(value, ["branches", "labels", "cards"], "release");
   const settings = {
-    branches: texts(branches, "release.branches", []),
+    branches: patterns(branches, "release.branches", "branch"),
     labels: texts(labels, "release.labels", []),
     cards: texts(cards, "release.cards", []).map((name) => {
       const card = deck.cards.find((c) => c.id.toUpperCase() === name.toUpperCase());
@@ -173,12 +213,13 @@ export const parseConfig = (text, deck) => {
   } catch {
     return fail("it is not valid JSON");
   }
+  refuseTwice(text);
   const value = onlyKeys(parsed, ["$schema", ...Object.keys(DEFAULTS)], "the file");
   const cards = cardSettings(value.cards ?? {}, deck);
   return {
     cards,
     custom: custom(value.custom, deck),
-    ignore: texts(value.ignore, "ignore", DEFAULTS.ignore),
+    ignore: patterns(value.ignore, "ignore"),
     only: filter(value.only, "only", DEFAULTS.only),
     skip: filter(value.skip, "skip", DEFAULTS.skip),
     images: yesOrNo(value.images, "images", DEFAULTS.images),
