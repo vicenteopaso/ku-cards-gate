@@ -4,6 +4,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+Two of these fixes can turn a green check red: the footer and the settings. **Before you upgrade, correct the settings on your default branch.** Until they are right, every pull request says "Not checked", also the one that corrects them.
+
+### Fixed
+
+- A footer below the last answer no longer counts as that answer: a line that starts with 🤖, `Co-Authored-By`, `Signed-off-by`, a horizontal rule, or `Closes #12`. An empty last answer passed when one of these followed it.
+- Settings that can never have an effect are refused, with what to write instead: patterns such as `docs/`, `./docs/**`, `/docs/**`, `!src/**` and `*.{png,svg}`, and a setting that is in the file twice, of which only the last one counted.
+- An open pull request gets the settings, the ledger and the manifests that its base branch has now, not those from the day it was opened.
+- A file without a patch is compared with the commit where the change began. KU-09 reported an export as deleted when the base branch had gained it since.
+- KU-08 leaves a job alone that waits for more jobs than before. It names only the jobs that are gone from `needs`.
+
 ## [0.2.0]
 
 ### Added
