@@ -68,11 +68,22 @@ Added `date-fns` for time zone maths. One maintainer team, last release two mont
 - "TODO", "n/a" and text inside HTML comments do not count.
 - When you push more commits, read your answers again and correct them.
 
+## Read your answers again
+
+An answer may uncover something to do: a case that nobody tried, a test that is missing, a change that belongs elsewhere. Do not leave it at that. Before you open or update the pull request, read each answer again. When one calls for action, do one of these:
+
+1. Change it in this pull request, and correct the answer.
+2. Open an issue, and link it below the answer, such as `Follow-up: #58`.
+3. Say below the answer why it can stay, such as `Follow-up: none, the button is hidden until it works.`
+
+Not yours to decide? Write `Follow-up: open` and who decides. Then it stays at the top until somebody has.
+
+The check points to answers that call for action, but it finds only some of them. Read its comment also when the check passes.
+
 ## When the repository keeps a ledger
 
-See whether `.github/ku-cards.json` has `"ledger"`. If it does, the answers go into a new file and not into the description:
+See whether `.github/ku-cards.json` has `"ledger"`. If it does, your answers stay in the repository: after the merge they are saved as a file in the folder that the setting names, `known-unknowns` for `true`. Write them in the description all the same, and add no file yourself.
 
-- Add a file to the folder that the setting names, `known-unknowns` for `true`. Call it something like `known-unknowns/41-order-export.md`. Start with a heading that says what the change does, then write the answers as above.
-- The file is merged with the change and stays in the repository. Everyone who can read the code can read it, for years. Leave out keys, passwords and personal data.
+- Everyone who can read the code can read it, for years. Leave out keys, passwords and personal data.
 - Never copy an answer from an older entry. The check compares them and refuses the same words.
-- Never change, move or delete an entry that is already there. If one turns out to be wrong, say so in yours.
+- Never change, move or delete an entry that is already there. If one turns out to be wrong, say so in an answer of yours.

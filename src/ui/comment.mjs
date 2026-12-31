@@ -1,5 +1,6 @@
 // The comment, the same text for the job summary, and the message of a failing check.
 
+import { splitFollowUp } from "../domain/followup.mjs";
 import { MUST_NAME } from "../domain/judge.mjs";
 import { code, inert, oneLine, quote, REPORT_URL } from "../domain/text.mjs";
 
@@ -12,7 +13,7 @@ import { code, inert, oneLine, quote, REPORT_URL } from "../domain/text.mjs";
 /** @typedef {import("../../types/index.d.ts").Mode} Mode */
 /** @typedef {import("../../types/index.d.ts").Place} Place */
 /** @typedef {import("../../types/index.d.ts").Row} Row */
-/** @typedef {{ deck: Deck, config: Config, result: Judgement, mode: Mode, notes?: string[], ledger?: LedgerPart, place?: Place }} CommentInput */
+/** @typedef {{ deck: Deck, config: Config, result: Judgement, mode: Mode, notes?: string[], ledger?: LedgerPart, place?: Place, waits?: Row[] }} CommentInput */
 /** @typedef {(text: string, max?: number) => string} Show prints one name, as code or as plain text */
 
 export const MARKER = "<!-- ku-cards-gate -->";
@@ -94,7 +95,9 @@ const answeredBlock = ({ card, answer, findings, nothing, unfit }, { chars, wher
         .map((f) => code(f.name))
         .join(", ")}${findings.length > MAX_NAMES ? ` and ${findings.length - MAX_NAMES} more` : ""}`
     : "";
-  return `**${inert(card.question)}** <sub>${card.id}${seen}</sub>\n${nothing ? `> ${unfit ? "Does not apply" : "Nothing"}.` : quote(answer ?? "", { chars, where })}`;
+  // "Nothing" with a follow-up is more than nothing
+  const plain = nothing && splitFollowUp(answer ?? "").followUp === null;
+  return `**${inert(card.question)}** <sub>${card.id}${seen}</sub>\n${plain ? `> ${unfit ? "Does not apply" : "Nothing"}.` : quote(answer ?? "", { chars, where })}`;
 };
 
 /** @param {Row} row */
@@ -113,16 +116,43 @@ const openBlocks = (open, { deck, images }) => {
 };
 
 /** @param {Judgement} result */
-export const headline = ({ answered, open }) => {
+export const headline = ({ answered, open, followUps }) => {
   const asked = answered.filter((r) => !r.extra).length;
   const extra = answered.length - asked;
-  const more = extra ? ` ${plural(extra, "more answer")} ${extra === 1 ? "was" : "were"} not asked for.` : "";
+  const calls = followUps.length;
+  const more = [
+    extra ? ` ${plural(extra, "more answer")} ${extra === 1 ? "was" : "were"} not asked for.` : "",
+    calls ? ` **${plural(calls, "answer")} ${calls === 1 ? "calls" : "call"} for action.**` : "",
+  ].join("");
   const total = asked + open.length;
   if (!total) return `No card applies to this pull request.${more}`;
   if (!open.length)
     return `${total === 1 ? "The question is answered." : `All ${total} questions are answered.`}${more}`;
   return `${asked} of ${plural(total, "question")} answered. Still open: ${list(open.map((r) => `**${r.card.id}**`))}.${more}`;
 };
+
+export const FOLLOW_UPS = "Call for action";
+
+/** What an author can do about an answer that calls for action. The text for authors says the same. */
+export const WAYS = `1. Change it in this pull request, and correct the answer.
+2. Open an issue, and link it below the answer, such as \`Follow-up: #58\`.
+3. Say below the answer why it can stay, such as \`Follow-up: none, the button is hidden until it works.\`
+
+Not yours to decide? Write \`Follow-up: open\` and who decides. Then it stays at the top until somebody has.`;
+
+/** What the gate saw in one answer. @param {Row} row @param {Show} show @param {boolean} isAwaited does the check wait for the others? */
+export const whatCalls = ({ card, calls, extra }, show, isAwaited) =>
+  `**${card.id}**: ${list((calls ?? []).map((words) => show(words, 120)))}${isAwaited && extra ? " (nobody asked for this answer, so the check does not wait for it)" : ""}`;
+
+/** What to do with answers that call for action. @param {boolean} isAwaited does the check wait for it? */
+export const waysToFollowUp = (isAwaited) => [
+  `The words above say that something was not tried, is missing or is left to do, and nothing says what happens with it. ${isAwaited ? "The check fails until each one is dealt with." : "The check does not wait for this, so please look at it before the merge."} For each one, do one of these:`,
+  WAYS,
+];
+
+/** One line for the check itself. @param {Row} row */
+export const followUpMessage = ({ card, calls }) =>
+  `${card.id} ${oneLine(card.title)}: The answer calls for action (${list((calls ?? []).map((words) => `"${oneLine(words, 120)}"`))}), and nothing says what happens with it. Change it in this pull request, open an issue and link it, or say why it can stay: "Follow-up: none, ..."`;
 
 /** What the ledger cannot take, in one sentence. @param {LedgerPart["problems"][number]} p @param {Show} show */
 export const explainLedger = ({ path, problem, restore }, show) => {
@@ -191,9 +221,15 @@ export const renderComment = (input) => {
 };
 
 /** @param {CommentInput} input @param {number} chars */
-const render = ({ deck, config, result, mode, notes = [], ledger, place = "description" }, chars) => {
-  const { answered, open, suggestion, beforeRelease } = result;
+const render = ({ deck, config, result, mode, notes = [], ledger, place = "description", waits = [] }, chars) => {
+  const { answered, open, followUps, suggestion, beforeRelease } = result;
   const parts = [MARKER, TITLE, headline(result)];
+  if (followUps.length) {
+    const isAwaited = waits.length > 0 && mode === "block";
+    parts.push(`### ${FOLLOW_UPS}`, followUps.map((row) => `- ${whatCalls(row, code, isAwaited)}`).join("\n"));
+    parts.push(...waysToFollowUp(isAwaited));
+    if (answered.length) parts.push("### The answers");
+  }
   for (const n of notes) parts.push(`**Note:** ${n}`);
   // answers with something in them first: that is what a reviewer came for
   // and those nobody asked for last

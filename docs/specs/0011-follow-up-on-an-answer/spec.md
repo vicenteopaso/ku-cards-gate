@@ -40,14 +40,14 @@ An answer can call for a change, a fix or an improvement. The gate shows it and 
 
 ## 4. Requirements
 
-- REQ-0011-01 (proposed): The gate MUST treat an answer as one that calls for action when its words say that something was not tried, is missing, or is left to do, or when it has the line `Follow-up: open`. The words are a fixed list in [Detection](../../DETECTION.md). Words inside code do not count.
-- REQ-0011-02 (proposed): An answer that does not call for action MUST NOT need a follow-up.
-- REQ-0011-03 (proposed): An answer that calls for action is dealt with when it has the number of an issue or a link to one, or a line that starts with `Follow-up:` and says what was done or why nothing is. One word such as `none` or `later` says too little, and a line that starts with `open` stays open until somebody has decided. The number of the pull request itself MUST NOT count.
-- REQ-0011-04 (proposed): What is not dealt with MUST be the first thing in the comment after the headline, before the answers. The headline MUST say how many there are. For each such answer the comment MUST show the number of the card, the words that the gate found, and the three ways to deal with it: change it in this pull request, open an issue and link it, or say why it can stay.
-- REQ-0011-05 (proposed): The setting `followUps` MUST accept `"show"` and `"block"`, and `"show"` is the default. With `"show"` the result MUST NOT change, and the check MUST print a warning for each such answer. With `"block"` the check MUST fail until each of them is dealt with, and MUST print an error for each. In `advise` mode it MUST NOT fail with either.
-- REQ-0011-06 (proposed): An answer to a question that was not asked MUST be shown there too, and MUST NOT fail the check, whatever the setting says.
-- REQ-0011-07 (proposed): The follow-up MUST NOT count as part of the answer when the gate judges the answer or compares it with the ledger. With a ledger, it is saved with the answer.
-- REQ-0011-08 (proposed): The text for authors MUST ask them to read each answer again before the check does, and to fix, log or explain what it calls for. It MUST say that the gate finds only some of these answers, and that the comment has to be read also when the check passes.
+- REQ-0011-01: The gate MUST treat an answer as one that calls for action when its words say that something was not tried, is missing, or is left to do, or when it has the line `Follow-up: open`. The words are a fixed list in [Detection](../../DETECTION.md). Words inside code do not count.
+- REQ-0011-02: An answer that does not call for action MUST NOT need a follow-up.
+- REQ-0011-03: An answer that calls for action is dealt with when it has the number of an issue or a link to one, or a line that starts with `Follow-up:` and says what was done or why nothing is. One word such as `none` or `later` says too little, and a line that starts with `open` stays open until somebody has decided. The number of the pull request itself MUST NOT count.
+- REQ-0011-04: What is not dealt with MUST be the first thing in the comment after the headline, before the answers. The headline MUST say how many there are. For each such answer the comment MUST show the number of the card, the words that the gate found, and the three ways to deal with it: change it in this pull request, open an issue and link it, or say why it can stay.
+- REQ-0011-05: The setting `followUps` MUST accept `"show"` and `"block"`, and `"show"` is the default. With `"show"` the result MUST NOT change, and the check MUST print a warning for each such answer. With `"block"` the check MUST fail until each of them is dealt with, and MUST print an error for each. In `advise` mode it MUST NOT fail with either.
+- REQ-0011-06: An answer to a question that was not asked MUST be shown there too, and MUST NOT fail the check, whatever the setting says.
+- REQ-0011-07: The follow-up MUST NOT count as part of the answer when the gate judges the answer or compares it with the ledger. With a ledger, it is saved with the answer.
+- REQ-0011-08: The text for authors MUST ask them to read each answer again before the check does, and to fix, log or explain what it calls for. It MUST say that the gate finds only some of these answers, and that the comment has to be read also when the check passes.
 
 ## 5. Acceptance criteria
 

@@ -6,6 +6,7 @@ import { assumed, unasked } from "./detect/contradiction.mjs";
 import { detect } from "./detect/index.mjs";
 import { mentions } from "./detect/shared.mjs";
 import { matchesAny, matchesBranch } from "./diff.mjs";
+import { callsForAction, splitFollowUp } from "./followup.mjs";
 import { canBeDrawn, DRAWN, pileFor } from "./shuffle.mjs";
 import { slugOf, suggest } from "./suggest.mjs";
 
@@ -127,7 +128,14 @@ export const judge = ({
   kept = new Map(),
 }) => {
   const cards = [...deck.cards, ...config.custom];
-  const answers = readAnswers(body, filed, cards);
+  const written = readAnswers(body, filed, cards);
+  // what is judged is the answer alone, and what is shown is all of it
+  const answers = new Map([...written].map(([id, answer]) => [id, splitFollowUp(answer).text]));
+  /** @param {Card} card */
+  const callsOf = (card) => {
+    const calls = callsForAction(written.get(card.id) ?? "", number);
+    return calls.length ? { calls } : {};
+  };
   const found = detect(files, context);
   const release = isRelease(config, baseBranch, labels);
   /** @param {Card} card */
@@ -156,7 +164,7 @@ export const judge = ({
         kindOfAnswer(answer, card) === "text" &&
         judgeOne(card, answer, [], files, kept).status === "answered"
       )
-        rows.push({ card, answer, findings, status: "answered", extra: true });
+        rows.push({ card, answer: written.get(card.id), findings, status: "answered", extra: true, ...callsOf(card) });
       continue;
     }
     const dealt = asked.get(card);
@@ -165,7 +173,16 @@ export const judge = ({
     const judged = unfit
       ? { status: /** @type {const} */ ("answered"), nothing: true, unfit }
       : judgeOne(card, answer, findings, files, kept);
-    rows.push({ card, answer, findings, ...(dealt && { dealt }), ...judged });
+    // an answer that has to be written again is not looked at
+    const counts = judged.status === "answered" || judged.status === "unnamed";
+    rows.push({
+      card,
+      answer: written.get(card.id),
+      findings,
+      ...(dealt && { dealt }),
+      ...judged,
+      ...(counts && callsOf(card)),
+    });
   }
   const answered = rows.filter((r) => r.status === "answered");
   /** Cards of a kind that are neither turned off nor already in use. @param {string} kind */
@@ -174,6 +191,7 @@ export const judge = ({
   return {
     answered,
     open: rows.filter((r) => r.status !== "answered"),
+    followUps: rows.filter((r) => r.calls),
     suggestion: suggest(free("reviewer"), files, number),
     // with a list of its own a team has said what it wants to be asked
     beforeRelease: release && !config.release.cards.length ? suggest(free("release"), [], number) : undefined,

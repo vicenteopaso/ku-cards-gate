@@ -369,3 +369,19 @@ test("REQ-0010-08, REQ-0010-11: the job for GitLab reads the whole description, 
     await new Promise((resolve) => server.close(resolve));
   }
 });
+
+test("REQ-0011-04, REQ-0011-05: the log and the report show what calls for action", () => {
+  const body = `${ANSWERS}\n### KU-26\nThe PDF button does nothing yet.\n`;
+  const settings = { cards: { "KU-26": "required" }, followUps: "block" };
+  within({ "a.txt": "a\n", ".ku-cards.json": JSON.stringify(settings) }, (repo) => {
+    repo.commit({ "b.txt": "b\n" });
+    writeFileSync(join(repo.root, "description.md"), body);
+    const r = repo.check([...BY_HAND, "--description-file", "description.md", "--report", "out"]);
+    assert.equal(r.code, 1, r.out);
+    assert.match(r.out, /Call for action:\n {2}KU-26: "does nothing yet"\n/);
+    assert.match(r.out, /The check fails until each one is dealt with/);
+    const xml = readFileSync(join(repo.root, "out/ku-cards.xml"), "utf8");
+    assert.match(xml, /name="KU-26 [^"]*"><failure message="[^"]*calls for action/);
+    assert.match(xml, /failures="1"/);
+  });
+});

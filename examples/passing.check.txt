@@ -1,2 +1,4 @@
 exit code 0
+warning: KU-01 New dependency: The answer calls for action ("did not compare"), and nothing says what happens with it. Change it in this pull request, open an issue and link it, or say why it can stay: "Follow-up: none, ..."
+warning: KU-15 The test that would catch it: The answer calls for action ("No test covers"), and nothing says what happens with it. Change it in this pull request, open an issue and link it, or say why it can stay: "Follow-up: none, ..."
 notice: Every question has an answer.

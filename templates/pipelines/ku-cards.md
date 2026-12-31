@@ -2,7 +2,7 @@
 
 <!-- Written by scripts/generate.mjs in ku-cards-gate. The questions are from KU Cards 0.1.0 by Vicente Opaso, CC BY-NC 4.0 with an additional permission: https://github.com/vicenteopaso/ku-cards -->
 
-KU Cards (short for Known Unknowns Cards) are questions about what the author of a change does not know. Answer them in a new file in the ledger, the folder `known-unknowns/` unless the settings name another, in every pull or merge request you open or update. A check reads the answers next to the diff, and the reviewer reads them first.
+KU Cards (short for Known Unknowns Cards) are questions about what the author of a change does not know. Answer them in every pull or merge request you open or update. [Where](#where-the-answers-go) depends on the pipeline. A check reads the answers next to the diff, and the reviewer reads them first.
 
 ## Answer these every time
 
@@ -68,11 +68,27 @@ Added `date-fns` for time zone maths. One maintainer team, last release two mont
 - "TODO", "n/a" and text inside HTML comments do not count.
 - When you push more commits, read your answers again and correct them.
 
+## Read your answers again
+
+An answer may uncover something to do: a case that nobody tried, a test that is missing, a change that belongs elsewhere. Do not leave it at that. Before you open or update the pull request, read each answer again. When one calls for action, do one of these:
+
+1. Change it in this pull request, and correct the answer.
+2. Open an issue, and link it below the answer, such as `Follow-up: #58`.
+3. Say below the answer why it can stay, such as `Follow-up: none, the button is hidden until it works.`
+
+Not yours to decide? Write `Follow-up: open` and who decides. Then it stays at the top until somebody has.
+
+The check points to answers that call for action, but it finds only some of them. Read its log also when the check passes.
+
 ## Where the answers go
 
-Into the ledger, and not into the description, which this check cannot see:
+See whether the pipeline starts the check with `--description-file`.
 
-- Add a file to the folder `known-unknowns`, or to the one that `"ledger"` names in `.ku-cards.json`. Call it something like `known-unknowns/41-order-export.md`. Start with a heading that says what the change does, then write the answers as above.
-- The file is merged with the change and stays in the repository. Everyone who can read the code can read it, for years. Leave out keys, passwords and personal data.
+- **If it does,** as our setup for GitLab, write them in the description. Editing it may start nothing: run the job again afterwards.
+- **If it does not,** the check cannot see the description. Add a file to the folder `known-unknowns`, or to the one that `"ledger"` names in `.ku-cards.json`. Call it something like `known-unknowns/41-order-export.md`. Start with a heading that says what the change does, then write the answers as above. The file is merged with the change.
+
+What is in that folder stays in the repository:
+
+- Everyone who can read the code can read it, for years. Leave out keys, passwords and personal data.
 - Never copy an answer from an older entry. The check compares them and refuses the same words.
-- Never change, move or delete an entry that is already there. If one turns out to be wrong, say so in yours.
+- Never change, move or delete an entry that is already there. If one turns out to be wrong, say so in an answer of yours.

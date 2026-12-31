@@ -104,6 +104,8 @@ export interface Config {
   shuffle: { fixed: string } | null;
   /** The folder that keeps the answers of every pull request. Null keeps them nowhere. */
   ledger: string | null;
+  /** What happens with an answer that calls for action while nobody has dealt with it: show it, or fail as well. */
+  followUps: "show" | "block";
   /** When the cards of kind "release" come into play, and which of them are required then. */
   release: { branches: string[]; labels: string[]; cards: string[] };
 }
@@ -135,11 +137,15 @@ export interface Row {
   keptIn?: string;
   /** What the answer leaves out or contradicts. */
   unnamed?: Finding[];
+  /** The words of the answer that call for action, as long as nobody has dealt with them. */
+  calls?: string[];
 }
 
 export interface Judgement {
   answered: Row[];
   open: Row[];
+  /** Those of both that call for action. */
+  followUps: Row[];
   /** A question for the reviewer to ask. */
   suggestion?: Card;
   /** A question to ask before a release. */
@@ -298,4 +304,6 @@ export interface Judged {
   ledger?: LedgerPart;
   notes: string[];
   place: Place;
+  /** The follow-ups that the check waits for. */
+  waits: Row[];
 }

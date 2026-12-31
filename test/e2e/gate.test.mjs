@@ -560,3 +560,37 @@ test("REQ-0008-09: a ledger that cannot be read is said aloud, and does not stop
   assert.match(r.stdout, /^::warning [^\n]*The workflows could not be read/m);
   assert.doesNotMatch(r.comments[0].body, /will not be kept|After the merge/);
 });
+
+test("REQ-0011-05, REQ-0011-06: an answer that calls for action warns, and fails only with the setting", async () => {
+  const LEFT = "### KU-26\nThe PDF button does nothing yet.\n";
+  const body = `### KU-14\nThe clock.\n### KU-15\nThe export test, and I ran it.\n### KU-16\nNothing.\n${LEFT}`;
+  const settings = (more) => ({
+    "b:.github/ku-cards.json": JSON.stringify({ cards: { "KU-26": "required" }, ...more }),
+  });
+  const files = [source];
+  const shown = await scene({ files, contents: settings() }, { body });
+  assert.equal(shown.code, 0, shown.stdout);
+  assert.equal(shown.output.result, "pass");
+  assert.match(shown.stdout, /^::warning title=Known unknowns::KU-26 [^\n]*calls for action \("does nothing yet"\)/m);
+  assert.match(shown.comments[0].body, /### Call for action\n\n- \*\*KU-26\*\*: `does nothing yet`/);
+
+  const contents = settings({ followUps: "block" });
+  const blocked = await scene({ files, contents }, { body });
+  assert.equal(blocked.code, 1);
+  assert.deepEqual(blocked.output, { result: "fail", open: "" });
+  assert.match(blocked.stdout, /^::error title=Known unknowns::KU-26 /m);
+  const advised = await scene({ files, contents }, { body, mode: "advise" });
+  assert.equal(advised.code, 0);
+  assert.equal(advised.output.result, "advise");
+  assert.doesNotMatch(advised.stdout, /^::error/m);
+  const dealt = await scene({ files, contents }, { body: `${body}Follow-up: #58\n` });
+  assert.equal(dealt.code, 0, dealt.stdout);
+  assert.doesNotMatch(dealt.stdout + dealt.comments[0].body, /for action/);
+
+  // nobody asked for it here
+  const extra = { "b:.github/ku-cards.json": '{ "followUps": "block" }' };
+  const free = await scene({ files, contents: extra }, { body });
+  assert.equal(free.code, 0, free.stdout);
+  assert.match(free.stdout, /^::warning [^\n]*KU-26 /m);
+  assert.match(free.comments[0].body, /### Call for action/);
+});

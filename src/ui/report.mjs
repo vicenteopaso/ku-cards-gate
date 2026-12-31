@@ -2,7 +2,18 @@
 // file, which GitLab, Jenkins, CircleCI, Azure DevOps and Bitbucket all know how to show.
 
 import { logText, oneLine, REPORT_URL, xml } from "../domain/text.mjs";
-import { explain, explainLedger, headline, howToAnswer, plainText, whatIsKept } from "./comment.mjs";
+import {
+  explain,
+  explainLedger,
+  FOLLOW_UPS,
+  followUpMessage,
+  headline,
+  howToAnswer,
+  plainText,
+  waysToFollowUp,
+  whatCalls,
+  whatIsKept,
+} from "./comment.mjs";
 
 /** @typedef {import("../../types/index.d.ts").Card} Card */
 /** @typedef {import("../../types/index.d.ts").Judged} Judged */
@@ -25,8 +36,13 @@ const how = ({ result, ledger, place }) => unformatted(howToAnswer(result.open[0
 /** @param {Outcome} outcome @param {{ mode: Mode, said: string[] }} about said: the messages of the run */
 export const renderLog = ({ judged }, { mode, said }) => {
   if (!judged) return `${logText(said.map((s) => `${NAME}: ${s}`).join("\n"))}\n`;
-  const { result, ledger, notes, place } = judged;
+  const { result, ledger, notes, place, waits } = judged;
   const parts = [`${NAME}: ${unformatted(headline(result))}`];
+  if (result.followUps.length) {
+    const isAwaited = waits.length > 0 && mode === "block";
+    const rows = result.followUps.map((row) => `  ${unformatted(whatCalls(row, plainText, isAwaited))}`);
+    parts.push([`${FOLLOW_UPS}:`, ...rows].join("\n"), ...waysToFollowUp(isAwaited).map(unformatted));
+  }
   for (const n of notes) parts.push(`Note: ${n}`);
   for (const row of result.open) parts.push(`  ${asked(row.card)}\n  ${explain(row, plainText, { places: true })}`);
   if (result.open.length) {
@@ -53,13 +69,15 @@ export const renderJUnit = ({ judged, result: end }, { said }) => {
   /** @type {string[]} */
   const cases = [];
   if (judged) {
-    const { result, ledger } = judged;
+    const { result, ledger, waits } = judged;
     for (const row of result.open)
       cases.push(testCase(asked(row.card), problem("failure", explain(row, plainText, { places: true }), how(judged))));
     for (const p of ledger?.problems ?? [])
       cases.push(testCase(`Ledger: ${plainText(p.path, 120)}`, problem("failure", explainLedger(p, plainText))));
-    for (const { card, answer } of result.answered)
-      cases.push(testCase(asked(card), `<system-out>${xml(oneLine(answer, 600))}</system-out>`));
+    for (const row of result.answered) {
+      const shown = `<system-out>${xml(oneLine(row.answer, 600))}</system-out>`;
+      cases.push(testCase(asked(row.card), waits.includes(row) ? problem("failure", followUpMessage(row)) : shown));
+    }
   }
   const why = oneLine(said.at(-1), 400);
   if (!cases.length) {

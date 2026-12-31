@@ -9,7 +9,14 @@ import { judge } from "../domain/judge.mjs";
 import { entriesOf, FOLDER, keptAnswers, ledgerProblems, readLedger, savesAnswers } from "../domain/ledger.mjs";
 import { oneLine } from "../domain/text.mjs";
 import { ApiError, MAX_FILES } from "../infra/github.mjs";
-import { failureMessage, ledgerMessage, MARKER, renderComment, renderNotChecked } from "../ui/comment.mjs";
+import {
+  failureMessage,
+  followUpMessage,
+  ledgerMessage,
+  MARKER,
+  renderComment,
+  renderNotChecked,
+} from "../ui/comment.mjs";
 
 /** @typedef {import("../../types/index.d.ts").Api} Api */
 /** @typedef {import("../../types/index.d.ts").ChangedFile} ChangedFile */
@@ -303,16 +310,20 @@ export const run = async ({ event, api, deck, mode, configPath, workflowPath, sa
     const ledger = config.ledger
       ? { folder: config.ledger, number: pr.number, entries: added, problems, saved }
       : undefined;
-    const summary = renderComment({ deck, config, result, mode, notes, ledger, place });
+    // an answer that nobody asked for never fails the check
+    const waits = config.followUps === "block" ? result.followUps.filter((row) => !row.extra) : [];
+    const summary = renderComment({ deck, config, result, mode, notes, ledger, place, waits });
 
     const problem = await publish(api, pr.number, summary);
     if (problem) say.notice(TITLE, `No comment was posted. ${problem} The same text is in the job summary.`);
     for (const row of result.open) say[block ? "error" : "warning"](TITLE, failureMessage(row));
+    for (const row of result.followUps)
+      say[block && waits.includes(row) ? "error" : "warning"](TITLE, followUpMessage(row));
     for (const p of problems) say[block ? "error" : "warning"](TITLE, ledgerMessage(p));
     const open = result.open.map((r) => r.card.id);
     if (!open.length) say.notice(TITLE, "Every question has an answer.");
-    const good = !open.length && !problems.length;
-    const judged = { result, ledger, notes, place };
+    const good = !open.length && !problems.length && !waits.length;
+    const judged = { result, ledger, notes, place, waits };
     return { result: good ? "pass" : block ? "fail" : "advise", open, summary, failed: block && !good, judged };
   } catch (error) {
     // an unexpected error is described in the log only: the comment may be public
