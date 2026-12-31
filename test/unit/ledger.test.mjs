@@ -4,7 +4,7 @@ import test from "node:test";
 import { ConfigError, parseConfig } from "../../src/domain/config.mjs";
 import { parseFolder } from "../../src/domain/event.mjs";
 import { judge } from "../../src/domain/judge.mjs";
-import { keptAnswers, ledgerProblems, readLedger } from "../../src/domain/ledger.mjs";
+import { entriesOf, keptAnswers, ledgerProblems, readLedger, savesAnswers } from "../../src/domain/ledger.mjs";
 import { hasSecret } from "../../src/domain/text.mjs";
 import { loadDeck } from "../../src/infra/deck.mjs";
 import { failureMessage } from "../../src/ui/comment.mjs";
@@ -164,4 +164,37 @@ test("REQ-0008-08: a folder is read with the folders in it, and without what is 
   assert.deepEqual(parseFolder(null, "k"), []);
   assert.deepEqual(parseFolder({}, "k"), []); // the name belongs to a file, not to a folder
   assert.throws(() => parseFolder({ entries: "x" }, "k"), /not a list/);
+});
+
+test("REQ-0008-08: the entries of a pull request are known by the number in front", () => {
+  const files = ["7-refund.md", "17-tax.md", "7.md", "007-old.md", "7th-try.md", "README.md", "2027/7-more.md"].map(
+    (n) => ({
+      path: `known-unknowns/${n}`,
+    }),
+  );
+  assert.deepEqual(
+    entriesOf(files, "known-unknowns", 7).map((f) => f.path.slice(15)),
+    ["7-refund.md", "7.md", "007-old.md", "2027/7-more.md"],
+  );
+  assert.deepEqual(entriesOf([{ path: "docs/7-x.md" }], "known-unknowns", 7), []);
+});
+
+test("REQ-0008-17: a workflow that saves the answers is found, and one that only looks like it is not", () => {
+  const saves = (text) => savesAnswers([{ path: ".github/workflows/x.yml", text }]);
+  for (const step of [
+    "      - uses: vicenteopaso/ku-cards-gate/save@v0.3.0",
+    "        uses: vicenteopaso/ku-cards-gate/save@0123abc # v0.3.0",
+    '      - uses: "acme/ku-cards-gate/save@main"',
+    "      - uses: ./save",
+    "      - uses: ./.github/actions/ku-cards-gate/save",
+  ])
+    assert.ok(saves(`steps:\n${step}\n`), step);
+  for (const step of [
+    "      - uses: vicenteopaso/ku-cards-gate@v0.3.0",
+    "      # - uses: vicenteopaso/ku-cards-gate/save@v0.3.0",
+    "      - uses: actions/cache/save@v5",
+    "      - run: echo uses: ./save",
+  ])
+    assert.equal(saves(`steps:\n${step}\n`), false, step);
+  assert.equal(savesAnswers([]), false);
 });

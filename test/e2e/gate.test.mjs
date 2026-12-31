@@ -406,24 +406,49 @@ test("REQ-0007-02, REQ-0007-06: a shuffle, and one question dealt instead of ano
 const LEDGER = { "b:.github/ku-cards.json": JSON.stringify({ ledger: true }) };
 const entry = (path, more) => listed(path, "+text", { status: "added", ...more });
 
-test("REQ-0008-02, REQ-0008-05: with a ledger the answers come from the new file, and only from there", async () => {
-  const path = "known-unknowns/41-export.md";
-  const contents = { ...LEDGER, [`a:${path}`]: `# Export orders\n\n${NAMED}` };
-  const good = await scene({ files: [manifest, source, entry(path)], contents }, { body: null });
+/** A workflow on the base branch that saves the answers after the merge. */
+const SAVING = {
+  "b:.github/workflows/ku-cards-save.yml": "steps:\n  - uses: vicenteopaso/ku-cards-gate/save@v1 # keeps them\n",
+};
+
+test("REQ-0008-02, REQ-0008-05: with a ledger the answers are in the description, and no file is asked for", async () => {
+  const contents = { ...LEDGER, ...SAVING };
+  const good = await scene({ files: [manifest, source], contents }, { body: NAMED });
   assert.equal(good.code, 0, good.stdout + good.stderr);
   assert.match(good.comments[0].body, /All 4 questions are answered/);
-  assert.match(good.comments[0].body, /Kept in the ledger: `known-unknowns\/41-export\.md`\./);
+  assert.match(good.comments[0].body, /answers in the description stay in the repository, in `known-unknowns`\./);
 
-  const none = await scene({ files: [manifest, source], contents }, { body: NAMED });
-  assert.equal(none.code, 1);
-  assert.equal(none.output.open, "KU-01,KU-14,KU-15,KU-16");
-  assert.match(none.comments[0].body, /add a file such as `known-unknowns\/41-short-name\.md` to this branch/);
-  assert.doesNotMatch(none.comments[0].body, /edit the description/);
-
-  const half = { ...LEDGER, [`a:${path}`]: ALWAYS };
-  const open = await scene({ files: [manifest, entry(path)], contents: half }, { body: NAMED });
+  const open = await scene({ files: [manifest, source], contents }, { body: ALWAYS });
   assert.equal(open.output.open, "KU-01");
-  assert.match(open.comments[0].body, /edit `known-unknowns\/41-export\.md` on this branch/);
+  assert.match(open.comments[0].body, /To answer, edit the description of this pull request/);
+  assert.match(open.comments[0].body, /stay in the repository/);
+  assert.doesNotMatch(open.comments[0].body, /add a file|on this branch/);
+});
+
+test("REQ-0008-02: for one release a new file counts too, and the description comes first", async () => {
+  const path = "known-unknowns/41-export.md";
+  const contents = { ...LEDGER, [`a:${path}`]: `# Export orders\n\n${NAMED}` };
+  const filed = await scene({ files: [manifest, source, entry(path)], contents }, { body: null });
+  assert.equal(filed.code, 0, filed.stdout + filed.stderr);
+  assert.match(filed.comments[0].body, /Kept in the ledger: `known-unknowns\/41-export\.md`\./);
+  assert.doesNotMatch(filed.comments[0].body, /will not be kept/);
+
+  // each place has a part: the heading that the description leaves empty does not count
+  const body = "### KU-14\nThat nobody exports more than a year.\n\n### KU-01\n";
+  const both = await scene({ files: [manifest, source, entry(path)], contents }, { body });
+  assert.equal(both.code, 0, both.stdout);
+  assert.match(both.comments[0].body, /That nobody exports more than a year/);
+  assert.doesNotMatch(both.comments[0].body, /never contain a comma/);
+});
+
+test("REQ-0008-17: a ledger that nothing fills is said aloud", async () => {
+  const quiet = { "b:.github/workflows/ku-cards.yml": "  # - uses: vicenteopaso/ku-cards-gate/save@v1\n" };
+  const r = await scene({ files: [source], contents: { ...LEDGER, ...quiet } }, { body: ALWAYS });
+  assert.equal(r.code, 0, r.stdout);
+  assert.match(r.comments[0].body, /\*\*These answers will not be kept\.\*\*/);
+  assert.doesNotMatch(r.comments[0].body, /stay in the repository/);
+  const without = await scene({ files: [source] }, { body: ALWAYS });
+  assert.doesNotMatch(without.comments[0].body, /kept|ledger|stay in the repository/);
 });
 
 test("REQ-0008-03: rewriting the ledger fails the check, also when every question is answered", async () => {
@@ -456,6 +481,17 @@ test("REQ-0008-04: a secret in an entry fails the check and is not repeated", as
   assert.equal(r.code, 1);
   assert.match(r.stdout, /holds what looks like a key or a password/);
   assert.doesNotMatch(r.stdout + r.comments[0].body, /a1B2c3/);
+});
+
+test("REQ-0008-04: with a ledger a secret in the description fails the check, and is not repeated", async () => {
+  const secret = ["ghp", "a1B2c3D4e5F6g7H8i9J0k1L2m3N4o5P6"].join("_");
+  const body = `Try it with ${secret}\n\n${ALWAYS}`;
+  const r = await scene({ files: [source], contents: { ...LEDGER, ...SAVING } }, { body });
+  assert.equal(r.code, 1);
+  assert.match(r.stdout, /^::error [^\n]*Ledger: The description holds what looks like a key or a password/m);
+  assert.doesNotMatch(r.stdout + r.comments[0].body, /a1B2c3/);
+  // without a ledger the description is not kept, and nothing changes
+  assert.equal((await scene({ files: [source] }, { body })).code, 0);
 });
 
 test("REQ-0008-06: a pull request that only adds to the ledger is not asked anything", async () => {
@@ -499,6 +535,17 @@ test("REQ-0008-08: an answer is compared with the ledger that the base branch ha
   // after the merge its own entry is there as well, and somebody may still edit the description
   const merged = await scene({ ...options, contents: { ...contents, [`c:${path}`]: ALWAYS } }, {});
   assert.equal(merged.code, 0, merged.stdout);
+  // the same when the gate has saved them, under a name that this pull request does not know
+  const saved = { "c:.github/ku-cards.json": settings, "c:known-unknowns/41-add-order-export.md": ALWAYS };
+  const edited = await scene({ files: [source], tip: "c".repeat(40), contents: saved }, { body: ALWAYS });
+  assert.equal(edited.code, 0, edited.stdout);
+});
+
+test("REQ-0008-08: an answer in the description is compared as well", async () => {
+  const contents = { ...LEDGER, ...SAVING, "b:known-unknowns/7-refund.md": ALWAYS };
+  const r = await scene({ files: [source], contents }, { body: ALWAYS });
+  assert.equal(r.output.open, "KU-14");
+  assert.match(r.stdout, /word for word, in known-unknowns\/7-refund\.md/);
 });
 
 test("REQ-0008-09: a ledger that cannot be read is said aloud, and does not stop the check", async () => {
@@ -509,4 +556,7 @@ test("REQ-0008-09: a ledger that cannot be read is said aloud, and does not stop
   assert.equal(r.code, 0, r.stdout);
   assert.match(r.stdout, /^::warning [^\n]*The older entries of the ledger could not be read/m);
   assert.match(r.comments[0].body, /nobody has compared these answers with them/);
+  // the same for the workflows: what nobody could read is no reason to promise or to warn
+  assert.match(r.stdout, /^::warning [^\n]*The workflows could not be read/m);
+  assert.doesNotMatch(r.comments[0].body, /will not be kept|After the merge/);
 });

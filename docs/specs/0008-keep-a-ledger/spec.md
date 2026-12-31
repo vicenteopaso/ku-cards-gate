@@ -59,7 +59,7 @@ The first version asked the author to add a file with the answers. With the shuf
 - REQ-0008-14 (proposed): If an entry could not be saved, the workflow MUST fail and say why. It MUST be possible to start it by hand with the number of a merged pull request.
 - REQ-0008-15 (proposed): Where the default branch refuses a direct commit, the workflow MUST bring the entries through a pull request of its own. At most one of these is open, later entries join it, and its branch does not outlive it. If the workflow may not open one, it MUST fail, name the setting that allows it, and give a link to open the pull request by hand.
 - REQ-0008-16 (proposed): The name of the file MUST consist of the number and of lower-case letters, digits and hyphens from the title. The message of the commit MUST hold no text from the pull request, because words such as "closes #12" have an effect there.
-- REQ-0008-17 (proposed): If the ledger is on and no workflow on the base branch saves the answers, the comment MUST say that they will not be kept.
+- REQ-0008-17: If the ledger is on and no workflow on the base branch saves the answers, the comment MUST say that they will not be kept.
 
 ## 5. Acceptance criteria
 

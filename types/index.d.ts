@@ -102,7 +102,7 @@ export interface Config {
   images: boolean;
   /** Ask one fixed card and draw the others for each pull request. Null asks the same ones every time. */
   shuffle: { fixed: string } | null;
-  /** The folder that keeps the answers of every pull request. Null reads them from the description. */
+  /** The folder that keeps the answers of every pull request. Null keeps them nowhere. */
   ledger: string | null;
   /** When the cards of kind "release" come into play, and which of them are required then. */
   release: { branches: string[]; labels: string[]; cards: string[] };
@@ -148,19 +148,25 @@ export interface Judgement {
 
 export type Mode = "block" | "advise";
 
+/** Where the author answers: in the description, or in a new file where nothing can read that. */
+export type Place = "description" | "description, then run again" | "file";
+
 /** What this pull request brings to the ledger. */
 export interface LedgerPart {
   folder: string;
   number: number;
-  /** Its new files, which hold the answers. */
+  /** Its new files, which hold answers. */
   entries: string[];
+  /** The path is "" for the description. */
   problems: { path: string; problem: "rewritten" | "secret"; restore?: string }[];
+  /** Are the answers in the description kept after the merge? Null when nobody can tell. */
+  saved: boolean | null;
 }
 
 /** The parts of the webhook payload that the gate uses, checked. */
 export interface PullRequest {
   number: number;
-  /** Null when the pipeline cannot read the description. The answers are in the ledger then. */
+  /** Null when the pipeline did not hand over the description. The answers are in a new file then. */
   body: string | null;
   /** Null when the pipeline does not say who it is. */
   author: string | null;
@@ -240,4 +246,5 @@ export interface Judged {
   result: Judgement;
   ledger?: LedgerPart;
   notes: string[];
+  place: Place;
 }

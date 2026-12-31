@@ -8,13 +8,22 @@ import { fail, giveUp, print, readCommand, writeReports } from "./infra/terminal
 import { renderJUnit, renderLog } from "./ui/report.mjs";
 
 /** @param {NonNullable<ReturnType<typeof readCommand>>} command */
-const check = async ({ change, report }) => {
+const check = async ({ change, description, report }) => {
   const { number, base, mode, configPath, labels, owner } = change;
   const commits = await findCommits(base);
   const api = createRepository(commits);
   const { length: changedFiles } = await api.files(number);
   const { baseSha, headSha } = commits;
-  const pullRequest = { number, body: null, author: null, labels, changedFiles, baseBranch: base, baseSha, headSha };
+  const pullRequest = {
+    number,
+    body: description,
+    author: null,
+    labels,
+    changedFiles,
+    baseBranch: base,
+    baseSha,
+    headSha,
+  };
   /** @type {string[]} */
   const said = [];
   const say = (/** @type {string} */ _, /** @type {string} */ message) => void said.push(message);
@@ -26,6 +35,7 @@ const check = async ({ change, report }) => {
     configPath,
     workflowPath: "",
     say: { notice: say, warning: say, error: say },
+    restarts: false,
   });
   print(renderLog(outcome, { mode, said }));
   if (report) {

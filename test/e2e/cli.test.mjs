@@ -1,8 +1,9 @@
 // The command, in its own process, in real Git repositories.
 
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync, symlinkSync } from "node:fs";
+import { execFile, execFileSync } from "node:child_process";
+import { existsSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
@@ -193,9 +194,8 @@ test("REQ-0010-02: --help explains itself, and an unknown option is an error", (
 const GATE = fileURLToPath(new URL("../..", import.meta.url));
 const template = (name) => readFileSync(join(GATE, "templates", name), "utf8");
 
-/** What each tool says about a pull request, and the setup we offer for it. */
+/** What each tool says about a pull request, and the setup we offer for it. GitLab has a test of its own. */
 const SETUPS = {
-  "gitlab-ci.yml": { CI_MERGE_REQUEST_IID: "41", CI_MERGE_REQUEST_TARGET_BRANCH_NAME: "main" },
   "bitbucket-pipelines.yml": { BITBUCKET_PR_ID: "41", BITBUCKET_PR_DESTINATION_BRANCH: "main" },
   "azure-pipelines.yml": {
     SYSTEM_PULLREQUEST_PULLREQUESTID: "41",
@@ -203,6 +203,12 @@ const SETUPS = {
   },
   "circleci-config.yml": { NUMBER: "41", BASE: "main" }, // the job sets them from pipeline values
   Jenkinsfile: { CHANGE_ID: "41", CHANGE_TARGET: "main" },
+};
+
+/** Each setup names the release, and gets the whole history. */
+const isPinned = (name, setup) => {
+  assert.match(setup, new RegExp(`v${JSON.parse(readFileSync(join(GATE, "package.json"), "utf8")).version}`));
+  if (name !== "Jenkinsfile") assert.match(setup, /# the whole history/);
 };
 
 test("REQ-0010-08: the commands of each setup work in a fresh clone", () => {
@@ -234,9 +240,7 @@ test("REQ-0010-08: the commands of each setup work in a fresh clone", () => {
         rmSync(copy, { recursive: true, force: true });
       }
     });
-    // each one names the release, and gets the whole history
-    assert.match(setup, new RegExp(`v${JSON.parse(readFileSync(join(GATE, "package.json"), "utf8")).version}`));
-    if (name !== "Jenkinsfile") assert.match(setup, /# the whole history/);
+    isPinned(name, setup);
   }
 });
 
@@ -245,4 +249,123 @@ test("REQ-0010-04: the guide for the folder of the ledger is not an answer", () 
     repo.commit({ "b.txt": "b\n", "known-unknowns/README.md": template("known-unknowns/README.md") });
     assert.match(repo.check().out, /0 of 3 questions answered/);
   });
+});
+
+test("REQ-0010-09, REQ-0010-10: the description comes as a file, and the log says how to correct it", () => {
+  within({ "package.json": MANIFEST, ".ku-cards.json": '{ "ledger": true }' }, (repo) => {
+    repo.commit({ "package.json": WITH_DEP });
+    const described = (text) => {
+      writeFileSync(join(repo.root, "description.md"), text);
+      return [...BY_HAND, "--description-file", "description.md"];
+    };
+    const good = repo.check(described(NAMED));
+    assert.equal(good.code, 0, good.out + good.err);
+    assert.match(good.out, /All 4 questions are answered/);
+    assert.match(good.out, /These answers will not be kept\. .*outside GitHub nothing saves the description yet/);
+
+    const open = repo.check(described(ANSWERS));
+    assert.equal(open.code, 1);
+    assert.match(open.out, /To answer, edit the description and write .* Then run this job again/);
+    assert.doesNotMatch(open.out, /To answer, add a file|Then push/);
+    // an empty description is one without answers
+    assert.match(repo.check(described("")).out, /0 of 4 questions answered/);
+  });
+});
+
+test("REQ-0010-09: a description that cannot be read is an error, never one without answers", () => {
+  within({ "a.txt": "a\n" }, (repo) => {
+    repo.commit({ "b.txt": "b\n" });
+    for (const path of ["gone.md", "."]) {
+      const r = repo.check([...BY_HAND, "--mode", "advise", "--description-file", path]);
+      assert.equal(r.code, 1, path);
+      assert.ok(r.out.includes(`the description could not be read from "${path}"`), r.out);
+      assert.doesNotMatch(r.out, /questions answered/);
+    }
+  });
+});
+
+/** The lines under "script:" of the job for GitLab, as one script that stops at the first failure. */
+const gitlabScript = (setup) => {
+  const [, script = ""] = /\n {2}script:\n([\s\S]*?)\n {2}\w/.exec(setup) ?? [];
+  return script
+    .split("\n")
+    .map((l) => l.replace(/^ {4}- (\|$)?/, "").replace(/^ {6}/, ""))
+    .map((l) => (/^git (clone|-C)/.test(l) ? "" : l.replace(/^gate=.*/, `gate="${GATE}"`)))
+    .join("\n");
+};
+
+test("REQ-0010-08, REQ-0010-11: the job for GitLab reads the whole description, or fails", async () => {
+  const setup = template("pipelines/gitlab-ci.yml");
+  isPinned("gitlab-ci.yml", setup);
+  const long = `${"We export orders. ".repeat(230)}\n\n${NAMED}`;
+  assert.ok(long.length > 4000);
+  const asked = [];
+  let reply = { status: 200, body: JSON.stringify({ iid: 41, description: long }) };
+  const server = createServer((req, res) => {
+    asked.push(`${req.url} ${req.headers["job-token"]}`);
+    res.writeHead(reply.status, { "content-type": "application/json" });
+    res.end(reply.body);
+  });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const repo = repository({ "package.json": MANIFEST });
+  const copy = mkdtempSync(join(tmpdir(), "ku-gitlab-"));
+  try {
+    repo.commit({ "package.json": WITH_DEP });
+    const work = join(copy, "work");
+    repo.git("clone", "-q", "--branch", "change", `file://${repo.root}`, work);
+    repo.git("-C", work, "branch", "-rd", "origin/main");
+    const { PATH, NODE_V8_COVERAGE } = process.env;
+    const job = (variables = {}) =>
+      new Promise((resolve) => {
+        const env = {
+          PATH,
+          NODE_V8_COVERAGE,
+          HOME: copy,
+          GIT_CONFIG_NOSYSTEM: "1",
+          CI_API_V4_URL: `http://127.0.0.1:${server.address().port}/api/v4`,
+          CI_JOB_TOKEN: "test-token",
+          CI_PROJECT_ID: "9", // the fork, when the merge request comes from one
+          CI_MERGE_REQUEST_PROJECT_ID: "7",
+          CI_MERGE_REQUEST_IID: "41",
+          CI_MERGE_REQUEST_TARGET_BRANCH_NAME: "main",
+          CI_MERGE_REQUEST_DESCRIPTION: long.slice(0, 2700),
+          CI_MERGE_REQUEST_DESCRIPTION_IS_TRUNCATED: "true",
+          ...variables,
+        };
+        const args = ["-eo", "pipefail", "-c", gitlabScript(setup)];
+        execFile("bash", args, { cwd: work, env, encoding: "utf8" }, (error, out, err) =>
+          resolve({ code: error ? error.code : 0, out, err }),
+        );
+      });
+
+    const whole = await job();
+    assert.equal(whole.code, 0, whole.out + whole.err);
+    assert.match(whole.out, /All 4 questions are answered/);
+    assert.deepEqual(asked, ["/api/v4/projects/7/merge_requests/41 test-token"]);
+
+    // an edit, and the job runs again
+    reply = { status: 200, body: JSON.stringify({ description: ANSWERS }) };
+    assert.match((await job()).out, /Still open: KU-01\..*[\s\S]*Then run this job again/);
+    // GitLab sends null for a description that was never written
+    reply = { status: 200, body: '{ "description": null }' };
+    assert.match((await job()).out, /0 of 4 questions answered/);
+
+    // GitLab refuses: only a text that GitLab calls complete will do
+    reply = { status: 403, body: "{}" };
+    const refused = await job();
+    assert.notEqual(refused.code, 0);
+    assert.match(refused.out, /could not be read, so nothing was checked/);
+    assert.doesNotMatch(refused.out, /questions/);
+    const short = { CI_MERGE_REQUEST_DESCRIPTION: NAMED, CI_MERGE_REQUEST_DESCRIPTION_IS_TRUNCATED: "false" };
+    const complete = await job(short);
+    assert.equal(complete.code, 0, complete.out + complete.err);
+    assert.match(complete.out, /After an edit, start a new pipeline[\s\S]*All 4 questions are answered/);
+    // an answer that is not a merge request
+    reply = { status: 200, body: '{ "message": "hello" }' };
+    assert.notEqual((await job()).code, 0);
+  } finally {
+    repo.remove();
+    rmSync(copy, { recursive: true, force: true });
+    await new Promise((resolve) => server.close(resolve));
+  }
 });

@@ -91,14 +91,27 @@ const shuffled = ({ deck, config, answers, files, number, kept, findingsOf }) =>
   return dealt;
 };
 
+/**
+ * The answers of a pull request. Its description counts first, and a file that it adds to the
+ * ledger only for what the description leaves empty.
+ *
+ * @param {string} body @param {string} filed @param {Card[]} cards
+ */
+const readAnswers = (body, filed, cards) => {
+  const answers = parseAnswers(filed, cards);
+  for (const [id, answer] of parseAnswers(body, cards)) if (answer || !answers.has(id)) answers.set(id, answer);
+  return answers;
+};
+
 /** Is this pull request meant for a release, by its base branch or by a label? @param {Config} config @param {string} branch @param {string[]} labels */
 const isRelease = ({ release }, branch, labels) =>
   matchesBranch(branch, release.branches) ||
   release.labels.some((l) => labels.some((has) => has.toLowerCase() === l.toLowerCase()));
 
 /**
- * @param {{ deck: Deck, config: Config, files: ChangedFile[], body: string, number: number, baseBranch?: string, labels?: string[], context?: DetectContext, kept?: Map<string, string> }} input
- *   context is what the detectors know besides the diff; kept are the answers in the ledger
+ * @param {{ deck: Deck, config: Config, files: ChangedFile[], body: string, filed?: string, number: number, baseBranch?: string, labels?: string[], context?: DetectContext, kept?: Map<string, string> }} input
+ *   body is the description; filed is what the pull request adds to the ledger; context is
+ *   what the detectors know besides the diff; kept are the answers in the ledger
  * @returns {Judgement}
  */
 export const judge = ({
@@ -106,6 +119,7 @@ export const judge = ({
   config,
   files,
   body,
+  filed = "",
   number,
   baseBranch = "",
   labels = [],
@@ -113,7 +127,7 @@ export const judge = ({
   kept = new Map(),
 }) => {
   const cards = [...deck.cards, ...config.custom];
-  const answers = parseAnswers(body, cards);
+  const answers = readAnswers(body, filed, cards);
   const found = detect(files, context);
   const release = isRelease(config, baseBranch, labels);
   /** @param {Card} card */
