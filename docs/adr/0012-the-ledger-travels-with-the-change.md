@@ -2,11 +2,11 @@
 
 |                |                                        |
 | -------------- | -------------------------------------- |
-| **Status**     | Accepted                               |
+| **Status**     | Superseded by ADR-0014                 |
 | **Date**       | 2026-12-26                             |
 | **Deciders**   | vicenteopaso                           |
 | **Area**       | Product                                |
-| **Related**    | SPEC-0008, ADR-0008                    |
+| **Related**    | SPEC-0008, ADR-0008, ADR-0014          |
 
 ## Context and problem statement
 

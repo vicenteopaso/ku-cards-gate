@@ -2,7 +2,7 @@
 
 |                |                                        |
 | -------------- | -------------------------------------- |
-| **Status**     | Proposed                               |
+| **Status**     | Accepted                               |
 | **Date**       | 2026-12-31                             |
 | **Deciders**   | vicenteopaso                           |
 | **Area**       | Product                                |
@@ -122,5 +122,5 @@ These numbers flatter the list. The same author sorted the answers and wrote the
 ## Follow-ups
 
 - [x] The owner has decided: the comment shows it, the check does not fail for it, and a setting makes it fail
-- [ ] On approval: this record to `Accepted`, and the index
+- [x] On approval: this record to `Accepted`, and the index
 - [ ] With the code: the list of words in [Detection](../DETECTION.md), the schema, the templates, the examples and [Configuration](../CONFIGURATION.md)

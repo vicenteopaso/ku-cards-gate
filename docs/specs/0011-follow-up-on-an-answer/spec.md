@@ -2,7 +2,7 @@
 
 | Field      | Value |
 | ---------- | ----- |
-| Status     | draft: waits for approval, together with [ADR-0015](../../adr/0015-follow-up-when-an-answer-calls-for-it.md). There is no code yet |
+| Status     | approved, with [ADR-0015](../../adr/0015-follow-up-when-an-answer-calls-for-it.md). There is no code yet |
 | Tier       | 2 |
 | Owner      | @vicenteopaso |
 | Created    | 2026-12-31 |
@@ -42,7 +42,7 @@ An answer can call for a change, a fix or an improvement. The gate shows it and 
 
 - REQ-0011-01 (proposed): The gate MUST treat an answer as one that calls for action when its words say that something was not tried, is missing, or is left to do, or when it has the line `Follow-up: open`. The words are a fixed list in [Detection](../../DETECTION.md). Words inside code do not count.
 - REQ-0011-02 (proposed): An answer that does not call for action MUST NOT need a follow-up.
-- REQ-0011-03 (proposed): An answer that calls for action is dealt with when it has a line that starts with `Follow-up:` and says more than `none` or `open`, or when it has the number of an issue or a link to one. The number of the pull request itself MUST NOT count.
+- REQ-0011-03 (proposed): An answer that calls for action is dealt with when it has the number of an issue or a link to one, or a line that starts with `Follow-up:` and says what was done or why nothing is. One word such as `none` or `later` says too little, and a line that starts with `open` stays open until somebody has decided. The number of the pull request itself MUST NOT count.
 - REQ-0011-04 (proposed): What is not dealt with MUST be the first thing in the comment after the headline, before the answers. The headline MUST say how many there are. For each such answer the comment MUST show the number of the card, the words that the gate found, and the three ways to deal with it: change it in this pull request, open an issue and link it, or say why it can stay.
 - REQ-0011-05 (proposed): The setting `followUps` MUST accept `"show"` and `"block"`, and `"show"` is the default. With `"show"` the result MUST NOT change, and the check MUST print a warning for each such answer. With `"block"` the check MUST fail until each of them is dealt with, and MUST print an error for each. In `advise` mode it MUST NOT fail with either.
 - REQ-0011-06 (proposed): An answer to a question that was not asked MUST be shown there too, and MUST NOT fail the check, whatever the setting says.
@@ -53,7 +53,7 @@ An answer can call for a change, a fix or an improvement. The gate shows it and 
 
 - AC-0011-01 (REQ-0011-01): Given "I have not tried a screen reader.", when it is read, then it calls for action. Given "The label says `not yet`.", then it does not.
 - AC-0011-02 (REQ-0011-02): Given `"followUps": "block"` and "I kept the licence header." under KU-13, when the gate runs, then it passes, and the comment says nothing about a follow-up.
-- AC-0011-03 (REQ-0011-03): Given "The PDF button does nothing yet.", when it is followed by `Follow-up: #58`, by `Follow-up: none, the button is hidden.` or by a link to an issue, then it is dealt with. When it is followed by `Follow-up: none`, then it is not.
+- AC-0011-03 (REQ-0011-03): Given "The PDF button does nothing yet.", when it is followed by `Follow-up: #58`, by `Follow-up: none, the button is hidden.` or by a link to an issue, then it is dealt with. When it is followed by `Follow-up: none` or `Follow-up: open, the owner decides.`, then it is not.
 - AC-0011-04 (REQ-0011-04): Given that answer under KU-26 and no follow-up, when the comment is read, then KU-26 and "does nothing" come before the first answer, together with the three ways, and the headline says that one answer calls for action.
 - AC-0011-05 (REQ-0011-05): Given the same with KU-26 `required` and no setting, when the gate runs, then it passes with a warning that names KU-26. With `"followUps": "block"` it fails with an error that names KU-26, and in `advise` mode it does not fail. Given `"followUps": true`, then the gate stops and names the two values.
 - AC-0011-06 (REQ-0011-06): Given `"followUps": "block"` and the same answer to a card that was not asked, when all questions are answered, then the check passes, and the comment shows it at the top.

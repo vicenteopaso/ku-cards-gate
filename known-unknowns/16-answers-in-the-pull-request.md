@@ -2,9 +2,9 @@
 
 ### KU-14 What did you assume and never check?
 
-That a push which merges a change from a fork gives its workflow a token that can write. GitHub's documentation limits the token only for the events of a pull request, so it should. I have not tried it, and nothing else here has run either: this is two decision records and four specs. The numbers in ADR-0015 come from a trial list of words, and I sorted the answers myself.
+What GitHub answers when a protected branch refuses the commit of a workflow. A private repository on GitHub Free has no protected branches, so I could not try it. I read it in four public reports. GitLab I have not tried at all. The numbers in ADR-0015 come from a trial list of words, and I sorted the answers myself.
 
-Follow-up: open. The list "Not tested yet" in `docs/adr/0014-the-gate-keeps-the-answers.md` has four things to try in a scratch repository before any code. The owner decides about that repository.
+Follow-up: open. The first merge in this repository after the release shows what a protected `main` answers. GitLab needs a project there, and the owner decides about that.
 
 ### KU-21 What did you try that did not work?
 

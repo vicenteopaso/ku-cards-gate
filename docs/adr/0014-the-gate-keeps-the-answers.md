@@ -2,11 +2,11 @@
 
 |                |                                        |
 | -------------- | -------------------------------------- |
-| **Status**     | Proposed                               |
+| **Status**     | Accepted                               |
 | **Date**       | 2026-12-31                             |
 | **Deciders**   | vicenteopaso                           |
 | **Area**       | Product, security                      |
-| **Related**    | SPEC-0008, SPEC-0006, SPEC-0010, ADR-0008, ADR-0013, ADR-0015, CONSTITUTION-18. Replaces ADR-0012 once it is accepted |
+| **Related**    | SPEC-0008, SPEC-0006, SPEC-0010, ADR-0008, ADR-0013, ADR-0015, CONSTITUTION-18. Replaces ADR-0012 |
 
 ## Context and problem statement
 
@@ -73,12 +73,19 @@ With the ledger on, the author has to add a file with the answers ([ADR-0012](./
 - By default only one run can wait in a concurrency group, and a newer one cancels it ([GitHub](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#concurrency)). Such a group would lose entries when three pull requests are merged at once. So there is none, and a refused commit is tried again.
 - 60 commits on the default branches of five public repositories: 53 led back to exactly one merged pull request. The other 7 had none, 4 releases and 3 merges from private forks.
 
-**Not tested yet.** To be tried in a scratch repository before the code is written:
+**Tried on 2026-12-31** in a private scratch repository, with a small workflow that did only this:
 
-1. The way from a push to its pull requests, for a merge, a squash, a rebase, a merge queue and a fork.
-2. What GitHub answers when a protected branch refuses the commit, and how that differs from a branch that has moved.
-3. Three merges within a second, also while the pull request with the entries is being merged.
-4. On GitLab, that running a job again reads the edited description, and what the built-in token may read when the merge request comes from a fork.
+- **From a push to its pull requests.** One merge, five squashes and a rebase of two commits: every commit led to its pull request on the first request, a second or two after the merge.
+- **A push that merges a fork** gives its workflow a token that can write. Not tried with a fork of our own, but it is in the public logs of others: [`contents: write`](https://github.com/withastro/astro/actions/runs/52844922385) in withastro/astro, and [both permissions](https://github.com/TanStack/query/actions/runs/52842387034) in TanStack/query.
+- **A merge queue.** Not tried, because personal repositories have none. In rust-lang/cargo, which uses one, 12 of 12 commits led to one merged pull request.
+- **A branch that has moved** answers 409 with "is at … but expected …". It happened once in seven merges, and the second attempt got through.
+- **Four merges at once.** GitHub itself takes one and refuses the others with "Base branch was modified". With retries, the other three landed within seven seconds. Every pull request had its entry.
+- **Opening a pull request without the setting** answers 403, "GitHub Actions is not permitted to create or approve pull requests." With the setting it opens, and its checks wait for a person.
+- **After the pull request with the entries is merged**, the workflow runs for that one too. It has no answers, so nothing is saved (REQ-0008-10).
+
+**Only read, not tried: what a protected branch answers.** Private repositories on GitHub Free have neither rulesets nor protected branches. Reports by others say 409 as well, with other words: "Repository rule violations found" for a ruleset ([one](https://github.com/noeljackson/supplychain/issues/82), [two](https://github.com/carina-rs/carina/issues/4463)) and "Changes must be made through a pull request" for a protected branch ([one](https://github.com/btkrausen/terraform-codespaces/issues/4), [two](https://github.com/s3ba-b/veya/issues/112)). So the workflow tries again only when the words say that the branch has moved, and takes every other 409 as a refusal.
+
+**Not tested yet:** GitLab. That running a job again reads the edited description, and what the built-in token may read when the merge request comes from a fork. It needs a project there.
 
 ## Pros and cons of the options
 
@@ -105,5 +112,5 @@ With the ledger on, the author has to add a file with the answers ([ADR-0012](./
 ## Follow-ups
 
 - [x] The owner has decided: no long-lived branch, the file stays where nothing can fetch the description, and both ways count for one release
-- [ ] On approval: this record to `Accepted`, ADR-0012 to `Superseded by ADR-0014`, and the index
+- [x] On approval: this record to `Accepted`, ADR-0012 to `Superseded by ADR-0014`, and the index
 - [ ] With the code: `sdd.yaml`, the schema, the templates and the reference docs that the plan lists
