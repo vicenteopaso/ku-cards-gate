@@ -82,8 +82,8 @@ To go back, pin the version before. Entries that are saved stay as they are.
 
 ## 7. Documentation to update
 
-- [ ] `docs/CONFIGURATION.md`, `docs/ARCHITECTURE.md`, `docs/API_PATTERNS.md`, `docs/ERROR_HANDLING.md`, `docs/components/pull-request-comment.md`
-- [ ] `sdd.yaml` and the schema
-- [ ] `README.md`, the templates for authors, and the README of the folder
-- [ ] `CHANGELOG.md`
+- [x] `docs/CONFIGURATION.md`, `docs/ARCHITECTURE.md`, `docs/API_PATTERNS.md`, `docs/ERROR_HANDLING.md`, `docs/components/pull-request-comment.md`
+- [x] `sdd.yaml` and the schema
+- [x] `README.md`, the templates for authors, and the README of the folder
+- [x] `CHANGELOG.md`
 - The install prompt comes in a pull request of its own.

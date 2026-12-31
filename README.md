@@ -150,16 +150,21 @@ Start with `mode: advise` if you want to see it work first. It comments and neve
 
 1. Add the job from [`templates/pipelines/gitlab-ci.yml`](./templates/pipelines/gitlab-ci.yml) to your `.gitlab-ci.yml`. Its comment says what to do if your other jobs do not run in merge request pipelines.
 2. Copy [`templates/pipelines/ku-cards.md`](./templates/pipelines/ku-cards.md) to `.ku-cards.md`, and point your agents to it as above.
-3. Copy the [guide for the ledger](./templates/known-unknowns/README.md) to `known-unknowns/README.md`. Here the answers are always files in that folder, because the check cannot see the description.
-4. To stop a merge, set `--mode block` and turn on "Pipelines must succeed".
+3. To stop a merge, set `--mode block` and turn on "Pipelines must succeed".
+
+The author answers in the description of the merge request. GitLab starts nothing when somebody edits it, so run the job again afterwards. The job reads the description with the token that GitLab gives it. You do not need to create one.
 
 ### Any other pipeline
 
-The same steps, with the setup for [Jenkins](./templates/pipelines/Jenkinsfile), [CircleCI](./templates/pipelines/circleci-config.yml), [Azure DevOps](./templates/pipelines/azure-pipelines.yml) or [Bitbucket](./templates/pipelines/bitbucket-pipelines.yml). Anything else that has Git and Node.js 24 can run the command itself, in a clone with the whole history:
+The same steps, with the setup for [Jenkins](./templates/pipelines/Jenkinsfile), [CircleCI](./templates/pipelines/circleci-config.yml), [Azure DevOps](./templates/pipelines/azure-pipelines.yml) or [Bitbucket](./templates/pipelines/bitbucket-pipelines.yml). Here the check cannot see the description, so the answers are in a new file in each pull request. Copy the [guide for that folder](./templates/known-unknowns/README.md) to `known-unknowns/README.md`.
+
+Anything else that has Git and Node.js 24 can run the command itself, in a clone with the whole history:
 
 ```bash
 node ku-cards-gate/src/cli.mjs --number 41 --base main --report test-results
 ```
+
+If your pipeline can fetch the description, save it to a file and add `--description-file <path>`. Then nobody has to write a file by hand.
 
 Settings go into `.ku-cards.json`. The [configuration guide](./docs/CONFIGURATION.md#4-the-command-for-every-other-pipeline) has the options and the differences from GitHub. We have tested the command and the lines of each setup, but not inside every one of these tools. [Tell us](https://github.com/vicenteopaso/ku-cards-gate/issues/new/choose) how it went.
 
@@ -210,6 +215,14 @@ I assumed the export is always UTF-8. I found nothing that promises it.
 - **A bare "nothing"** is fine for KU-14 and KU-16, unless the diff plainly says otherwise, for example with a new comment such as `// assuming UTC`. It is never fine on a card that the diff triggered.
 - **"I do not know"** is a good answer, as long as it says what is not known.
 
+**When an answer calls for action,** such as "I did not test the refund", the comment starts with it. Change it in the pull request, open an issue, or say below the answer why it can stay:
+
+```markdown
+Follow-up: #58
+```
+
+The gate finds only some of these, by [fixed words](./docs/DETECTION.md#when-an-answer-calls-for-action). It warns and does not fail the check, unless your settings say `"followUps": "block"`.
+
 [docs/DETECTION.md](./docs/DETECTION.md) lists exactly what is detected, what is missed, and which false alarms to expect.
 
 ## What it cannot do
@@ -237,14 +250,16 @@ This turns one card off, requires another, leaves documentation alone, checks on
 
 ## Keep the answers
 
-What nobody checked matters most months later, when something breaks. With `"ledger": true` the answers do not end with the pull request. Each one brings them in a file of its own, such as `known-unknowns/41-order-export.md`, which is merged with the change.
+What nobody checked matters most months later, when something breaks. With `"ledger": true` the answers do not end with the pull request. The author still answers in the description. After the merge, a second workflow saves the answers as a file, such as `known-unknowns/41-order-export.md`.
 
 - **Everyone who can read the repository can read them,** in a public one the whole world. People write differently when they know that.
 - **Nobody rewrites them.** The check fails when a pull request changes, moves or deletes an older entry. A correction is a new entry.
 - **Nobody copies them.** An answer of more than eight words that is already in the ledger, word for word, does not count for the next pull request.
-- **They stay on your default branch,** without another branch, a bot or permission to write.
+- **They stay on your default branch.** If it takes only pull requests, the workflow opens one, and the answers of later pull requests join it until you merge it.
 
-This repository keeps [its own ledger](./known-unknowns). [How to set it up](./docs/CONFIGURATION.md#keep-the-answers-for-good).
+To set it up on GitHub, add `"ledger": true` to `.github/ku-cards.json` and copy [`ku-cards-save.yml`](./templates/.github/workflows/ku-cards-save.yml) into `.github/workflows/`. **This second workflow may write to your repository** (`contents: write` and `pull-requests: write`). It runs after the merge, and runs nothing from the pull request. The check itself keeps its two permissions.
+
+This repository keeps [its own ledger](./known-unknowns). [All the details](./docs/CONFIGURATION.md#keep-the-answers-for-good).
 
 ## Safe to run
 
@@ -254,6 +269,7 @@ This repository keeps [its own ledger](./known-unknowns). [How to set it up](./d
 - **It treats that text as hostile.** In the comment it cannot mention people, make links, close issues or add HTML. Known kinds of secrets are masked.
 - **Settings come from the base branch,** so a pull request cannot loosen its own gate.
 - **No diff, no pass.** If the diff cannot be read in full, the check says "Not checked" and fails.
+- **The check cannot change your code.** Its token reads the repository and writes the comment. Only the workflow that [keeps the answers](#keep-the-answers) may write files, and you add that one yourself.
 - **Forks work.** Their token cannot comment, so the same text goes to the job summary. Pass or fail stays correct.
 
 More in [SECURITY.md](./SECURITY.md).

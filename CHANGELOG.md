@@ -4,7 +4,23 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
-Two of these fixes can turn a green check red: the footer and the settings. **Before you upgrade, correct the settings on your default branch.** Until they are right, every pull request says "Not checked", also the one that corrects them.
+**Before you upgrade:**
+
+1. **Correct the settings on your default branch** if one of them does nothing (see Fixed). Until they are right, every pull request says "Not checked", also the one that corrects them.
+2. **If you keep a ledger on GitHub,** add the [workflow that saves the answers](./templates/.github/workflows/ku-cards-save.yml). Without it nothing is kept, unless the author still adds a file.
+
+Three things can turn a green check red: the footer and the settings under Fixed, and a known kind of key or password in the description of a repository that keeps a ledger.
+
+### Added
+
+- Answers that call for action are pointed out: at the top of the comment, and as a warning of the check. An issue or a line such as `Follow-up: none, it is internal.` below the answer deals with it. `"followUps": "block"` makes the check fail until somebody has.
+- A second, optional action, `vicenteopaso/ku-cards-gate/save`. After a merge it saves the answers from the description as a file in the ledger. Where the default branch takes no direct commit, it opens one pull request for them.
+- The command reads the description from a file, with `--description-file`. The setup for GitLab fetches the description and uses it.
+
+### Changed
+
+- With a ledger, the check reads the answers in the description. Nobody has to write a file any more. For this one release, answers in a new file count as well.
+- The text for authors asks them to read their answers again before the check does. Copy `ku-cards.md` and the README of the folder again.
 
 ### Fixed
 

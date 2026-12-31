@@ -6,11 +6,13 @@ The gate runs in other people's workflows. It has no server and collects nothing
 
 | Where | What | For |
 | --- | --- | --- |
-| The comment | Answers, open cards, one suggestion | The reviewer |
-| Annotations of the check | One line for each open card, or why it was not checked | The author |
+| The comment | What calls for action, answers, open cards, one suggestion | The reviewer |
+| Annotations of the check | One line for each open card and for each answer that calls for action, or why it was not checked | The author |
 | Job summary | The same text as the comment | Forks, and anyone without access to the comment |
 | Outputs `result` and `open` | For later steps in the workflow | Teams that want to count |
 | Log of the job | The annotations, and the details of an unexpected error | Bug reports |
+
+The workflow that saves answers after a merge leaves the file, or the pull request that brings it, and one line in its log for each merged pull request. If it fails, GitHub tells whoever merged.
 
 There is no telemetry and no debug mode. A run can be repeated from the event, the diff and the settings, because the result depends on nothing else.
 

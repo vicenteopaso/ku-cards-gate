@@ -52,8 +52,8 @@ A minor version. No check changes its result without the setting. To go back, re
 
 ## 7. Documentation to update
 
-- [ ] `docs/DETECTION.md`: the words
-- [ ] `docs/CONFIGURATION.md` and the schema: the setting
-- [ ] `docs/components/pull-request-comment.md` and the examples: the new part
-- [ ] The templates for authors
-- [ ] `CHANGELOG.md`
+- [x] `docs/DETECTION.md`: the words
+- [x] `docs/CONFIGURATION.md` and the schema: the setting
+- [x] `docs/components/pull-request-comment.md` and the examples: the new part
+- [x] The templates for authors
+- [x] `CHANGELOG.md`

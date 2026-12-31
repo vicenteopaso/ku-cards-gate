@@ -113,4 +113,4 @@ With the ledger on, the author has to add a file with the answers ([ADR-0012](./
 
 - [x] The owner has decided: no long-lived branch, the file stays where nothing can fetch the description, and both ways count for one release
 - [x] On approval: this record to `Accepted`, ADR-0012 to `Superseded by ADR-0014`, and the index
-- [ ] With the code: `sdd.yaml`, the schema, the templates and the reference docs that the plan lists
+- [x] With the code: `sdd.yaml`, the schema, the templates and the reference docs that the plan lists
