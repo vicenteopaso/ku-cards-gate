@@ -15,12 +15,14 @@
  * Environment:
  *   RESULT, OPEN   Outputs of the action
  *   NUMBER, BASE   Number of the pull request, and the branch it goes into
+ *   GITHUB_EVENT_PATH   The event, from GitHub. The action takes the description from it, so
+ *                       the command gets the same one
  *
  * Exit: 0 the same, 1 different or not read
  */
 
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -54,7 +56,7 @@ const settingsOn = (branch) => {
 };
 
 const main = () => {
-  const { RESULT = "", OPEN = "", NUMBER = "", BASE = "" } = process.env;
+  const { RESULT = "", OPEN = "", NUMBER = "", BASE = "", GITHUB_EVENT_PATH = "" } = process.env;
   if (settingsOn(BASE) !== readFileSync(SETTINGS, "utf8")) {
     const wrong = unread({ result: RESULT });
     if (wrong) {
@@ -66,8 +68,11 @@ const main = () => {
   const folder = mkdtempSync(join(tmpdir(), "ku-cards-"));
   try {
     const cli = fileURLToPath(new URL("../src/cli.mjs", import.meta.url));
+    const description = join(folder, "description.md");
+    writeFileSync(description, JSON.parse(readFileSync(GITHUB_EVENT_PATH, "utf8")).pull_request.body ?? "");
     const options = ["--number", NUMBER, "--base", BASE, "--config", SETTINGS, "--mode", "advise"];
-    execFileSync(process.execPath, [cli, ...options, "--report", folder], { stdio: "inherit" });
+    const files = ["--description-file", description, "--report", folder];
+    execFileSync(process.execPath, [cli, ...options, ...files], { stdio: "inherit" });
     const wrong = compare(
       { result: RESULT, open: OPEN },
       verdictOf(readFileSync(join(folder, "ku-cards.xml"), "utf8")),
