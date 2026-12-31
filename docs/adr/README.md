@@ -54,10 +54,10 @@ Never rewrite an accepted ADR to change the decision. Write a new ADR that super
 | [0009](./0009-vendor-the-cards.md) | Vendor the cards at a version, under their own licence | Accepted | 2026-12-24 |
 | [0010](./0010-a-large-deck-a-light-gate.md) | A large deck, a light gate | Accepted | 2026-12-25 |
 | [0011](./0011-shuffle-by-number.md) | Shuffle by the number of the pull request | Accepted | 2026-12-26 |
-| [0012](./0012-the-ledger-travels-with-the-change.md) | The ledger travels with the change | Accepted | 2026-12-26 |
+| [0012](./0012-the-ledger-travels-with-the-change.md) | The ledger travels with the change | Superseded by ADR-0014 | 2026-12-26 |
 | [0013](./0013-one-command-for-every-other-pipeline.md) | One command for every other pipeline | Accepted | 2026-12-26 |
-| [0014](./0014-the-gate-keeps-the-answers.md) | Answers in the pull request, kept by the gate | Proposed | 2026-12-31 |
-| [0015](./0015-follow-up-when-an-answer-calls-for-it.md) | Follow up when an answer calls for it | Proposed | 2026-12-31 |
+| [0014](./0014-the-gate-keeps-the-answers.md) | Answers in the pull request, kept by the gate | Accepted | 2026-12-31 |
+| [0015](./0015-follow-up-when-an-answer-calls-for-it.md) | Follow up when an answer calls for it | Accepted | 2026-12-31 |
 
 ADRs 0001 to 0003 come from the template and were decided there. The owner accepts a record by merging the pull request that marks it as accepted.
 

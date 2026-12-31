@@ -2,7 +2,7 @@
 
 | Field      | Value |
 | ---------- | ----- |
-| Status     | draft: what [ADR-0014](../../adr/0014-the-gate-keeps-the-answers.md) changes waits for approval. Requirements marked "(proposed)" have no code yet |
+| Status     | approved: what [ADR-0014](../../adr/0014-the-gate-keeps-the-answers.md) changes is not implemented. Requirements marked "(proposed)" have no code yet |
 | Tier       | 2 |
 | Owner      | @vicenteopaso |
 | Created    | 2026-12-26 |
