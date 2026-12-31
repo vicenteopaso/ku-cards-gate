@@ -34,6 +34,6 @@ The process is defined in [`../SDD_GUIDE.md`](../SDD_GUIDE.md). Start a new spec
 | 0008 | [Keep the answers in a ledger](./0008-keep-a-ledger/spec.md) | draft | 2 | ADR-0012, ADR-0014 |
 | 0009 | [Install with an agent](./0009-install-with-an-agent/spec.md) | implemented | 1 | – |
 | 0010 | [Run in any pipeline](./0010-run-in-any-pipeline/spec.md) | draft | 2 | ADR-0013, ADR-0014 |
-| 0011 | [Decide what happens with what an answer uncovers](./0011-decide-what-an-answer-uncovers/spec.md) | draft | 2 | ADR-0015 |
+| 0011 | [Follow up on an answer that calls for action](./0011-follow-up-on-an-answer/spec.md) | draft | 2 | ADR-0015 |
 
 Tasks files are left out, because the work they would list is done.
