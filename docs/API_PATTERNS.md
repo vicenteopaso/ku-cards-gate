@@ -8,6 +8,7 @@ All requests go through `createApi` in [`src/infra/github.mjs`](../src/infra/git
 
 | Request | Why | Permission |
 | --- | --- | --- |
+| `GET /repos/{repo}/git/ref/heads/{branch}` | Where the base branch is now. The commit in the event stays behind | `contents: read` |
 | `GET /repos/{repo}/contents/{path}?ref=` | Settings, `.env.example`, files without a usable patch | `contents: read` |
 | `GET /repos/{repo}/pulls/{n}/files` | The diff | `pull-requests: read` |
 | `GET /repos/{repo}/pulls/{n}` | The current number of changed files, if the list does not match the event | `pull-requests: read` |

@@ -28,10 +28,13 @@ const count = (v, what) => {
   return v;
 };
 
+/** @param {unknown} v @returns {v is string} */
+export const isCommit = (v) => typeof v === "string" && /^[0-9a-f]{40,64}$/.test(v);
+
 /** @param {unknown} v @param {string} what */
 const sha = (v, what) => {
   const value = text(v, what);
-  if (!/^[0-9a-f]{40,64}$/.test(value)) throw new InputError(`${what} is not a commit`);
+  if (!isCommit(value)) throw new InputError(`${what} is not a commit`);
   return value;
 };
 

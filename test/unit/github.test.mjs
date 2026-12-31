@@ -81,3 +81,12 @@ test("REQ-0006-07: skips comments by people and odd entries when it looks for it
   );
   assert.deepEqual(await api.findComment(1, "MARK"), { id: 3, body: "MARK three" });
 });
+
+test("REQ-0005-08: asks for the commit that a branch points to now", async () => {
+  const sha = "c".repeat(40);
+  const { api, calls } = client(json({ ref: "refs/heads/release/a#b", object: { type: "commit", sha } }));
+  assert.equal(await api.tip("release/a#b"), sha);
+  assert.equal(calls[0].url, "https://api.test/repos/acme/shop/git/ref/heads/release/a%23b");
+  for (const odd of [[], {}, { object: { sha: "main" } }])
+    await assert.rejects(client(json(odd)).api.tip("main"), /did not say where the branch is/);
+});

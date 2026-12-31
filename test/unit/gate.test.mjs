@@ -13,6 +13,7 @@ test("REQ-0006-11: a fault in the gate is described in the log, not in the comme
   const outcome = await run({
     event: parseEvent("pull_request", pullRequest({ body: "", files: [{}] })),
     api: {
+      tip: async () => "b".repeat(40),
       optional: async () => null,
       files: async () => [
         {
