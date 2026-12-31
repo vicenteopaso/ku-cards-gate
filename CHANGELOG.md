@@ -4,6 +4,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.3.0]
+
 **Before you upgrade:**
 
 1. **Correct the settings on your default branch** if one of them does nothing (see Fixed). Until they are right, every pull request says "Not checked", also the one that corrects them.
