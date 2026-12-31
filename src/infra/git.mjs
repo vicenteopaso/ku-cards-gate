@@ -126,10 +126,10 @@ export const findCommits = async (base) => {
 };
 
 /**
- * @param {{ forkSha: string, headSha: string }} commits
+ * @param {{ baseSha: string, forkSha: string, headSha: string }} commits
  * @returns {Api}
  */
-export const createRepository = ({ forkSha, headSha }) => {
+export const createRepository = ({ baseSha, forkSha, headSha }) => {
   /** @param {string} ref @param {string} path */
   const list = async (ref, path) => {
     const out = (await git(["ls-tree", "-r", "-z", ref, "--", path])).toString("utf8");
@@ -192,6 +192,8 @@ export const createRepository = ({ forkSha, headSha }) => {
   return {
     optional,
     files,
+    tip: async () => baseSha, // of the only branch that anybody asks about
+    mergeBase: async () => forkSha,
 
     async paths(ref) {
       const out = await git(["ls-tree", "-r", "-z", "--name-only", ref]);

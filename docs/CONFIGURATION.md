@@ -19,7 +19,7 @@ In `advise` mode a diff that cannot be read gives `error`, not `pass`, although 
 
 ## 2. The settings file
 
-Optional. It is read **from the base branch**, so changes count after they are merged ([ADR-0008](./adr/0008-read-through-the-api.md)). A mistake in it stops the gate with a message that says where.
+Optional. It is read **from the base branch**, so changes count after they are merged ([ADR-0008](./adr/0008-read-through-the-api.md)). They then count for every open pull request too, the next time its check runs. A mistake in it stops the gate with a message that says where.
 
 For help in your editor, add this line. The schema is [in this repository](../schema/ku-cards.schema.json).
 
@@ -40,7 +40,17 @@ For help in your editor, add this line. The schema is [in this repository](../sc
 | `images` | `true` | Pictures of the open cards in the comment, three at most. |
 | `custom` | `[]` | Cards of your own, see below. |
 
-Path patterns know `**`, `*` and `?`. A pattern without a slash, such as `*.md`, matches the file name in any folder.
+Path patterns know `**`, `*` and `?`. A pattern without a slash, such as `*.md`, matches the file name in any folder. One with a slash starts at the root of the repository.
+
+These would never match, so the gate refuses them and says what to write:
+
+| Instead of | Write |
+| --- | --- |
+| `docs/`, `./docs/**`, `/docs/**` | `docs/**` |
+| `*.{png,svg}` | `*.png` and `*.svg` |
+| `!src/**` | only what you want to match: there are no exceptions |
+
+A setting that is in the file twice is refused too, because only the last one would count.
 
 ### Only pull requests by agents
 

@@ -50,7 +50,7 @@ The first version asked the author to add a file with the answers. With the shuf
 - REQ-0008-05: The comment MUST tell the author to edit the description, and never to add a file. With a ledger it MUST also say that the answers stay in the repository after the merge.
 - REQ-0008-06: A pull request that only adds entries MUST be skipped, so that anyone can add a correction.
 - REQ-0008-07: An entry that cannot be read, and more than ten of them in one pull request, MUST give the result `error`.
-- REQ-0008-08: An answer of more than eight words whose words are already in the ledger, under any card, MUST NOT count, and the comment MUST name the older entry. Case, punctuation and spacing make no difference. A bare "nothing" is not a copy.
+- REQ-0008-08: An answer of more than eight words whose words are already in the ledger of the base branch when the check runs, under any card, MUST NOT count, and the comment MUST name the older entry. Case, punctuation and spacing make no difference. A bare "nothing" is not a copy.
 - REQ-0008-09: If the older entries cannot be read, the log and the comment MUST say that nobody compared the answers with them. The check goes on.
 - REQ-0008-10 (proposed): After a merge, a second and optional workflow MUST save the answers of each merged pull request as one new file in the folder, on the default branch. The file holds the title, the number, and each answer under the heading of its card. Nothing else from the description is saved. A pull request without answers gets no file.
 - REQ-0008-11 (proposed): Right before it saves, the workflow MUST look for secrets again (REQ-0008-04). If it finds one, it MUST save nothing and fail.

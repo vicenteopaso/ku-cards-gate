@@ -153,6 +153,56 @@ test("REQ-0005-07: settings: mistakes are named, never ignored", () => {
   }
 });
 
+test("REQ-0005-13: settings: a pattern that can never match is refused, with one that does", () => {
+  for (const [pattern, instead] of [
+    ["docs/", /"docs\/" in ignore matches no file\. Write "docs\/\*\*"/],
+    ["./docs/**", /Write "docs\/\*\*"/],
+    ["/docs/**", /Write "docs\/\*\*"/],
+    ["./docs/", /Write "docs\/\*\*"/],
+    ["!src/**", /"!src\/\*\*" in ignore .* no exceptions/],
+    ["*.{png,svg}", /Write one pattern for each, such as "\*\.png"/],
+    ["./src/{a,b}/{c,d}/", /such as "src\/a\/c\/\*\*"/],
+  ]) {
+    const refused = (settings, message) =>
+      assert.throws(
+        () => parseConfig(JSON.stringify(settings), deck),
+        (e) => e instanceof ConfigError && message.test(e.message),
+        pattern,
+      );
+    refused({ ignore: ["*.md", pattern] }, instead);
+    refused({ custom: [{ id: "PAY-01", title: "a", question: "b", paths: [pattern] }] }, /custom\[0\]\.paths/);
+    refused({ release: { branches: [pattern] } }, /release\.branches/);
+  }
+  const fine = [
+    "*.md",
+    "docs/**",
+    ".github/**",
+    "**/*.snap",
+    "src/[id]/page.tsx",
+    "{{cookiecutter.name}}/**",
+    "Makefile",
+  ];
+  assert.deepEqual(parseConfig(JSON.stringify({ ignore: fine }), deck).ignore, fine);
+});
+
+test("REQ-0005-13: settings: what is written twice would lose the first, so it is refused", () => {
+  const refused = (text, message) =>
+    assert.throws(
+      () => parseConfig(text, deck),
+      (e) => e instanceof ConfigError && message.test(e.message),
+      text,
+    );
+  refused('{"skip":{"labels":["a"]},"images":true,"skip":{"authors":["b"]}}', /the file has "skip" twice/);
+  refused('{"skip":{"labels":["a"],"labels":["b"]}}', /skip has "labels" twice/);
+  refused('{"cards":{"KU-01":"off","KU-01":"on"}}', /cards has "KU-01" twice/);
+  refused('{"cards":{"KU-01":"off","ku-01":"on"}}', /cards has "ku-01" twice/);
+  refused('{"skip":{},"sk\\u0069p":{}}', /the file has "skip" twice/);
+  refused('{"custom":[{"id":"A-1","title":"a","question":"b"},{"id":"A-2","id":"A-3"}]}', /custom\[1\] has "id" twice/);
+  // the same name in two places, or as a text, is not written twice
+  const fine = '{"only":{"labels":["skip","skip"]},"skip":{"labels":["a \\"skip\\": {"]}}';
+  assert.deepEqual(parseConfig(fine, deck).skip.labels, ['a "skip": {']);
+});
+
 test("REQ-0005-01, REQ-0005-06: settings: which pull requests are checked", () => {
   const why = (settings, pr) =>
     reasonToSkip(parseConfig(JSON.stringify(settings), deck), { author: "ana", labels: [], ...pr });

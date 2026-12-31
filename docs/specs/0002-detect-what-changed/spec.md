@@ -48,7 +48,7 @@ Thirteen cards are only worth asking when the change contains the thing they are
 - REQ-0002-09: The gate MUST recognise the plain cases in which the diff contradicts a bare "nothing": a new comment that admits a guess, and files or statements that nobody asks for.
 - REQ-0002-10: Detection MUST stay quick on hostile lines.
 - REQ-0002-11: A changed interface MUST be detected when something is removed from, or different in, an API description, a schema or the entry points of a package. What is only added has no users yet and MUST NOT count.
-- REQ-0002-12: A weaker pipeline MUST be detected: a check, hook or trigger that goes away or gets a condition, a lower threshold, a rule that is turned off. A line that REQ-0002-04 or REQ-0002-05 already found MUST NOT be asked about twice.
+- REQ-0002-12: A weaker pipeline MUST be detected: a check, hook or trigger that goes away or gets a condition, a lower threshold, a rule that is turned off. Of the jobs that another job waits for, only those that are gone MUST count. A line that REQ-0002-04 or REQ-0002-05 already found MUST NOT be asked about twice.
 - REQ-0002-13: Deleted code MUST be detected: a source file, or a name that other code could use. Moves and renames MUST NOT count.
 - REQ-0002-14: A swallowed error MUST be detected: caught and dropped, caught and only logged, or a command whose failure is ignored.
 - REQ-0002-15: A new or changed limit MUST be detected: timeouts, retries, sizes of batches, pages and pools, concurrency, rate limits, memory and replicas.
@@ -68,7 +68,7 @@ Thirteen cards are only worth asking when the change contains the thing they are
 - AC-0002-09 (REQ-0002-09): Given a new comment `// assuming the API returns UTC`, when KU-14 is judged, then a bare "nothing" is contradicted.
 - AC-0002-10 (REQ-0002-10): Given 18 files full of repeated special characters, when they are read, then it takes less than 4 seconds.
 - AC-0002-11 (REQ-0002-11): Given a field that goes away in `openapi.yaml`, when it is read, then the interface trigger finds the file, and an answer may name the field.
-- AC-0002-12 (REQ-0002-12): Given a workflow that loses `npm run e2e`, when it is read, then the pipeline trigger finds the workflow. Given a new version of an action, then it finds nothing.
+- AC-0002-12 (REQ-0002-12): Given a workflow that loses `npm run e2e`, when it is read, then the pipeline trigger finds the workflow. Given a new version of an action, or `needs: [a, c]` that becomes `needs: [a, b, c]`, then it finds nothing.
 - AC-0002-13 (REQ-0002-13): Given a removed `export function legacyExport`, when it is read, then the deletion trigger finds `legacyExport`, unless another file in the diff has it.
 - AC-0002-14 (REQ-0002-14): Given an added `catch (e) {}` around `sendReceipt(order)`, when it is read, then the swallowed trigger finds the file, and an answer may name `sendReceipt`.
 - AC-0002-15 (REQ-0002-15): Given `pageSize` that goes from 50 to 500, when it is read, then the limits trigger finds `pageSize`.

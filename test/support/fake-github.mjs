@@ -66,6 +66,8 @@ const folderOf = ({ variables }, contents) => {
 /**
  * @param options.files what "list pull request files" returns
  * @param options.contents { "<ref letter>:<path>": text } for the contents API
+ * @param options.fork the commit where the change left the base branch, the same one unless that moved on
+ * @param options.tip the commit that the base branch points to now, "b..." like in the event unless it moved on
  * @param options.comments comments that exist before the run
  * @param options.readOnly refuse to write, as for a pull request from a fork
  * @param options.answer (request) => status to force, or undefined
@@ -76,6 +78,8 @@ export const fakeGitHub = async ({
   comments = [],
   readOnly = false,
   changed = files.length,
+  tip = "b".repeat(40),
+  fork = "b".repeat(40),
   answer = () => undefined,
 } = {}) => {
   const requests = [];
@@ -104,6 +108,9 @@ export const fakeGitHub = async ({
     const { path } = request;
     if (path === "/graphql")
       return send(200, { data: { repository: { object: folderOf(JSON.parse(text), contents) } } });
+    if (path === `/repos/acme/shop/compare/${"b".repeat(40)}...${"a".repeat(40)}`)
+      return send(200, { merge_base_commit: { sha: fork }, commits: [] });
+    if (path.startsWith("/repos/acme/shop/git/ref/heads/")) return send(200, { object: { type: "commit", sha: tip } });
     if (path === "/repos/acme/shop/pulls/41") return send(200, { number: 41, changed_files: changed });
     if (path === "/repos/acme/shop/pulls/41/files") return send(200, slice(files.slice(0, 3000)));
     if (path.startsWith("/repos/acme/shop/git/trees/")) {

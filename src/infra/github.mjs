@@ -1,6 +1,6 @@
 // The few GitHub API calls the gate needs. It talks to no other host.
 
-import { isObject, parseFolder, parseListedFiles } from "../domain/event.mjs";
+import { isCommit, isObject, parseFolder, parseListedFiles } from "../domain/event.mjs";
 import { decodeText } from "../domain/text.mjs";
 
 /** @typedef {import("../../types/index.d.ts").Api} Api */
@@ -86,10 +86,11 @@ export const createApi = ({ url, graphql = `${url}/graphql`, token, repo, fetch 
   /** @param {string} path @returns {Promise<unknown>} */
   const get = async (path) => (await call("GET", `${base}${path}`)).json();
 
+  const encoded = (/** @type {string} */ path) => path.split("/").map(encodeURIComponent).join("/");
+
   /** @type {Api["raw"]} */
   const raw = async (path, ref) => {
-    const encoded = path.split("/").map(encodeURIComponent).join("/");
-    const response = await call("GET", `${base}/contents/${encoded}?ref=${encodeURIComponent(ref)}`, {
+    const response = await call("GET", `${base}/contents/${encoded(path)}?ref=${encodeURIComponent(ref)}`, {
       accept: "application/vnd.github.raw+json",
     });
     const bytes = Buffer.from(await response.arrayBuffer());
@@ -108,6 +109,21 @@ export const createApi = ({ url, graphql = `${url}/graphql`, token, repo, fetch 
         if (error instanceof ApiError && error.status === 404) return null;
         throw error;
       }
+    },
+
+    async tip(branch) {
+      const answer = await get(`/git/ref/heads/${encoded(branch)}`);
+      const sha = isObject(answer) && isObject(answer.object) ? answer.object.sha : undefined;
+      if (!isCommit(sha)) throw new ApiError("GitHub did not say where the branch is", 0);
+      return sha;
+    },
+
+    async mergeBase(base, head) {
+      // from the second page on, the answer leaves out the files
+      const answer = await get(`/compare/${base}...${head}?per_page=1&page=2`);
+      const sha = isObject(answer) && isObject(answer.merge_base_commit) ? answer.merge_base_commit.sha : undefined;
+      if (!isCommit(sha)) throw new ApiError("GitHub did not say where the change began", 0);
+      return sha;
     },
 
     async paths(ref) {

@@ -60,6 +60,18 @@ test("REQ-0003-02: an answer that does not mention the new dependency", async ()
   assert.match(r.stdout, /KU-01 New dependency: The diff adds date-fns, and the answer does not name it/);
 });
 
+test("REQ-0001-09: a last answer that is empty is still open above the footer of a tool", async () => {
+  const footer = "\n---\n\u{1F916} Generated with [Claude Code](https://claude.com/claude-code)\n\nCloses #12\n";
+  const first = "### KU-14\nNothing.\n\n### KU-16\nNothing.\n\n### KU-15\n";
+  for (const answer of ["", "TODO", "yes"]) {
+    const r = await scene({ files: [source] }, { body: first + answer + footer });
+    assert.deepEqual([r.code, r.output.open], [1, "KU-15"], answer);
+  }
+  const good = await scene({ files: [manifest] }, { body: NAMED + footer });
+  assert.equal(good.code, 0, good.stdout);
+  assert.doesNotMatch(good.comments[0].body, /Generated with|Closes/);
+});
+
 test("REQ-0003-03: a bare nothing that the diff contradicts", async () => {
   const r = await scene({ files: [manifest] }, { body: `${ALWAYS}\n### KU-01\nNothing.` });
   assert.equal(r.code, 1);
@@ -192,6 +204,33 @@ test("REQ-0006-05: a file too large for a patch is read from both commits", asyn
   assert.equal(r.output.open, "KU-01");
 });
 
+test("REQ-0006-05: a file without a patch is compared with the commit where the change began", async () => {
+  // the base branch gained an export after the change left it, and the change does not touch it
+  const big = { filename: "src/money.ts", status: "modified", additions: 1, deletions: 0, changes: 1 };
+  const old = "export const round = (n) => Math.round(n);\n";
+  const contents = {
+    "d:src/money.ts": old,
+    "b:src/money.ts": `${old}export const split = (n, by) => n / by;\n`,
+    "a:src/money.ts": `${old}const cents = 100;\n`,
+  };
+  const r = await scene({ files: [big], contents, fork: "d".repeat(40) }, { body: ALWAYS });
+  assert.equal(r.code, 0, r.stdout);
+  // an export that the change itself removes is still found
+  const removed = { ...contents, "a:src/money.ts": "const cents = 100;\n" };
+  const r2 = await scene({ files: [big], contents: removed, fork: "d".repeat(40) }, { body: ALWAYS });
+  assert.equal(r2.output.open, "KU-09");
+  assert.match(r2.stdout, /removes round\./);
+});
+
+test("REQ-0006-05: without the commit where the change began, a file without a patch is not read", async () => {
+  const big = { filename: "src/a.ts", status: "modified", additions: 1, deletions: 0, changes: 1 };
+  const contents = { "b:src/a.ts": "", "a:src/a.ts": "const a = 1;\n" };
+  const answer = (q) => (q.path.includes("/compare/") ? 404 : undefined);
+  const r = await scene({ files: [big, source], contents, answer }, { body: ALWAYS });
+  assert.equal(r.output.result, "error");
+  assert.match(r.stdout, /no readable diff for src\/a\.ts/);
+});
+
 test("REQ-0006-05: a patch that GitHub cut short is not trusted", async () => {
   const short = { ...listed("src/a.ts", "+const a = 1;"), additions: 900 };
   const contents = { "b:src/a.ts": "", "a:src/a.ts": "const a = 1;\nconst k = process.env.LATE_KEY;\n" };
@@ -250,6 +289,23 @@ test("REQ-0005-08: settings come from the base branch, and a change to them is p
   assert.equal(r.output.open, "KU-01");
   assert.match(r.comments[0].body, /changes the settings of this check/);
   assert.match(r.comments[0].body, /changes the workflow that runs this check/);
+});
+
+test("REQ-0005-08: a pull request that was open before gets the settings that the base branch has now", async () => {
+  const contents = {
+    "b:.github/ku-cards.json": "{}",
+    "c:.github/ku-cards.json": '{"cards":{"KU-15":"off"}}',
+    "a:.github/ku-cards.json": '{"cards":{"KU-01":"off","KU-14":"off","KU-15":"off","KU-16":"off"}}',
+  };
+  const r = await scene({ files: [manifest], contents, tip: "c".repeat(40) }, { body: "" });
+  assert.equal(r.output.open, "KU-01,KU-14,KU-16");
+});
+
+test("REQ-0005-08: without the base branch there are no settings, and no pass", async () => {
+  const answer = (q) => (q.path.includes("/git/ref/") ? 404 : undefined);
+  const r = await scene({ files: [source], answer }, { body: ALWAYS });
+  assert.deepEqual([r.code, r.output.result], [1, "error"]);
+  assert.match(r.stdout, /The branch main could not be read/);
 });
 
 test("REQ-0005-07: a mistake in the settings stops the gate and says where", async () => {
@@ -430,6 +486,19 @@ test("REQ-0008-08: an answer copied from the ledger is not accepted", async () =
   assert.equal(r.output.open, "KU-14");
   assert.match(r.stdout, /KU-14 [^\n]*word for word, in known-unknowns\/2027\/7-refund\.md/);
   assert.match(r.comments[0].body, /word for word, in `known-unknowns\/2027\/7-refund\.md`/);
+});
+
+test("REQ-0008-08: an answer is compared with the ledger that the base branch has now", async () => {
+  const path = "known-unknowns/41-export.md";
+  const settings = LEDGER["b:.github/ku-cards.json"];
+  const contents = { "c:.github/ku-cards.json": settings, [`a:${path}`]: ALWAYS };
+  const options = { files: [source, entry(path)], tip: "c".repeat(40) };
+  const copied = await scene({ ...options, contents: { ...contents, "c:known-unknowns/40-refund.md": ALWAYS } }, {});
+  assert.equal(copied.output.open, "KU-14");
+  assert.match(copied.stdout, /word for word, in known-unknowns\/40-refund\.md/);
+  // after the merge its own entry is there as well, and somebody may still edit the description
+  const merged = await scene({ ...options, contents: { ...contents, [`c:${path}`]: ALWAYS } }, {});
+  assert.equal(merged.code, 0, merged.stdout);
 });
 
 test("REQ-0008-09: a ledger that cannot be read is said aloud, and does not stop the check", async () => {

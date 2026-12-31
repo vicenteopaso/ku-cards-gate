@@ -88,7 +88,7 @@ const config = await api.optional(path, pr.headSha);
 
 ```js
 // ✅ From the base branch
-const config = await api.optional(path, pr.baseSha);
+const config = await api.optional(path, await api.tip(pr.baseBranch));
 ```
 
 Labels and authors come from the event, never from the description.
