@@ -60,6 +60,18 @@ test("REQ-0003-02: an answer that does not mention the new dependency", async ()
   assert.match(r.stdout, /KU-01 New dependency: The diff adds date-fns, and the answer does not name it/);
 });
 
+test("REQ-0001-09: a last answer that is empty is still open above the footer of a tool", async () => {
+  const footer = "\n---\n\u{1F916} Generated with [Claude Code](https://claude.com/claude-code)\n\nCloses #12\n";
+  const first = "### KU-14\nNothing.\n\n### KU-16\nNothing.\n\n### KU-15\n";
+  for (const answer of ["", "TODO", "yes"]) {
+    const r = await scene({ files: [source] }, { body: first + answer + footer });
+    assert.deepEqual([r.code, r.output.open], [1, "KU-15"], answer);
+  }
+  const good = await scene({ files: [manifest] }, { body: NAMED + footer });
+  assert.equal(good.code, 0, good.stdout);
+  assert.doesNotMatch(good.comments[0].body, /Generated with|Closes/);
+});
+
 test("REQ-0003-03: a bare nothing that the diff contradicts", async () => {
   const r = await scene({ files: [manifest] }, { body: `${ALWAYS}\n### KU-01\nNothing.` });
   assert.equal(r.code, 1);
