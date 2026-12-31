@@ -224,6 +224,57 @@ export interface Api {
   updateComment(id: number, body: string): Promise<void>;
 }
 
+/** What a push says that the action for the ledger needs. */
+export interface PushEvent {
+  ref: string;
+  defaultBranch: string;
+  /** Empty when somebody started the workflow by hand. */
+  commits: string[];
+}
+
+/** A pull request as it is after the merge. */
+export interface Merged {
+  number: number;
+  title: string;
+  body: string;
+  url: string;
+  merged: boolean;
+  /** The branches it came from and went into. */
+  base: string;
+  head: string;
+}
+
+export type Refusal = { result: "refused"; reason: string };
+
+/** GitHub, for the action that writes entries of the ledger. */
+export interface Store extends Pick<Api, "tip" | "optional" | "folder"> {
+  wait(ms: number): Promise<void>;
+  /** For each commit, the pull requests that it belongs to. */
+  pullsBehind(commits: string[]): Promise<Merged[][]>;
+  pull(number: number): Promise<Merged | null>;
+  /** Add a new file. "moved": the branch got another commit in between. "gone": there is no such branch. */
+  add(
+    path: string,
+    text: string,
+    message: string,
+    branch: string,
+  ): Promise<{ result: "added" | "moved" | "exists" | "gone" } | Refusal>;
+  /** The commit that a branch points to, or null when there is no such branch. */
+  branch(name: string): Promise<string | null>;
+  /** False when it was there already. */
+  createBranch(name: string, sha: string): Promise<boolean>;
+  /** Delete a branch, but only if it still points to this commit. */
+  removeBranch(name: string, sha: string): Promise<boolean>;
+  /** The number of the open pull request from one branch into another. */
+  openPull(head: string, into: string): Promise<number | null>;
+  createPull(pull: {
+    title: string;
+    body: string;
+    head: string;
+    base: string;
+  }): Promise<{ result: "opened" } | { result: "forbidden" } | Refusal>;
+}
+
 export type Say = (title: string, message: string) => void;
 
 export interface Reporter {

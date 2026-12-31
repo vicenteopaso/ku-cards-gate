@@ -1,16 +1,22 @@
-// The few GitHub API calls the gate needs. It talks to no other host.
+// The few GitHub API calls the check needs. It talks to no other host. What writes to the
+// repository is in store.mjs, which the check never loads.
 
 import { isCommit, isObject, parseFolder, parseListedFiles } from "../domain/event.mjs";
-import { decodeText } from "../domain/text.mjs";
+import { decodeText, oneLine } from "../domain/text.mjs";
 
 /** @typedef {import("../../types/index.d.ts").Api} Api */
 /** @typedef {import("../../types/index.d.ts").ListedFile} ListedFile */
+/** @typedef {{ url: string, graphql?: string, token: string, repo: string, fetch?: typeof globalThis.fetch, wait?: (ms: number) => Promise<void> }} Access */
 
 export class ApiError extends Error {
-  /** @param {string} message @param {number} status HTTP status, or 0 when there was no answer */
-  constructor(message, status) {
+  /**
+   * @param {string} message @param {number} status HTTP status, or 0 when there was no answer
+   * @param {string} [reason] what GitHub said about it
+   */
+  constructor(message, status, reason = "") {
     super(message);
     this.status = status;
+    this.reason = reason;
   }
 }
 
@@ -35,11 +41,28 @@ const pause = (response, attempt) => {
   return Math.min(asked > 0 ? asked * 1000 : 1000 * 2 ** (attempt - 1), 30_000);
 };
 
-/**
- * @param {{ url: string, graphql?: string, token: string, repo: string, fetch?: typeof globalThis.fetch, wait?: (ms: number) => Promise<void> }} options
- * @returns {Api}
- */
-export const createApi = ({ url, graphql = `${url}/graphql`, token, repo, fetch = globalThis.fetch, wait = sleep }) => {
+/** The words in an answer that says no. It may have none. @param {Response} response */
+const reasonIn = async (response) => {
+  try {
+    const answer = await response.json();
+    return isObject(answer) && typeof answer.message === "string" ? oneLine(answer.message, 300) : "";
+  } catch {
+    return ""; // not JSON: the status has to do
+  }
+};
+
+/** @param {string} path */
+export const encoded = (path) => path.split("/").map(encodeURIComponent).join("/");
+
+/** One way to ask, for everything that talks to GitHub. @param {Access} access */
+export const createClient = ({
+  url,
+  graphql = `${url}/graphql`,
+  token,
+  repo,
+  fetch = globalThis.fetch,
+  wait = sleep,
+}) => {
   /**
    * @param {string} method
    * @param {string} path
@@ -69,8 +92,8 @@ export const createApi = ({ url, graphql = `${url}/graphql`, token, repo, fetch 
         problem = new ApiError(
           `GitHub answered ${response.status} to ${method} ${path.split("?")[0]}`,
           response.status,
+          await reasonIn(response),
         );
-        await response.body?.cancel();
       } catch (error) {
         problem = new ApiError(`GitHub could not be reached (${error instanceof Error ? error.name : "unknown"})`, 0);
       }
@@ -86,7 +109,26 @@ export const createApi = ({ url, graphql = `${url}/graphql`, token, repo, fetch 
   /** @param {string} path @returns {Promise<unknown>} */
   const get = async (path) => (await call("GET", `${base}${path}`)).json();
 
-  const encoded = (/** @type {string} */ path) => path.split("/").map(encodeURIComponent).join("/");
+  const [owner, name] = repo.split("/");
+  /**
+   * The answer to a GraphQL question about this repository, or null when there is none. A
+   * question changes nothing, so it may be asked again.
+   *
+   * @param {string} query @param {Record<string, unknown>} [variables]
+   */
+  const ask = async (query, variables = {}) => {
+    const body = { query, variables: { owner, name, ...variables } };
+    const answer = await (await call("POST", "/graphql", { body, to: graphql, tries: 3 })).json();
+    const data = isObject(answer) && !answer.errors && isObject(answer.data) ? answer.data : {};
+    return isObject(data.repository) ? data.repository : null;
+  };
+
+  return { call, base, get, ask, graphql };
+};
+
+/** @param {Access} access @returns {Api} */
+export const createApi = (access) => {
+  const { call, base, get, ask } = createClient(access);
 
   /** @type {Api["raw"]} */
   const raw = async (path, ref) => {
@@ -134,13 +176,9 @@ export const createApi = ({ url, graphql = `${url}/graphql`, token, repo, fetch 
     },
 
     async folder(path, ref) {
-      const [owner, name] = repo.split("/");
-      const body = { query: FOLDER, variables: { owner, name, at: `${ref}:${path}` } };
-      // a question changes nothing, so it may be asked again
-      const answer = await (await call("POST", "/graphql", { body, to: graphql, tries: 3 })).json();
-      const data = isObject(answer) && !answer.errors && isObject(answer.data) ? answer.data : {};
-      if (!isObject(data.repository)) throw new ApiError("GitHub did not list the folder", 0);
-      return parseFolder(data.repository.object, path);
+      const answer = await ask(FOLDER, { at: `${ref}:${path}` });
+      if (!answer) throw new ApiError("GitHub did not list the folder", 0);
+      return parseFolder(answer.object, path);
     },
 
     async changedFiles(number) {

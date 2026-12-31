@@ -4,6 +4,8 @@
 /** @typedef {import("../../types/index.d.ts").FileText} FileText */
 /** @typedef {import("../../types/index.d.ts").GateEvent} GateEvent */
 /** @typedef {import("../../types/index.d.ts").ListedFile} ListedFile */
+/** @typedef {import("../../types/index.d.ts").Merged} Merged */
+/** @typedef {import("../../types/index.d.ts").PushEvent} PushEvent */
 
 export class InputError extends Error {}
 
@@ -66,6 +68,42 @@ export const parseEvent = (name, payload) => {
       baseSha: sha(base.sha, "pull_request.base.sha"),
       headSha: sha(object(pr.head, "pull_request.head").sha, "pull_request.head.sha"),
     },
+  };
+};
+
+/**
+ * What the action that saves the answers needs to know about its event: a push, or a start by hand.
+ *
+ * @param {unknown} payload the parsed webhook payload
+ * @returns {PushEvent}
+ */
+export const parsePush = (payload) => {
+  const event = object(payload, "the event");
+  const list = Array.isArray(event.commits) ? event.commits : [];
+  const commits = [...list.map((c) => object(c, "a commit").id), ...(event.after === undefined ? [] : [event.after])];
+  return {
+    ref: text(event.ref, "ref"),
+    defaultBranch: text(object(event.repository, "repository").default_branch, "repository.default_branch"),
+    commits: [...new Set(commits.map((id) => sha(id, "a commit")))],
+  };
+};
+
+/**
+ * A pull request, from the answer to a GraphQL question about it.
+ *
+ * @param {unknown} value
+ * @returns {Merged}
+ */
+export const parseMerged = (value) => {
+  const pull = object(value, "a pull request");
+  return {
+    number: count(pull.number, "the number of a pull request"),
+    title: text(pull.title, "the title of a pull request"),
+    body: text(pull.body, "the description of a pull request"),
+    url: text(pull.url, "the address of a pull request"),
+    merged: pull.merged === true,
+    base: text(pull.baseRefName, "the base branch of a pull request"),
+    head: text(pull.headRefName, "the branch of a pull request"),
   };
 };
 

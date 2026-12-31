@@ -81,6 +81,15 @@ test("REQ-0006-09: the code imports Node modules and its own files, nothing else
   }
 });
 
+/** An entry point and every module that it brings along. */
+const loadedBy = (path, loaded = new Set()) => {
+  if (loaded.has(path)) return loaded;
+  loaded.add(path);
+  for (const [, from] of read(path).matchAll(/^import [^"]*"(\.[^"]+)";$/gm))
+    loadedBy(join(dirname(path), from), loaded);
+  return loaded;
+};
+
 test("REQ-0006-09, REQ-0010-03: the action starts no process, and the command starts only git", () => {
   const starters = all.filter((f) => f.startsWith("src/") && /child_process/.test(read(f)));
   assert.deepEqual(starters, ["src/infra/git.mjs"]);
@@ -92,25 +101,39 @@ test("REQ-0006-09, REQ-0010-03: the action starts no process, and the command st
   );
   assert.doesNotMatch(git, /shell\s*:|"(?:fetch|push|pull|clone|config|checkout|remote)"/);
 
-  const loaded = new Set();
-  const load = (path) => {
-    if (loaded.has(path)) return;
-    loaded.add(path);
-    for (const [, from] of read(path).matchAll(/^import [^"]*"(\.[^"]+)";$/gm)) load(join(dirname(path), from));
-  };
-  load("src/main.mjs"); // what the action runs
-  assert.ok(loaded.size > 5);
-  assert.equal(loaded.has("src/infra/git.mjs"), false);
+  for (const entry of ["src/main.mjs", "src/save.mjs"]) assert.equal(loadedBy(entry).has("src/infra/git.mjs"), false);
 });
 
-test("REQ-0006-10: the workflow for users needs no checkout and two permissions", () => {
-  const workflow = read("templates/.github/workflows/ku-cards.yml");
-  const block = /^permissions:\n((?: {2}.*\n)+)/m.exec(workflow)[1];
-  assert.deepEqual(
-    [...block.matchAll(/^ {2}([\w-]+): (\w+)/gm)].map((m) => `${m[1]}: ${m[2]}`),
-    ["contents: read", "pull-requests: write"],
-  );
-  assert.doesNotMatch(workflow, /uses: actions\/checkout|pull_request_target|^\s*(?:- )?run:/m);
+test("REQ-0006-10: the check and the command do not load what writes to the repository", () => {
+  assert.ok(loadedBy("src/save.mjs").has("src/infra/store.mjs"));
+  for (const entry of ["src/main.mjs", "src/cli.mjs"]) assert.equal(loadedBy(entry).has("src/infra/store.mjs"), false);
+});
+
+test("REQ-0006-10: the workflows for users need no checkout and two permissions each", () => {
+  for (const [name, permissions] of [
+    ["ku-cards.yml", ["contents: read", "pull-requests: write"]],
+    ["ku-cards-save.yml", ["contents: write", "pull-requests: write"]],
+  ]) {
+    const workflow = read(`templates/.github/workflows/${name}`);
+    const block = /^permissions:\n((?: {2}.*\n)+)/m.exec(workflow)[1];
+    assert.deepEqual(
+      [...block.matchAll(/^ {2}([\w-]+): (\w+)/gm)].map((m) => `${m[1]}: ${m[2]}`),
+      permissions,
+    );
+    assert.doesNotMatch(workflow, /uses: actions\/checkout|pull_request_target|^\s*(?:- )?run:/m);
+  }
+});
+
+test("REQ-0006-10, REQ-0008-13: answers are saved after a merge only, and no run waits for another", () => {
+  for (const path of ["templates/.github/workflows/ku-cards-save.yml", ".github/workflows/ku-cards-save.yml"]) {
+    const workflow = read(path);
+    const [, events] = /^on:\n([\s\S]*?)\n(?=\S)/m.exec(workflow);
+    assert.deepEqual(
+      [...events.matchAll(/^ {2}(\w+):/gm)].map((m) => m[1]),
+      ["push", "workflow_dispatch"],
+    );
+    assert.doesNotMatch(workflow, /^\s*concurrency:/m);
+  }
 });
 
 test("no import goes round in a circle", () => {

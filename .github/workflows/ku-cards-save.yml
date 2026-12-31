@@ -1,0 +1,36 @@
+name: Keep the answers
+
+# This repository saves its own answers after a merge (ADR-0014).
+on:
+  push:
+    branches: [main]
+  # for a pull request whose answers are missing, for example after "[skip ci]"
+  workflow_dispatch:
+    inputs:
+      number:
+        description: Number of the merged pull request
+        required: true
+
+permissions:
+  contents: read
+
+# No concurrency group: a waiting run would be dropped, and its answers with it.
+jobs:
+  save:
+    name: save
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      # The action as it is on main. Users of the action need no checkout.
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Save the answers
+        uses: ./save
+        with:
+          number: ${{ inputs.number }}
