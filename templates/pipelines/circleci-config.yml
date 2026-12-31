@@ -10,7 +10,7 @@ jobs:
     docker:
       - image: node:24
     environment:
-      KU_CARDS_GATE: v0.2.0 # replace it with the commit of the release, a tag can move
+      KU_CARDS_GATE: v0.3.0 # replace it with the commit of the release, a tag can move
       NUMBER: << pipeline.event.github.pull_request.number >>
       BASE: << pipeline.event.github.pull_request.base.ref >>
     steps:

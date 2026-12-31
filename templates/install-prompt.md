@@ -28,7 +28,7 @@ Find out, and tell me in a few lines:
 
 - On GitHub: do the settings of the repository allow actions from other owners? `gh api repos/{owner}/{repo}/actions/permissions` shows it. If you may not read that, say so.
 - On GitHub: can a check stop a merge here at all? Run `gh api repos/{owner}/{repo}/rulesets`. If it answers 403 and tells you to upgrade or to make the repository public, this is a private repository on a free plan. It has no required checks, so `block` can only show a red cross and never stop a merge. Tell me this before your first question. If it answers 403 for another reason, say that you could not find out.
-- On GitHub: does the default branch take direct commits? Look for `pull_request` or `required_status_checks` in `gh api repos/{owner}/{repo}/rules/branches/{branch}`, and in `gh api repos/{owner}/{repo}/branches/{branch}/protection`. The second answers 404 if there is no such protection, or if you may not read it. It decides how the ledger gets there: as a commit, or through a pull request that somebody has to merge.
+- On GitHub: does the default branch take direct commits? Look for `pull_request` or `required_status_checks` in `gh api repos/{owner}/{repo}/rules/branches/{branch}`, and in `gh api repos/{owner}/{repo}/branches/{branch}/protection`. The second answers 404 if there is no such protection, or if you may not read it. If both answer 403 and tell you to upgrade, there can be no such rule, so the branch takes direct commits. This decides how the ledger gets there: as a commit, or through a pull request that somebody has to merge.
 - Does CI skip work when only documentation changes (`paths`, `paths-ignore`, GitLab `rules:changes`, or a script)? If so, the ledger belongs in a folder that this filter already counts as documentation, such as `docs/known-unknowns`. Otherwise a pull request that only brings ledger files starts the whole of CI.
 - On GitLab: do the other jobs run in merge request pipelines? Look for `workflow` and `rules`. It matters in step 4.
 - Which branch is the default one on the server? What is checked out here may be another branch, or an old state of it. Look with `git remote show origin`.
@@ -63,7 +63,7 @@ Clone the release into a temporary folder outside this repository:
 
 ```bash
 gate="$(mktemp -d)/gate"
-git clone --quiet --depth 1 --branch v0.2.0 https://github.com/vicenteopaso/ku-cards-gate "$gate"
+git -c advice.detachedHead=false clone --quiet --depth 1 --branch v0.3.0 https://github.com/vicenteopaso/ku-cards-gate "$gate"
 git -C "$gate" rev-parse HEAD
 echo "$gate"
 ```
@@ -85,7 +85,7 @@ If there are changes here that are not committed, leave them alone. When Git ref
 
 Copy `$gate/templates/.github/workflows/ku-cards.yml` to `.github/workflows/ku-cards.yml`, then change only this:
 
-- Pin the action to the commit, and keep the version beside it: `uses: vicenteopaso/ku-cards-gate@<the commit> # v0.2.0`. A tag can move, a commit cannot.
+- Pin the action to the commit, and keep the version beside it: `uses: vicenteopaso/ku-cards-gate@<the commit> # v0.3.0`. A tag can move, a commit cannot.
 - Set `mode` to `advise` or `block`, as I chose.
 - If there is a merge queue, add `merge_group:` under `on:`. Otherwise a required check would wait there forever.
 
@@ -93,7 +93,7 @@ Keep both permissions as they are, and add no others: `contents: read` for the s
 
 **With the ledger,** also copy `$gate/templates/.github/workflows/ku-cards-save.yml` to `.github/workflows/ku-cards-save.yml`. It saves the answers after a merge. Change only this:
 
-- Pin it to the same commit: `uses: vicenteopaso/ku-cards-gate/save@<the commit> # v0.2.0`.
+- Pin it to the same commit: `uses: vicenteopaso/ku-cards-gate/save@<the commit> # v0.3.0`.
 - Under `branches:`, name the default branch.
 
 Its permissions are `contents: write` for the file with the answers, and `pull-requests: write` to bring that file along if the default branch takes no direct commit. Add no others, and never give `contents: write` to the first workflow. If the default branch takes no direct commits, look whether `can_approve_pull_request_reviews` is true in `gh api repos/{owner}/{repo}/actions/permissions/workflow`. If it is not, do not change it. Put it on my list in step 9.
@@ -102,7 +102,7 @@ Its permissions are `contents: write` for the file with the answers, and `pull-r
 
 Add the job from `$gate/templates/pipelines/gitlab-ci.yml` to `.gitlab-ci.yml`, or create that file. Then:
 
-- Set `KU_CARDS_GATE` to the commit from step 3, with `# v0.2.0` beside it, and `--mode` to `advise` or `block`.
+- Set `KU_CARDS_GATE` to the commit from step 3, with `# v0.3.0` beside it, and `--mode` to `advise` or `block`.
 - If the file has its own `stages`, give the job one of them.
 - This job starts a merge request pipeline. If the other jobs run only in branch pipelines, GitLab may look at this small pipeline alone when it decides whether to merge, and a failed test would no longer stop it. Tell me, and suggest the `include` from the comment in the template. It changes when all jobs run, so add it only if I say yes.
 
@@ -118,7 +118,7 @@ Write `.github/ku-cards.json` with what I chose. Outside GitHub the file is `.ku
 
 ```json
 {
-  "$schema": "https://raw.githubusercontent.com/vicenteopaso/ku-cards-gate/v0.2.0/schema/ku-cards.schema.json",
+  "$schema": "https://raw.githubusercontent.com/vicenteopaso/ku-cards-gate/v0.3.0/schema/ku-cards.schema.json",
   "ledger": true
 }
 ```

@@ -24,6 +24,6 @@ jobs:
     steps:
       # No checkout: this reads what is merged through the API and runs nothing from it.
       # Pin this to the commit of the release you reviewed.
-      - uses: vicenteopaso/ku-cards-gate/save@v0.2.0
+      - uses: vicenteopaso/ku-cards-gate/save@v0.3.0
         with:
           number: ${{ inputs.number }}
