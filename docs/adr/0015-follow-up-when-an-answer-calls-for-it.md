@@ -19,7 +19,8 @@ How does the gate bring such an answer to the attention of the developer or the 
 ## Decision drivers
 
 - An answer that calls for action gets attention before the merge. All other answers need nothing more.
-- An agent reacts to a check that fails, and easily misses a remark next to one that passes.
+- It informs. It stops a merge only where a team has asked for that.
+- An agent easily misses a remark next to a check that passes.
 - The same pull request always gets the same result, without a model (ADR-0006).
 - No new permission for the check, and any issue tracker.
 
@@ -47,10 +48,18 @@ Follow-up: open, the owner has to choose the limit.
 **The gate looks second.** Fixed words such as "I did not test", "nobody would notice", "not yet" or "has to be" point to an answer that calls for something. If it has no follow-up and no link to an issue, the gate brings it up:
 
 - **At the top of the comment**, before the answers, with the words that it found and the three ways to deal with it.
-- **In the log of the check**, where an agent looks when a check fails.
-- **In `block` mode the check fails** until it is dealt with. In `advise` mode it only says so.
+- **In the headline**, with the number of such answers, so that "All 3 questions are answered" is not the whole message.
+- **As a warning of the check**, which GitHub shows next to the result, also when it passes.
 
-`Follow-up: open` is for what the author may not decide. It stays at the top, and the check fails, until somebody has decided.
+**The check does not fail for it.** A team that wants it to can say so in the settings:
+
+```json
+{ "followUps": "block" }
+```
+
+Then the check fails until each of these answers is dealt with. Where that check is required, the merge waits. Without the setting, or with `"show"`, nothing changes in the result. `mode: advise` never fails, whatever the setting says.
+
+`Follow-up: open` is for what the author may not decide. It stays at the top until somebody has decided.
 
 **An answer that calls for nothing needs nothing.** No line, no form, no word more than today.
 
@@ -60,13 +69,14 @@ The ledger keeps the follow-up with the answer (ADR-0014).
 
 **Positive**
 
-- What an answer uncovers is dealt with, logged, or explained before the merge.
+- What an answer uncovers is in front of everyone before the merge, together with what can be done about it.
+- No check that passes today fails tomorrow. A team chooses to be strict.
 - Nothing more to write where nothing was uncovered.
-- An agent that follows the instructions passes the first time.
 - Fixed rules, no new permission, no request to a tracker.
 
 **Negative**
 
+- Without the setting, an author can still merge and ignore it. The instructions therefore say to read the comment also when the check passes.
 - The words miss some answers, and point to some that call for nothing. See the numbers below. A false one costs a line: `Follow-up: none, because …`.
 - Good answers often say what was not checked. So most pull requests will have at least one that the words point to.
 - The words are English, like the rest of the gate.
@@ -111,6 +121,6 @@ These numbers flatter the list. The same author sorted the answers and wrote the
 
 ## Follow-ups
 
-- [ ] The owner answers the two questions in the [spec](../specs/0011-follow-up-on-an-answer/spec.md#7-open-questions)
+- [x] The owner has decided: the comment shows it, the check does not fail for it, and a setting makes it fail
 - [ ] On approval: this record to `Accepted`, and the index
 - [ ] With the code: the list of words in [Detection](../DETECTION.md), the schema, the templates, the examples and [Configuration](../CONFIGURATION.md)
