@@ -100,7 +100,7 @@ A package that another manifest on the base branch already has is not new either
 
 **Detected:** a step, trigger or `needs` that goes away or changes in GitHub Actions, GitLab, CircleCI, Azure, Bitbucket, Travis, Buildkite or a Jenkinsfile; a condition, a path filter or `allow_failure` on a step that was there; removed lines in Git hooks and pre-commit settings; `USER`, `HEALTHCHECK` and test steps that leave a Dockerfile; a removed script such as `lint` or `typecheck` in `package.json`; a lower coverage threshold, a lint rule turned `off`, `strict: false`.
 
-**Not weaker:** new steps, new versions of actions and hooks, the same command with one more option, workflows that only look after issues and labels. What KU-04 or KU-05 already asks about is not asked again.
+**Not weaker:** new steps, new versions of actions and hooks, the same command with one more option, a `needs` that waits for more jobs or is only written in another way, workflows that only look after issues and labels. What KU-04 or KU-05 already asks about is not asked again.
 
 **Missed:** checks that are set outside the repository, such as branch rules; a script that keeps its name and does less; an inline `eslint-disable`.
 
@@ -167,7 +167,7 @@ Upper and lower case do not matter, and only whole words count: `react` is not f
 | KU-05 | the permission or role, a part of it such as `contents`, or the file |
 | KU-06 | the variable |
 | KU-07 | a field, type or path that changed, or the file |
-| KU-08 | a word from the step or setting, or the file |
+| KU-08 | a word from the step or setting, a job that left `needs`, or the file |
 | KU-09 | the name, or the file |
 | KU-10 | the function whose failure is dropped, or the file |
 | KU-11 | the setting, also as separate words ("page size"), or the file |
