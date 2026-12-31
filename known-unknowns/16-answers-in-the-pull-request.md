@@ -12,7 +12,7 @@ Follow-up: open. The first merge in this repository after this one shows what a 
 
 ### KU-21 What did you try that did not work?
 
-`pull_request_target` was the first choice for saving after the merge, until I read that GitHub has blocked it by default in public repositories since 2 December 2026. A concurrency group was the first choice against two merges at the same moment. By default it keeps one waiting run and cancels the others, so a third merge would have cost the second its entry. A branch of its own for the ledger was my way around a protected `main`, and the owner refused a second long-lived branch. Then I had every answer end in a decision, and the owner refused that too: only an answer that calls for action should get attention.
+`pull_request_target` was the first choice for saving after the merge, until I read that GitHub has blocked it by default in public repositories since 2 December 2026. A concurrency group was the first choice against two merges at the same moment. By default it keeps one waiting run and cancels the others, so a third merge would have cost the second its entry. A branch of its own for the ledger was my way around a protected `main`, and the owner refused a second long-lived branch. Then I had every answer end in a decision, and the owner refused that too: only an answer that calls for action gets attention.
 
 ### KU-25 Which name did you invent, and who else will understand it?
 
