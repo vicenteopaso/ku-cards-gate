@@ -205,6 +205,8 @@ export interface Api {
   optional(path: string, ref: string): Promise<string | null>;
   /** The commit that a branch points to now. */
   tip(branch: string): Promise<string>;
+  /** The commit where a change left its base branch, which is where its diff starts. */
+  mergeBase(base: string, head: string): Promise<string>;
   /** Every file at a commit, by its path. */
   paths(ref: string): Promise<string[]>;
   /** Every text file in a folder at a commit, three levels deep. Empty when there is no such folder. */

@@ -118,6 +118,14 @@ export const createApi = ({ url, graphql = `${url}/graphql`, token, repo, fetch 
       return sha;
     },
 
+    async mergeBase(base, head) {
+      // from the second page on, the answer leaves out the files
+      const answer = await get(`/compare/${base}...${head}?per_page=1&page=2`);
+      const sha = isObject(answer) && isObject(answer.merge_base_commit) ? answer.merge_base_commit.sha : undefined;
+      if (!isCommit(sha)) throw new ApiError("GitHub did not say where the change began", 0);
+      return sha;
+    },
+
     async paths(ref) {
       const answer = await get(`/git/trees/${encodeURIComponent(ref)}?recursive=1`);
       const tree = isObject(answer) && Array.isArray(answer.tree) ? answer.tree.filter(isObject) : null;

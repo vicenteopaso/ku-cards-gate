@@ -81,10 +81,13 @@ const listFiles = async (api, pr) => {
 
 /** @param {Api} api @param {PullRequest} pr @param {Config} config @param {ListedFile[]} listed */
 const readDiff = async (api, pr, config, listed) => {
+  /** @type {Promise<string> | undefined} */
+  let fork; // where GitHub's own diff starts. Asked for once, and only when a patch is missing
+  const findFork = () => (fork ??= api.mergeBase(pr.baseSha, pr.headSha));
   const { files, unread, generated } = await readFiles(listed, {
     ignore: config.ignore,
     readBothSides: async (f) => ({
-      before: f.status === "added" ? "" : await api.raw(f.previousFilename ?? f.filename, pr.baseSha),
+      before: f.status === "added" ? "" : await api.raw(f.previousFilename ?? f.filename, await findFork()),
       after: f.status === "removed" ? "" : await api.raw(f.filename, pr.headSha),
     }),
   });

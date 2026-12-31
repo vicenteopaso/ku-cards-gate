@@ -204,6 +204,33 @@ test("REQ-0006-05: a file too large for a patch is read from both commits", asyn
   assert.equal(r.output.open, "KU-01");
 });
 
+test("REQ-0006-05: a file without a patch is compared with the commit where the change began", async () => {
+  // the base branch gained an export after the change left it, and the change does not touch it
+  const big = { filename: "src/money.ts", status: "modified", additions: 1, deletions: 0, changes: 1 };
+  const old = "export const round = (n) => Math.round(n);\n";
+  const contents = {
+    "d:src/money.ts": old,
+    "b:src/money.ts": `${old}export const split = (n, by) => n / by;\n`,
+    "a:src/money.ts": `${old}const cents = 100;\n`,
+  };
+  const r = await scene({ files: [big], contents, fork: "d".repeat(40) }, { body: ALWAYS });
+  assert.equal(r.code, 0, r.stdout);
+  // an export that the change itself removes is still found
+  const removed = { ...contents, "a:src/money.ts": "const cents = 100;\n" };
+  const r2 = await scene({ files: [big], contents: removed, fork: "d".repeat(40) }, { body: ALWAYS });
+  assert.equal(r2.output.open, "KU-09");
+  assert.match(r2.stdout, /removes round\./);
+});
+
+test("REQ-0006-05: without the commit where the change began, a file without a patch is not read", async () => {
+  const big = { filename: "src/a.ts", status: "modified", additions: 1, deletions: 0, changes: 1 };
+  const contents = { "b:src/a.ts": "", "a:src/a.ts": "const a = 1;\n" };
+  const answer = (q) => (q.path.includes("/compare/") ? 404 : undefined);
+  const r = await scene({ files: [big, source], contents, answer }, { body: ALWAYS });
+  assert.equal(r.output.result, "error");
+  assert.match(r.stdout, /no readable diff for src\/a\.ts/);
+});
+
 test("REQ-0006-05: a patch that GitHub cut short is not trusted", async () => {
   const short = { ...listed("src/a.ts", "+const a = 1;"), additions: 900 };
   const contents = { "b:src/a.ts": "", "a:src/a.ts": "const a = 1;\nconst k = process.env.LATE_KEY;\n" };

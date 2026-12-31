@@ -39,7 +39,7 @@ Everything in a pull request can be written by a stranger, and the gate repeats 
 - REQ-0006-02: Nothing the gate prints MUST be able to start a workflow command or a new line in the log.
 - REQ-0006-03: Text that looks like a secret MUST be masked wherever the gate shows it.
 - REQ-0006-04: An incomplete diff MUST NOT pass: every page is read, and the numbers of files and lines are compared with those GitHub reports.
-- REQ-0006-05: If a patch is missing or cut short, the gate MUST read the file from both commits. If that fails, the result is "Not checked".
+- REQ-0006-05: If a patch is missing or cut short, the gate MUST compare the file with its version in the commit where the change left the base branch, as GitHub does for every patch. If that fails, the result is "Not checked".
 - REQ-0006-06: If GitHub does not answer, the gate MUST try again up to three times, except when it posts a comment, and then report "Not checked".
 - REQ-0006-07: The gate MUST change only a comment that a bot wrote and that starts with its marker.
 - REQ-0006-08: The event, the settings and every API response MUST be checked before they are used.
@@ -53,7 +53,7 @@ Everything in a pull request can be written by a stranger, and the gate repeats 
 - AC-0006-02 (REQ-0006-02): Given a package named `x%0A::error::y`, when the check fails, then the log has one line.
 - AC-0006-03 (REQ-0006-03): Given an answer that contains a GitHub token, when the comment is written, then it shows `[hidden]` in its place.
 - AC-0006-04 (REQ-0006-04): Given 3,400 changed files, of which GitHub lists 3,000, when the gate runs, then the result is `error` and the check fails.
-- AC-0006-05 (REQ-0006-05): Given a `package.json` without a patch, when both versions can be read, then a new dependency in it is found.
+- AC-0006-05 (REQ-0006-05): Given a `package.json` without a patch, when both versions can be read, then a new dependency in it is found. Given a file without a patch, and an export that the base branch gained in it after the change began, then the export is not reported as deleted.
 - AC-0006-06 (REQ-0006-06): Given an API that answers 502, when the gate runs, then it asks three times and the check fails.
 - AC-0006-07 (REQ-0006-07): Given a person who copies the marker into a comment, when the gate runs, then their comment stays as it is.
 - AC-0006-08 (REQ-0006-08): Given an event whose commit is not a hash, when the gate starts, then it stops with a message.
