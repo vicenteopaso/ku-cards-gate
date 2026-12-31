@@ -19,7 +19,7 @@ In `advise` mode a diff that cannot be read gives `error`, not `pass`, although 
 
 ## 2. The settings file
 
-Optional. It is read **from the base branch**, so changes count after they are merged ([ADR-0008](./adr/0008-read-through-the-api.md)). A mistake in it stops the gate with a message that says where.
+Optional. It is read **from the base branch**, so changes count after they are merged ([ADR-0008](./adr/0008-read-through-the-api.md)). They then count for every open pull request too, the next time its check runs. A mistake in it stops the gate with a message that says where.
 
 For help in your editor, add this line. The schema is [in this repository](../schema/ku-cards.schema.json).
 

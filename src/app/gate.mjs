@@ -30,11 +30,25 @@ class NotChecked extends Error {}
 /** @param {unknown} error */
 const messageOf = (error) => (error instanceof Error ? error.message : String(error));
 
-/** @param {Api} api @param {PullRequest} pr @param {string} path @param {Deck} deck */
-const readConfig = async (api, pr, path, deck) => {
+/**
+ * The base branch as it is now. What it says about the check counts for every pull request,
+ * also for those that were open before.
+ *
+ * @param {Api} api @param {PullRequest} pr
+ */
+const findTip = async (api, { baseBranch }) => {
+  try {
+    return await api.tip(baseBranch);
+  } catch (error) {
+    throw new NotChecked(`The branch ${baseBranch} could not be read. ${messageOf(error)}.`);
+  }
+};
+
+/** @param {Api} api @param {PullRequest} pr @param {string} tip @param {string} path @param {Deck} deck */
+const readConfig = async (api, pr, tip, path, deck) => {
   try {
     // from the base branch, so a pull request cannot loosen its own gate
-    const config = parseConfig(await api.optional(path, pr.baseSha), deck);
+    const config = parseConfig(await api.optional(path, tip), deck);
     // where nobody can read the description, the ledger is the only place for the answers
     return pr.body === null && !config.ledger ? { ...config, ledger: FOLDER } : config;
   } catch (error) {
@@ -103,13 +117,16 @@ const readEntries = async (api, pr, paths) => {
  * What the ledger already says, to see whether an answer was copied from it. If it cannot
  * be read, the comment says so: a large ledger must not stop every pull request.
  *
- * @param {Api} api @param {PullRequest} pr @param {Config} config @param {Deck} deck @param {Reporter} say
+ * @param {Api} api @param {string} tip @param {Config} config @param {string[]} own its own
+ *   entries, which the base branch has as well once it is merged
+ * @param {Deck} deck @param {Reporter} say
  * @returns {Promise<Map<string, string> | null>}
  */
-const readKept = async (api, pr, { ledger, custom }, deck, say) => {
+const readKept = async (api, tip, { ledger, custom }, own, deck, say) => {
   if (!ledger) return new Map();
   try {
-    return keptAnswers(await api.folder(ledger, pr.baseSha), ledger, [...deck.cards, ...custom]);
+    const older = (await api.folder(ledger, tip)).filter((f) => !own.includes(f.path));
+    return keptAnswers(older, ledger, [...deck.cards, ...custom]);
   } catch (error) {
     say.warning(TITLE, `The older entries of the ledger could not be read. ${messageOf(error)}.`);
     return null;
@@ -120,13 +137,13 @@ const readKept = async (api, pr, { ledger, custom }, deck, say) => {
  * Variables that the base branch already lists. If a file cannot be read, it counts
  * as absent: the gate then asks once too often, not once too little.
  *
- * @param {Api} api @param {PullRequest} pr @param {ChangedFile[]} files
+ * @param {Api} api @param {string} tip @param {ChangedFile[]} files
  */
-const readKnownVariables = async (api, pr, files) => {
+const readKnownVariables = async (api, tip, files) => {
   if (!env(files).length) return [];
   const names = [];
   for (const path of [".env.example", ".env.sample", ".env.template"]) {
-    names.push(...namesInDotenv((await api.optional(path, pr.baseSha).catch(() => null)) ?? ""));
+    names.push(...namesInDotenv((await api.optional(path, tip).catch(() => null)) ?? ""));
   }
   return names;
 };
@@ -137,14 +154,14 @@ const MAX_MANIFESTS = 60; // each costs a request
  * What the base branch already depends on, so that a second package of a monorepo that takes
  * the same one is not asked. The same rule applies: not readable counts as absent.
  *
- * @param {Api} api @param {PullRequest} pr @param {ChangedFile[]} files @param {string | undefined} owner
+ * @param {Api} api @param {string} tip @param {ChangedFile[]} files @param {string | undefined} owner
  */
-const readKnownDependencies = async (api, pr, files, owner) => {
+const readKnownDependencies = async (api, tip, files, owner) => {
   if (!dependency(files, { owner }).length) return [];
-  const paths = (await api.paths(pr.baseSha).catch(() => [])).filter(isManifest).slice(0, MAX_MANIFESTS);
+  const paths = (await api.paths(tip).catch(() => [])).filter(isManifest).slice(0, MAX_MANIFESTS);
   const manifests = [];
   for (const path of paths) {
-    const text = await api.optional(path, pr.baseSha).catch(() => null);
+    const text = await api.optional(path, tip).catch(() => null);
     if (text !== null) manifests.push(makeFile({ path, lines: compareTexts("", text) }));
   }
   return declaredIn(manifests);
@@ -154,13 +171,13 @@ const readKnownDependencies = async (api, pr, files, owner) => {
  * Whose code this repository is, according to its licence. The same rule applies: not
  * readable counts as absent.
  *
- * @param {Api} api @param {PullRequest} pr @param {ChangedFile[]} files @param {string | undefined} owner
+ * @param {Api} api @param {string} tip @param {ChangedFile[]} files @param {string | undefined} owner
  */
-const readHolders = async (api, pr, files, owner) => {
+const readHolders = async (api, tip, files, owner) => {
   if (!borrowed(files, { owner }).length) return [];
   const names = [];
   for (const path of ["LICENSE", "LICENSE.md", "LICENSE.txt", "LICENCE", "COPYING", "NOTICE"]) {
-    names.push(...copyrightHolders((await api.optional(path, pr.baseSha).catch(() => null)) ?? ""));
+    names.push(...copyrightHolders((await api.optional(path, tip).catch(() => null)) ?? ""));
   }
   return names;
 };
@@ -210,7 +227,8 @@ export const run = async ({ event, api, deck, mode, configPath, workflowPath, sa
   };
 
   try {
-    const config = await readConfig(api, pr, configPath, deck);
+    const tip = await findTip(api, pr);
+    const config = await readConfig(api, pr, tip, configPath, deck);
     const reason = reasonToSkip(config, pr);
     if (reason) return skip(reason);
     const listed = await listFiles(api, pr);
@@ -225,11 +243,11 @@ export const run = async ({ event, api, deck, mode, configPath, workflowPath, sa
     }
     const { files, generated } = await readDiff(api, pr, config, others);
     const entries = await readEntries(api, pr, added);
-    const kept = entries.length ? await readKept(api, pr, config, deck, say) : new Map();
+    const kept = entries.length ? await readKept(api, tip, config, added, deck, say) : new Map();
     const { owner } = event;
-    const knownVariables = await readKnownVariables(api, pr, files);
-    const holders = await readHolders(api, pr, files, owner);
-    const knownDependencies = await readKnownDependencies(api, pr, files, owner);
+    const knownVariables = await readKnownVariables(api, tip, files);
+    const holders = await readHolders(api, tip, files, owner);
+    const knownDependencies = await readKnownDependencies(api, tip, files, owner);
     const result = judge({
       deck,
       config,

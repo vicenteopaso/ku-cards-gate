@@ -264,6 +264,23 @@ test("REQ-0005-08: settings come from the base branch, and a change to them is p
   assert.match(r.comments[0].body, /changes the workflow that runs this check/);
 });
 
+test("REQ-0005-08: a pull request that was open before gets the settings that the base branch has now", async () => {
+  const contents = {
+    "b:.github/ku-cards.json": "{}",
+    "c:.github/ku-cards.json": '{"cards":{"KU-15":"off"}}',
+    "a:.github/ku-cards.json": '{"cards":{"KU-01":"off","KU-14":"off","KU-15":"off","KU-16":"off"}}',
+  };
+  const r = await scene({ files: [manifest], contents, tip: "c".repeat(40) }, { body: "" });
+  assert.equal(r.output.open, "KU-01,KU-14,KU-16");
+});
+
+test("REQ-0005-08: without the base branch there are no settings, and no pass", async () => {
+  const answer = (q) => (q.path.includes("/git/ref/") ? 404 : undefined);
+  const r = await scene({ files: [source], answer }, { body: ALWAYS });
+  assert.deepEqual([r.code, r.output.result], [1, "error"]);
+  assert.match(r.stdout, /The branch main could not be read/);
+});
+
 test("REQ-0005-07: a mistake in the settings stops the gate and says where", async () => {
   const r = await scene({ files: [source], contents: { "b:.github/ku-cards.json": '{"card":{}}' } }, { body: ALWAYS });
   assert.equal(r.code, 1);
@@ -442,6 +459,19 @@ test("REQ-0008-08: an answer copied from the ledger is not accepted", async () =
   assert.equal(r.output.open, "KU-14");
   assert.match(r.stdout, /KU-14 [^\n]*word for word, in known-unknowns\/2027\/7-refund\.md/);
   assert.match(r.comments[0].body, /word for word, in `known-unknowns\/2027\/7-refund\.md`/);
+});
+
+test("REQ-0008-08: an answer is compared with the ledger that the base branch has now", async () => {
+  const path = "known-unknowns/41-export.md";
+  const settings = LEDGER["b:.github/ku-cards.json"];
+  const contents = { "c:.github/ku-cards.json": settings, [`a:${path}`]: ALWAYS };
+  const options = { files: [source, entry(path)], tip: "c".repeat(40) };
+  const copied = await scene({ ...options, contents: { ...contents, "c:known-unknowns/40-refund.md": ALWAYS } }, {});
+  assert.equal(copied.output.open, "KU-14");
+  assert.match(copied.stdout, /word for word, in known-unknowns\/40-refund\.md/);
+  // after the merge its own entry is there as well, and somebody may still edit the description
+  const merged = await scene({ ...options, contents: { ...contents, [`c:${path}`]: ALWAYS } }, {});
+  assert.equal(merged.code, 0, merged.stdout);
 });
 
 test("REQ-0008-09: a ledger that cannot be read is said aloud, and does not stop the check", async () => {

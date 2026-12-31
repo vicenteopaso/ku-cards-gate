@@ -168,6 +168,7 @@ export interface PullRequest {
   labels: string[] | null;
   changedFiles: number;
   baseBranch: string;
+  /** Noted by GitHub when it last looked at this pull request. It stays behind when the base branch moves on. */
   baseSha: string;
   headSha: string;
 }
@@ -202,6 +203,8 @@ export interface Comment {
 export interface Api {
   raw(path: string, ref: string): Promise<string>;
   optional(path: string, ref: string): Promise<string | null>;
+  /** The commit that a branch points to now. */
+  tip(branch: string): Promise<string>;
   /** Every file at a commit, by its path. */
   paths(ref: string): Promise<string[]>;
   /** Every text file in a folder at a commit, three levels deep. Empty when there is no such folder. */

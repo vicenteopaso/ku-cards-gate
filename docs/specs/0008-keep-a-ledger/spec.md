@@ -44,7 +44,7 @@ The answers say what nobody checked when a change was made. That is most useful 
 - REQ-0008-05: With a ledger, the description MUST NOT count as an answer. The comment MUST name the file to write in, and say that it stays in the repository.
 - REQ-0008-06: A pull request that only adds entries MUST be skipped, so that anyone can add a correction.
 - REQ-0008-07: An entry that cannot be read, and more than ten of them in one pull request, MUST give the result `error`.
-- REQ-0008-08: An answer of more than eight words whose words are already in the ledger, under any card, MUST NOT count, and the comment MUST name the older entry. Case, punctuation and spacing make no difference. A bare "nothing" is not a copy.
+- REQ-0008-08: An answer of more than eight words whose words are already in the ledger of the base branch when the check runs, under any card, MUST NOT count, and the comment MUST name the older entry. Case, punctuation and spacing make no difference. A bare "nothing" is not a copy.
 - REQ-0008-09: If the older entries cannot be read, the log and the comment MUST say that nobody compared the answers with them. The check goes on.
 
 ## 5. Acceptance criteria
