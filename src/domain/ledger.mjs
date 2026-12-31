@@ -5,6 +5,7 @@
 import { posix } from "node:path";
 
 import { kindOfAnswer, parseAnswers, squash } from "./answers.mjs";
+import { splitFollowUp } from "./followup.mjs";
 import { hasSecret } from "./text.mjs";
 
 /** @typedef {import("../../types/index.d.ts").Card} Card */
@@ -99,7 +100,7 @@ export const keptAnswers = (files, folder, cards) => {
     if (!isIn(path, folder) || posix.extname(path).toLowerCase() !== ".md") continue;
     const answers = parseAnswers(text, cards);
     for (const card of cards) {
-      const answer = answers.get(card.id);
+      const answer = splitFollowUp(answers.get(card.id) ?? "").text;
       if (answer && kindOfAnswer(answer, card) === "text" && !kept.has(squash(answer))) kept.set(squash(answer), path);
     }
   }

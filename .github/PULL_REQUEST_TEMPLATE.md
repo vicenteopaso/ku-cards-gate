@@ -12,9 +12,9 @@
 
 <!-- known-unknowns:start -->
 
-<!-- How to answer: .github/ku-cards.md. This repository keeps a ledger, so the answers are in a new file. -->
+<!-- How to answer: .github/ku-cards.md. The check draws two more questions when the pull request is open. After the merge the answers stay in known-unknowns/. -->
 
-In the ledger: `known-unknowns/`
+### KU-14 What did you assume and never check?
 
 <!-- known-unknowns:end -->
 

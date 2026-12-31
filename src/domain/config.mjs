@@ -23,6 +23,7 @@ export const DEFAULTS = {
   images: true,
   shuffle: null,
   ledger: null,
+  followUps: "show",
   release: { branches: [], labels: [], cards: [] },
 };
 
@@ -199,6 +200,12 @@ const ledgerSettings = (value) => {
     : fail('ledger must be true, false or a folder in the repository, such as "docs/known-unknowns"');
 };
 
+/** @param {unknown} value @returns {Config["followUps"]} */
+const followUpSettings = (value) => {
+  if (value === undefined) return DEFAULTS.followUps;
+  return value === "show" || value === "block" ? value : fail('followUps must be "show" or "block"');
+};
+
 /**
  * @param {string | null} text the file, or null when there is none
  * @param {Deck} deck
@@ -225,6 +232,7 @@ export const parseConfig = (text, deck) => {
     images: yesOrNo(value.images, "images", DEFAULTS.images),
     shuffle: shuffleSettings(value.shuffle, cards, deck),
     ledger: ledgerSettings(value.ledger),
+    followUps: followUpSettings(value.followUps),
     release: releaseSettings(value.release, deck),
   };
 };

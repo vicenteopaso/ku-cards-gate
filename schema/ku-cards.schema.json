@@ -82,9 +82,13 @@
       ]
     },
     "ledger": {
-      "description": "Keep the answers in the repository. Each pull request brings them in a new file in this folder, and older files cannot be changed. true means known-unknowns.",
+      "description": "Keep the answers in the repository. A second workflow saves those of each merged pull request as a new file in this folder, and older files cannot be changed. true means known-unknowns.",
       "type": ["boolean", "string"],
       "minLength": 1
+    },
+    "followUps": {
+      "description": "What to do with an answer that calls for action while nobody has dealt with it. \"show\" puts it at the top of the comment. \"block\" also fails the check.",
+      "enum": ["show", "block"]
     },
     "release": {
       "description": "When a pull request counts as a release. Without cards, one card for releases is suggested. With cards, these are required.",

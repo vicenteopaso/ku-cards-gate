@@ -2,7 +2,22 @@
 
 ## Known unknowns for this PR
 
-All 5 questions are answered.
+All 5 questions are answered. **2 answers call for action.**
+
+### Call for action
+
+- **KU-01**: `did not compare`
+- **KU-15**: `No test covers`
+
+The words above say that something was not tried, is missing or is left to do, and nothing says what happens with it. The check does not wait for this, so please look at it before the merge. For each one, do one of these:
+
+1. Change it in this pull request, and correct the answer.
+2. Open an issue, and link it below the answer, such as `Follow-up: #58`.
+3. Say below the answer why it can stay, such as `Follow-up: none, the button is hidden until it works.`
+
+Not yours to decide? Write `Follow-up: open` and who decides. Then it stays at the top until somebody has.
+
+### The answers
 
 **What did you add that someone else maintains?** <sub>KU-01. In the diff: `csv-stringify`</sub>
 > `csv-stringify`, to get quoting right. It is part of the node-csv project and has no dependencies of its own. I did not compare it with other libraries.

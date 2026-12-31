@@ -1,6 +1,7 @@
 // The file that keeps the answers of one pull request (SPEC-0008).
 
 import { kindOfAnswer, parseAnswers, saysUnfit, underHeading } from "./answers.mjs";
+import { splitFollowUp } from "./followup.mjs";
 import { inert, oneLine } from "./text.mjs";
 
 /** @typedef {import("../../types/index.d.ts").Card} Card */
@@ -37,7 +38,7 @@ const isSaid = (answer, card) => ["text", "nothing", "vague"].includes(kindOfAns
 export const entryText = ({ number, title, body, url }, cards) => {
   const parts = [...parseAnswers(body, cards)].flatMap(([id, answer]) => {
     const card = cards.find((c) => c.id === id);
-    return card && isSaid(answer, card)
+    return card && isSaid(splitFollowUp(answer).text, card)
       ? [`### ${id}: ${oneLine(card.question, 300)}\n\n${underHeading(answer, cards)}`]
       : [];
   });

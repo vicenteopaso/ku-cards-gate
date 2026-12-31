@@ -3,3 +3,5 @@ error: KU-01 New dependency: The diff adds p-retry, and the answer does not name
 error: KU-04 Silenced test: The answer says nothing, but the diff skips "refunds a cancelled order once".
 error: KU-11 New limit or timeout: The diff sets TIMEOUT and retries. There is no answer yet.
 error: KU-15 The test that would catch it: There is no answer yet.
+warning: KU-03 New external service: The answer calls for action ("still fails" and "did not test"), and nothing says what happens with it. Change it in this pull request, open an issue and link it, or say why it can stay: "Follow-up: none, ..."
+warning: KU-14 Unchecked assumption: The answer calls for action ("did not try"), and nothing says what happens with it. Change it in this pull request, open an issue and link it, or say why it can stay: "Follow-up: none, ..."

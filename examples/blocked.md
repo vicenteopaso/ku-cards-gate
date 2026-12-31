@@ -2,7 +2,22 @@
 
 ## Known unknowns for this PR
 
-3 of 7 questions answered. Still open: **KU-01**, **KU-04**, **KU-11** and **KU-15**.
+3 of 7 questions answered. Still open: **KU-01**, **KU-04**, **KU-11** and **KU-15**. **2 answers call for action.**
+
+### Call for action
+
+- **KU-03**: `still fails` and `did not test`
+- **KU-14**: `did not try`
+
+The words above say that something was not tried, is missing or is left to do, and nothing says what happens with it. The check does not wait for this, so please look at it before the merge. For each one, do one of these:
+
+1. Change it in this pull request, and correct the answer.
+2. Open an issue, and link it below the answer, such as `Follow-up: #58`.
+3. Say below the answer why it can stay, such as `Follow-up: none, the button is hidden until it works.`
+
+Not yours to decide? Write `Follow-up: open` and who decides. Then it stays at the top until somebody has.
+
+### The answers
 
 **What happens when the service you now call says no?** <sub>KU-03. In the diff: `api.stripe.com`</sub>
 > If `api.stripe.com` still fails after three tries, the customer sees "Payment not completed" and nothing is charged. I did not test what happens when Stripe answers after our own timeout.

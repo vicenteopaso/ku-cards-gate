@@ -29,7 +29,7 @@ test("REQ-0008-08: a short honest answer may be given twice", () => {
 test("REQ-0003-05: an answer nobody asked for is shown and not counted", () => {
   const config = parseConfig(null, deck);
   const body =
-    "### KU-14\nThe export is UTF-8.\n### KU-15\nNo test covers it.\n### KU-16\nNothing.\n### KU-20\nThe rounding.";
+    "### KU-14\nThe export is UTF-8.\n### KU-15\nThe export test, and I ran it.\n### KU-16\nNothing.\n### KU-20\nThe rounding.";
   const result = judge({ deck, config, files: [], number: 2, body });
   assert.equal(headline(result), "All 3 questions are answered. 1 more answer was not asked for.");
 });

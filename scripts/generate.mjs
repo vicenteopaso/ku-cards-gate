@@ -10,6 +10,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 import { loadDeck } from "../src/infra/deck.mjs";
+import { WAYS } from "../src/ui/comment.mjs";
 
 const at = (path) => new URL(`../${path}`, import.meta.url);
 
@@ -45,27 +46,32 @@ const TRIGGERS = {
 const heading = (c) => `### ${c.id} ${c.question}`;
 
 /** Where things are on GitHub, and everywhere else. */
-const ON_GITHUB = {
+export const ON_GITHUB = {
   settings: ".github/ku-cards.json",
   intro: "Answer them in the description of every pull request you open or update.",
   shuffle: "Open the pull request, read which two cards the check has drawn, and answer them.",
+  result: "comment",
   ledger: `## When the repository keeps a ledger
 
-See whether \`.github/ku-cards.json\` has \`"ledger"\`. If it does, the answers go into a new file and not into the description:
-
-- Add a file to the folder that the setting names, \`known-unknowns\` for \`true\`.`,
+See whether \`.github/ku-cards.json\` has \`"ledger"\`. If it does, your answers stay in the repository: after the merge they are saved as a file in the folder that the setting names, \`known-unknowns\` for \`true\`. Write them in the description all the same, and add no file yourself.
+`,
 };
 
-const ELSEWHERE = {
+export const ELSEWHERE = {
   settings: ".ku-cards.json",
   intro:
-    "Answer them in a new file in the ledger, the folder `known-unknowns/` unless the settings name another, in every pull or merge request you open or update.",
+    "Answer them in every pull or merge request you open or update. [Where](#where-the-answers-go) depends on the pipeline.",
   shuffle: "Open the pull request, read in the log of the job which two cards the check has drawn, and answer them.",
+  result: "log",
   ledger: `## Where the answers go
 
-Into the ledger, and not into the description, which this check cannot see:
+See whether the pipeline starts the check with \`--description-file\`.
 
-- Add a file to the folder \`known-unknowns\`, or to the one that \`"ledger"\` names in \`.ku-cards.json\`.`,
+- **If it does,** as our setup for GitLab, write them in the description. Editing it may start nothing: run the job again afterwards.
+- **If it does not,** the check cannot see the description. Add a file to the folder \`known-unknowns\`, or to the one that \`"ledger"\` names in \`.ku-cards.json\`. Call it something like \`known-unknowns/41-order-export.md\`. Start with a heading that says what the change does, then write the answers as above. The file is merged with the change.
+
+What is in that folder stays in the repository:
+`,
 };
 
 /** A table with its columns padded, as formatters write it: other repositories check the copy. */
@@ -133,10 +139,18 @@ ${example.good}
 - "TODO", "n/a" and text inside HTML comments do not count.
 - When you push more commits, read your answers again and correct them.
 
-${place.ledger} Call it something like \`known-unknowns/41-order-export.md\`. Start with a heading that says what the change does, then write the answers as above.
-- The file is merged with the change and stays in the repository. Everyone who can read the code can read it, for years. Leave out keys, passwords and personal data.
+## Read your answers again
+
+An answer may uncover something to do: a case that nobody tried, a test that is missing, a change that belongs elsewhere. Do not leave it at that. Before you open or update the pull request, read each answer again. When one calls for action, do one of these:
+
+${WAYS}
+
+The check points to answers that call for action, but it finds only some of them. Read its ${place.result} also when the check passes.
+
+${place.ledger}
+- Everyone who can read the code can read it, for years. Leave out keys, passwords and personal data.
 - Never copy an answer from an older entry. The check compares them and refuses the same words.
-- Never change, move or delete an entry that is already there. If one turns out to be wrong, say so in yours.
+- Never change, move or delete an entry that is already there. If one turns out to be wrong, say so in an answer of yours.
 `;
 };
 
@@ -145,10 +159,10 @@ export const ledger = (deck) => {
   const cards = [deck.cards.find((c) => c.kind === "always"), deck.cards.find((c) => c.trigger === "dependency")];
   return `# What we did not know
 
-Each file here belongs to one change. It holds the answers that its author gave to [${deck.name}](${deck.repository}), a few questions about what they did not know, assumed or did not check. The files are merged with the change and stay.
+Each file here belongs to one change. It holds the answers that its author gave to [${deck.name}](${deck.repository}), a few questions about what they did not know, assumed or did not check. They are saved when the change is merged, and they stay.
 
-- **Looking into a problem?** Find the change with \`git blame\`, then read its file here. The cause may be written down already.
-- **Adding a change?** Add one file, named after the pull request or the change. Write what you did not check, not that everything is fine. Leave out keys, passwords and personal data.
+- **Looking into a problem?** Find the change with \`git blame\` and the number of its pull request, then read the file with that number here. The cause may be written down already.
+- **Adding a change?** Answer in the description of the pull request, and the file comes by itself after the merge. Only where the check cannot read the description, add one file with your answers. Write what you did not check, not that everything is fine. Leave out keys, passwords and personal data.
 - **Same answer as last time?** Write it anew, for this change. A check refuses a sentence of more than eight words that is already here.
 - **Found a mistake in an old entry?** Leave it as it is and say so in a new one. A check refuses changes to older entries.
 
@@ -222,7 +236,7 @@ const main = () => {
     ".github/PULL_REQUEST_TEMPLATE.md": between(
       readFileSync(at(".github/PULL_REQUEST_TEMPLATE.md"), "utf8"),
       "known-unknowns",
-      "<!-- How to answer: .github/ku-cards.md. This repository keeps a ledger, so the answers are in a new file. -->\n\nIn the ledger: `known-unknowns/`",
+      `<!-- How to answer: .github/ku-cards.md. The check draws two more questions when the pull request is open. After the merge the answers stay in known-unknowns/. -->\n\n${heading(deck.cards.find((c) => c.kind === "always"))}`,
     ),
     "README.md": readme(deck),
   };

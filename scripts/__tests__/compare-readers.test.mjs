@@ -7,7 +7,7 @@ import { compare, unread, verdictOf } from "../compare-readers.mjs";
 const card = (id) => ({ id, title: "A title", question: "What is this?", reason: "", kind: "always" });
 const row = (id, status) => ({ card: card(id), status, findings: [], answer: "Words." });
 const report = (open, answered, result = "fail") =>
-  renderJUnit({ result, judged: { result: { open, answered }, ledger: null, notes: [] } }, { said: [] });
+  renderJUnit({ result, judged: { result: { open, answered }, ledger: null, notes: [], waits: [] } }, { said: [] });
 
 describe("compare-readers", () => {
   it("reads the verdict from the report that the command writes", () => {
