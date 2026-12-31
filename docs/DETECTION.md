@@ -6,6 +6,7 @@ The gate reads added and removed lines and compares them with simple patterns. I
 - [The cards the diff triggers](#the-cards-the-diff-triggers)
 - [When an answer names the right thing](#when-an-answer-names-the-right-thing)
 - [When "nothing" is contradicted](#when-nothing-is-contradicted)
+- [When an answer calls for action](#when-an-answer-calls-for-action)
 - [The question for the reviewer](#the-question-for-the-reviewer)
 - [Ways around it](#ways-around-it)
 - [How it was tried](#how-it-was-tried)
@@ -191,6 +192,26 @@ The gate cannot know what the author assumed or what was asked for. No contradic
 
 "Nothing" in other languages is read as a normal answer.
 
+## When an answer calls for action
+
+The gate looks for these words in an answer that counts, or that only misses a name from the diff ([SPEC-0011](./specs/0011-follow-up-on-an-answer/spec.md)). They mean that something was not tried, is missing or is left to do.
+
+| Words | For example |
+| --- | --- |
+| A negation with a verb such as test, try, check, measure, run, look, verify, cover, compare, know or decide | "I did not test it", "was never measured", "I am not entirely sure" |
+| "Nobody", "nothing", "none" or "no test" with a verb such as notice, check, cover, run or delete | "Nobody would notice", "No test covers it" |
+| "yet" | "The button does nothing yet" |
+| "should", "must", "has to", "needs to", "ought to", "I will", "I would" | "Somebody has to turn it off" |
+| "from memory", "only half finished", "is missing", "does nothing", "still fails", "still open" | "Two translations are missing" |
+
+Words inside code do not count. Three places are shown for one answer.
+
+**Dealt with:** an issue in the answer (`#58`, `acme/shop#58`, `GH-58`, or a link to an issue on GitHub, GitLab, Jira or Linear), or a line `Follow-up:` that says in more than one word what was done or why nothing is. The number of the pull request itself is no issue. `Follow-up: open` is never dealt with, unless it names an issue. The gate does not look whether the issue exists.
+
+**Missed:** everything said in other words, and every language but English. In a trial with 91 answers from this repository and from the deck, 53 of them called for action. The words found 44 of these, and pointed to 8 others for nothing. Expect worse on your answers, because the list was written after reading those ([ADR-0015](./adr/0015-follow-up-when-an-answer-calls-for-it.md)).
+
+**False alarms:** "The file has to end in a newline", "No test looks at the colour, and none needs to". One line settles it: `Follow-up: none, because …`.
+
 ## The question for the reviewer
 
 Each comment suggests one card from KU-27 to KU-39. These rules look for one that suits the change:
@@ -212,7 +233,8 @@ The gate is a prompt for honest authors, not a lock against dishonest ones. Amon
 - a change in a form the lists above miss;
 - a file under a folder that is not read, such as `dist/` or `vendor/`. KU-13 asks where new vendored files come from, and nobody checks what is in them;
 - a pull request that removes the workflow. Make the check required, so that a missing check blocks the merge;
-- a label or author on your own `skip` list.
+- a label or author on your own `skip` list;
+- an answer that calls for action in words that the list does not have, or a `Follow-up:` with a poor reason. The comment shows both to the reviewer.
 
 ## How it was tried
 

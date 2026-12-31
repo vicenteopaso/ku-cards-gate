@@ -6,7 +6,7 @@ Engineering-side security guidance. For reporting a vulnerability, see the root 
 
 1. Security controls are never weakened to unblock a change (CONSTITUTION-08). Fix the root cause.
 2. Everything in a pull request is hostile until it has been checked or made safe.
-3. Least privilege: two permissions, one host, no keys.
+3. Least privilege: two permissions for the check, one host, no keys. Only the optional workflow that saves answers may write files.
 4. Secure by default: the workflow we document is the safe one.
 
 ## 2. Threat model
@@ -17,7 +17,9 @@ Review it when an input, a request or a permission is added.
 | --- | --- | --- |
 | The comment | A stranger's text becomes a link, a mention, HTML, or a fake result | `quote`, `code` and `inert` in `src/domain/text.mjs`; invisible characters and text direction marks removed |
 | The log | Text starts a workflow command | Everything printed goes through `command()` |
-| The token | Used for something else, or leaked | Read in one module, sent to one host, never printed; two permissions |
+| The token | Used for something else, or leaked | Read in one module, sent to one host, never printed; two permissions for the check |
+| The token that can write files | A stranger gets a file or a commit of their choice into the repository | A workflow of its own that starts after the merge, never from an open pull request; no checkout in the documented workflow; the check does not even load the module that writes; the folder comes from the settings on the default branch, and the name of the file is a number and plain letters |
+| The ledger | A secret or a faked answer stays for good | Only answers under a heading of a card are saved. The check and the save both look for known kinds of secrets; the check refuses changes to older entries. The author can edit the description between the last check and the save |
 | The runner | Code from the pull request runs next to the token | No checkout, no processes, no `pull_request_target` in the documented workflow |
 | The result | Green although the diff was not read | Counts of files and lines are compared; `NotChecked` cannot pass |
 | The settings | A pull request loosens its own gate | Read from the base branch; changes are pointed out |
@@ -72,6 +74,7 @@ An advisory with no available patch may be accepted temporarily. Record every ac
 - `permissions: contents: read` at the top of every workflow, more only for the job that needs it.
 - Never interpolate untrusted values into `run:` scripts; pass them through `env:`.
 - Pin actions from elsewhere to a commit SHA, with the version in a comment.
+- `Keep the answers` (`ku-cards-save.yml`) has `contents: write`. It checks out `main`, which is merged code, and nothing else.
 - The `known-unknowns` job checks out the **base** branch, so that a pull request is judged by the gate it wants to change, not by its own version of it.
 
 ## 7. For AI contributors

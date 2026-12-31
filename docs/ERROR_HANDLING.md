@@ -21,6 +21,17 @@ How the gate fails. Implements CONSTITUTION-11 and CONSTITUTION-19: nothing fail
 | Unexpected error | any | `error` | says that the log has more |
 | Comment could not be posted | `ApiError` | unchanged | job summary instead |
 | Card open | | `fail`, or `advise` in advise mode | the open cards |
+| Answer calls for action, nobody deals with it | | unchanged. With `"followUps": "block"` like an open card | at the top, with what to do |
+| The command cannot read `--description-file` | `NotChecked` | `error` | in the log and the report |
+
+The action that saves answers after a merge has no comment. It says each of these in its log:
+
+| Situation | Result |
+| --- | --- |
+| The branch has moved, because another run was faster | tried again, up to 12 times |
+| The default branch takes no commit | the file goes through a pull request |
+| No permission, no setting to open that pull request, a secret in the description | exit 1, with what to do. The answers of other pull requests in the same push are still saved |
+| Nothing to save: no ledger, no pull request, no answers | exit 0, and why |
 
 `error` fails the check in `block` mode and warns in `advise` mode. It is never reported as `pass`.
 
@@ -29,7 +40,8 @@ How the gate fails. Implements CONSTITUTION-11 and CONSTITUTION-19: nothing fail
 - `src/domain` throws and never logs.
 - `src/infra/github.mjs` tries again where that helps, then throws `ApiError`.
 - `src/app/gate.mjs` turns what it expects into `NotChecked` and catches everything else in one place.
-- `src/main.mjs` catches what happens before the gate can start.
+- `src/app/save.mjs` does the same for each merged pull request on its own, so that one that fails does not stop the others.
+- `src/main.mjs` and `src/save.mjs` catch what happens before the run can start.
 - `src/infra/runner.mjs` is the only module that prints. It goes through `command()` in `src/domain/text.mjs`, so that no text can start a workflow command.
 
 ## 4. Messages
@@ -42,7 +54,7 @@ How the gate fails. Implements CONSTITUTION-11 and CONSTITUTION-19: nothing fail
 
 ## 5. Testing
 
-Each row in the table above has a test. See `test/e2e/gate.test.mjs`, `test/unit/github.test.mjs` and `test/unit/gate.test.mjs`.
+Each row in the tables above has a test. See `test/e2e/gate.test.mjs`, `test/e2e/save.test.mjs`, `test/unit/github.test.mjs`, `test/unit/gate.test.mjs` and `test/unit/save.test.mjs`.
 
 ## Related
 

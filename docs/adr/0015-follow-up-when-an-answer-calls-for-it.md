@@ -85,7 +85,7 @@ The ledger keeps the follow-up with the answer (ADR-0014).
 
 ## Validation
 
-**Measured on 91 answers** with a first list of words: the 41 from the ledger, and 50 of the 52 sample answers of the deck. The other two could be read either way.
+**Measured on 91 answers.** A first list of words and the one in the code gave the same numbers: the 41 from the ledger, and 50 of the 52 sample answers of the deck. The other two could be read either way.
 
 | | Answers | Call for action | Found | Missed | Pointed to for nothing |
 | --- | --- | --- | --- | --- | --- |
@@ -123,4 +123,4 @@ These numbers flatter the list. The same author sorted the answers and wrote the
 
 - [x] The owner has decided: the comment shows it, the check does not fail for it, and a setting makes it fail
 - [x] On approval: this record to `Accepted`, and the index
-- [ ] With the code: the list of words in [Detection](../DETECTION.md), the schema, the templates, the examples and [Configuration](../CONFIGURATION.md)
+- [x] With the code: the list of words in [Detection](../DETECTION.md), the schema, the templates, the examples and [Configuration](../CONFIGURATION.md)

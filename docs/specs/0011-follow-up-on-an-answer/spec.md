@@ -2,7 +2,7 @@
 
 | Field      | Value |
 | ---------- | ----- |
-| Status     | approved, with [ADR-0015](../../adr/0015-follow-up-when-an-answer-calls-for-it.md). There is no code yet |
+| Status     | implemented |
 | Tier       | 2 |
 | Owner      | @vicenteopaso |
 | Created    | 2026-12-31 |

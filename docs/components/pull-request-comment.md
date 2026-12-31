@@ -16,6 +16,9 @@ The one comment the gate keeps in a pull request. The job summary shows the same
 | `config` | `Config` | Yes | Only `images` is used |
 | `result` | `Judgement` | Yes | Answered and open cards, and the suggestion |
 | `mode` | `Mode` | Yes | `advise` adds one sentence |
+| `ledger` | `LedgerPart` | No | What the ledger refuses, and whether a workflow saves the answers |
+| `place` | `Place` | No | Where the author answers: the description or a file |
+| `waits` | `Row[]` | No | Answers that call for action and make the check fail |
 | `notes` | `string[]` | No | For example that the pull request changes the settings |
 
 The types are in [`types/index.d.ts`](../../types/index.d.ts).
@@ -26,7 +29,7 @@ Real output for two sample pull requests: [passing](../../examples/passing.md) a
 
 ## Accessibility
 
-- **Structure:** a level 2 heading, then level 3 for "Still open" and "A question you could ask the author".
+- **Structure:** a level 2 heading, then level 3 for "Call for action", "The answers", "Still open" and "A question you could ask the author".
 - **Pictures and links:** each picture is a link to its card and carries the text "Card KU-01".
 - **Without pictures or colour:** every question, reason and instruction is text.
 
@@ -36,14 +39,15 @@ Real output for two sample pull requests: [passing](../../examples/passing.md) a
 | ----- | ------------ |
 | Everything answered | "All 5 questions are answered." |
 | Some open | "3 of 6 questions answered. Still open: KU-01, KU-04 and KU-15." and one row for each |
-| With a ledger | The file that keeps the answers, or an older entry that must stay as it is |
+| An answer calls for action | "1 answer calls for action." in the first line, then the words that say so and three ways to deal with it |
+| With a ledger | That the answers are saved after the merge, or that no workflow does it, or an older entry that must stay as it is |
 | Not checked | "Not checked." and why |
 
 ## Testing
 
 | Level | File | Covers |
 | ----- | ---- | ------ |
-| Unit  | `test/unit/judge.test.mjs`, `test/unit/text.test.mjs` | Order, size, escaping |
+| Unit  | `test/unit/judge.test.mjs`, `test/unit/text.test.mjs`, `test/unit/followup.test.mjs` | Order, size, escaping, what calls for action |
 | A11y  | `test/a11y/comment.test.mjs` | Structure, names, no pictures |
 | E2E   | `test/e2e/gate.test.mjs` | Posting, replacing, hostile text |
 

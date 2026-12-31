@@ -2,7 +2,7 @@
 
 | Field      | Value |
 | ---------- | ----- |
-| Status     | approved: the change to REQ-0006-10 by [ADR-0014](../../adr/0014-the-gate-keeps-the-answers.md) has no code yet. The rest is implemented |
+| Status     | implemented |
 | Tier       | 2 |
 | Owner      | @vicenteopaso |
 | Created    | 2026-12-24 |

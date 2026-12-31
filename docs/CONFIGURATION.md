@@ -4,6 +4,8 @@ Everything that can be set, for users of the action and of the command, and for 
 
 ## 1. Inputs and outputs of the action
 
+The check, `vicenteopaso/ku-cards-gate`:
+
 | Input | Default | Meaning |
 | --- | --- | --- |
 | `mode` | `block` | `block` fails the check when an answer is missing or contradicted. `advise` comments and never fails. |
@@ -14,6 +16,14 @@ Everything that can be set, for users of the action and of the command, and for 
 | --- | --- |
 | `result` | `pass`, `fail`, `advise` (open questions in advise mode), `skipped`, or `error` (the diff or the settings could not be read) |
 | `open` | Numbers of the open cards, separated by commas |
+
+The optional action that saves the answers after a merge, `vicenteopaso/ku-cards-gate/save`, has no outputs:
+
+| Input | Default | Meaning |
+| --- | --- | --- |
+| `number` | none | Number of a merged pull request whose answers are missing. Empty after a push. |
+| `config-path` | `.github/ku-cards.json` | Where the settings file is. It is read from the default branch. |
+| `github-token` | the token of the job | Used to find the merged pull request and to add the file. |
 
 In `advise` mode a diff that cannot be read gives `error`, not `pass`, although the check stays green.
 
@@ -36,7 +46,8 @@ For help in your editor, add this line. The schema is [in this repository](../sc
 | `release.branches`, `release.labels` | `[]` | When a pull request is a release: its base branch matches one of these patterns, **or** it has one of these labels. |
 | `release.cards` | `[]` | Cards from KU-40 to KU-52 that a release has to answer. Without any, the comment suggests one. |
 | `shuffle` | `false` | `true` asks KU-14 and two cards that change from one pull request to the next, instead of KU-14, KU-15 and KU-16 every time. `{ "fixed": "KU-20" }` keeps another card fixed. See below. |
-| `ledger` | `false` | `true` keeps the answers in the folder `known-unknowns`. A path such as `"docs/known-unknowns"` names another. See below. |
+| `ledger` | `false` | `true` keeps the answers in the folder `known-unknowns`. A path such as `"docs/known-unknowns"` names another. Needs a second workflow, see below. |
+| `followUps` | `"show"` | What happens when an answer calls for action and nobody says what happens with it. `"show"` points it out. `"block"` also fails the check. See below. |
 | `images` | `true` | Pictures of the open cards in the comment, three at most. |
 | `custom` | `[]` | Cards of your own, see below. |
 
@@ -78,7 +89,25 @@ When an answer is "nothing" or "n/a", the check deals another card, once for eac
 
 To leave out a card that never fits your project, turn it off: `"cards": { "KU-25": "off" }`. One that is `required` is asked besides the drawn ones.
 
-The drawn cards are known only when the pull request is open. The first check therefore fails until they are answered. That suits agents that follow their pull request.
+The drawn cards are known only when the pull request is open. The first check therefore fails until the author adds the answers to the description. That starts the check again and needs no new commit. It suits agents that follow their pull request.
+
+### Follow up on an answer
+
+An answer such as "I did not test the refund" is a good one, and it may call for action. The gate looks for [words that say so](./DETECTION.md#when-an-answer-calls-for-action). It puts such an answer at the top of the comment and warns next to the check, which can still pass. Any of these deals with it:
+
+- Change it in the pull request, and correct the answer.
+- Open an issue, and link it below the answer: `Follow-up: #58`. A link to Jira, Linear or GitLab works too.
+- Say why it can stay: `Follow-up: none, the endpoint is internal and has two users.` A single word such as "none" or "later" is not enough.
+
+`Follow-up: open, the owner decides` keeps it at the top until somebody has decided.
+
+To make the check fail until every such answer is dealt with:
+
+```json
+{ "followUps": "block" }
+```
+
+The merge waits only if the check is a required one. In `advise` mode it never fails. Answers that nobody asked for are shown and never fail it.
 
 ### Keep the answers for good
 
@@ -86,14 +115,32 @@ The drawn cards are known only when the pull request is open. The first check th
 { "ledger": true }
 ```
 
-Each pull request then brings its answers in a new file, such as `known-unknowns/41-order-export.md`, and no longer in the description. The file is merged with the change and stays on the default branch, for everyone who can read the repository. Copy the [`README.md` for the folder](../templates/known-unknowns/README.md), which explains this to authors.
+The author still answers in the description. After the merge, a second workflow saves the answers as one new file, such as `known-unknowns/41-order-export.md`, on the default branch, for everyone who can read the repository.
 
-- Any name ending in `.md` will do. The number of the pull request in front keeps names apart.
-- A pull request cannot change, move or delete older entries. To correct one, add a new entry that says so. A pull request with nothing but entries is not asked any questions.
+**Set it up on GitHub**
+
+1. Copy the [workflow that saves](../templates/.github/workflows/ku-cards-save.yml) to `.github/workflows/ku-cards-save.yml`. If your default branch is not `main`, change that name in it.
+2. Copy the [`README.md` for the folder](../templates/known-unknowns/README.md), which explains it to whoever opens it.
+3. If your default branch takes only pull requests, turn on "Allow GitHub Actions to create and approve pull requests" under Settings, Actions, General. It is off by default in personal repositories, and it also lets other workflows approve pull requests.
+
+**What the workflow does**
+
+- **It needs `contents: write` and `pull-requests: write`.** It runs after the merge, and runs nothing from the pull request.
+- **If the default branch takes direct commits,** the file is there a few seconds after the merge.
+- **If it does not,** the file goes to the branch `ku-cards/entries` and into a pull request from there. The answers of later pull requests join it until somebody merges it. Its checks may wait until a person approves them. A check of yours that reads descriptions has to let this one through.
+- **An answer is missing?** For example because the merge message had `[skip ci]`. Start the workflow by hand with the number of the pull request.
+- **A key or password in the description** stops it, for the known kinds. Replace that key, take it out of the description, then start the workflow by hand.
+
+**What the check does with a ledger**
+
+- A pull request cannot change, move or delete older entries. To correct one, say so in an answer in a new pull request. A pull request with nothing but entries is not asked any questions.
 - An old answer does not count again. If it has more than eight words and they are already in the ledger, the question stays open and the comment names the older entry. Case and punctuation make no difference, and a bare "nothing" is fine. Folders inside the folder are compared too, two levels down.
-- When you revert a change, keep its entry.
-- An entry that holds a known kind of key or password fails the check. It does not catch every secret.
+- A known kind of key or password in the description, or in an entry, fails the check. It does not catch every secret.
+- If no workflow saves the answers, the comment says so.
+- When you revert a change, its entry stays.
 - To take something out for good, such as a secret or personal data, use a label from `skip.labels`. The text stays in the history of git until you rewrite that too.
+
+**For this one release,** answers in a new file in the pull request still count, for repositories that work that way today. Where a file and the description answer the same card, the description counts.
 
 To read every answer to one card:
 
@@ -147,6 +194,7 @@ GitLab, Jenkins, CircleCI, Azure DevOps, Bitbucket and others run `node src/cli.
 | --- | --- | --- |
 | `--number` | what the tool says | Number of the pull or merge request |
 | `--base` | what the tool says | The branch that the change goes into |
+| `--description-file` | none | A file with the description of the pull or merge request, where the author has answered. The pipeline fetches the text, the command does not. If the file cannot be read, the result is an error. |
 | `--mode` | `block` | `block` ends with exit code 1 while a question is open. `advise` does not. |
 | `--config` | `.ku-cards.json` | Where the settings file is |
 | `--report` | none | A folder for `ku-cards.xml` (JUnit) and `ku-cards.md` (the text of the comment) |
@@ -162,7 +210,9 @@ The number and the branch come from these variables, none of them secret. An opt
 
 What is different from the action:
 
-- **The answers are always in the ledger.** The command cannot see the description. The folder is `known-unknowns` unless the settings name another.
+- **Where the answers are** depends on the pipeline. With `--description-file` they are in the description, as on GitHub. The setup for GitLab does this. Without it, the command cannot see the description. The answers are then in a new file in the folder `known-unknowns`, unless the settings name another.
+- **An edited description may start nothing.** GitLab starts no pipeline for it. Run the job again: it fetches the text anew.
+- **Nothing is saved after the merge.** With `--description-file` and `ledger`, an author who wants to keep the answers still adds the file.
 - **No comment.** The questions are in the log of the job and in the reports.
 - **It does not know the author**, and only GitLab tells it the labels. A setting that needs something unknown never skips a pull request. To leave out the bots that update packages, leave out their branches in the pipeline.
 - **Missing history is an error**, also in `advise` mode: nothing was read, so nothing can be said.
@@ -170,13 +220,13 @@ What is different from the action:
 
 ## 5. Variables the action reads
 
-Set by the runner. Nobody has to set them. `src/infra/runner.mjs` is the only module that reads them (CONSTITUTION-05).
+Set by the runner, for the check and for the action that saves. Nobody has to set them. `src/infra/runner.mjs` is the only module that reads them (CONSTITUTION-05).
 
 | Variable | Secret | Used for |
 | --- | --- | --- |
-| `INPUT_MODE`, `INPUT_CONFIG-PATH` | No | The inputs above |
+| `INPUT_MODE`, `INPUT_CONFIG-PATH`, `INPUT_NUMBER` | No | The inputs above |
 | `INPUT_GITHUB-TOKEN` | Yes | Requests to the GitHub API |
-| `GITHUB_EVENT_NAME`, `GITHUB_EVENT_PATH` | No | The pull request |
+| `GITHUB_EVENT_NAME`, `GITHUB_EVENT_PATH` | No | The pull request, or the push after a merge |
 | `GITHUB_REPOSITORY`, `GITHUB_API_URL`, `GITHUB_GRAPHQL_URL` | No | Where to send requests. Also works on GitHub Enterprise Server. |
 | `GITHUB_WORKFLOW_REF` | No | To notice when a pull request changes the workflow of the gate |
 | `GITHUB_OUTPUT`, `GITHUB_STEP_SUMMARY` | No | Where outputs and the job summary go |
@@ -187,7 +237,7 @@ Development and tests need no variables, which is what [`.env.example`](../.env.
 
 | File | Purpose |
 | --- | --- |
-| [`action.yml`](../action.yml) | Inputs, outputs and entry point of the action |
+| [`action.yml`](../action.yml), [`save/action.yml`](../save/action.yml) | Inputs, outputs and entry points of the check and of the action that saves |
 | [`.nvmrc`](../.nvmrc) | Node.js version for development and CI. The same major as `runs.using`. |
 | [`package.json`](../package.json) | Development tools and commands. No runtime dependencies. |
 | [`tsconfig.json`](../tsconfig.json) | Strict type checking of the JavaScript in `src/` |
@@ -200,6 +250,6 @@ Development and tests need no variables, which is what [`.env.example`](../.env.
 
 - [ ] Spec updated ([SPEC-0005](./specs/0005-settings-and-modes/spec.md)), with a requirement and a test
 - [ ] Parsed and checked in `src/domain/config.mjs` or `src/infra/runner.mjs`
-- [ ] Added to `schema/ku-cards.schema.json` or `action.yml`
+- [ ] Added to `schema/ku-cards.schema.json`, `action.yml` or `save/action.yml`
 - [ ] Added to the tables above
 - [ ] Works without it: the default changes nothing for existing users

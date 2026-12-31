@@ -20,7 +20,7 @@ Include, if you can:
 
 ## Scope
 
-In scope: the action, its templates and the workflows of this repository. In particular: text from a pull request that becomes more than text in the comment or the log, a pass without a complete diff, and any use of the token beyond reading the diff and writing the comment.
+In scope: the action, its templates and the workflows of this repository. In particular: text from a pull request that becomes more than text in the comment or the log, a pass without a complete diff, and any use of the token beyond reading the diff, writing the comment, and saving the answers after a merge if you have turned that on.
 
 Out of scope: an author who gives a false answer, a change that the rules do not recognise ([known limits](./docs/DETECTION.md)), and vulnerabilities in GitHub.
 
@@ -29,7 +29,7 @@ Out of scope: an author who gives a false answer, a change that the rules do not
 - **No shell.** The description is read from the event file by JavaScript. It is never put into a command, and the documented workflow has no `run:` step.
 - **No code from the pull request.** The gate needs no checkout.
 - **`pull_request`, not `pull_request_target`.** For forks the token is read-only and the gate writes to the job summary.
-- **Least privilege.** `contents: read` and `pull-requests: write`, nothing else.
+- **Least privilege.** The check has `contents: read` and `pull-requests: write`, nothing else. The optional workflow that saves answers has `contents: write` as well. It starts after the merge and runs nothing from the pull request.
 - **Quoted text stays text.** No mentions, links, references or HTML.
 - **Secrets.** The gate reports names from the diff, never values. Text it shows is masked where it looks like a token or a key. The masking knows common formats and cannot know all of them. If a secret is in a diff, replace it.
 - **Fails closed.** If the diff or the settings cannot be read, the check does not pass.
