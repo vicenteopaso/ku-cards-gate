@@ -68,6 +68,17 @@ const LAYOUT =
 const withoutLayout = (text) =>
   text.replace(LAYOUT, (_, code) => code ?? " ").replace(/^\s{0,3}\[[^\]\n]{1,200}\]:.*$/gm, "");
 
+/** A line that tools and people add below their text: a rule, a signature, or the issue that the change closes. */
+const FOOTER =
+  /^(?:(?:[-*_]\s*){3,}|\u{1F916}.*|(?:co-authored-by|signed-off-by):.*|(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?):?\s+(?:[\w.-]+\/[\w.-]+)?#\d+\.?)?$/iu;
+
+/** Drop the footer, which would make an empty answer look like one. @param {string} text */
+const withoutFooter = (text) => {
+  const lines = text.split("\n");
+  while (lines.length && FOOTER.test(lines.at(-1)?.trim() ?? "")) lines.pop();
+  return lines.join("\n");
+};
+
 /** What may stand between the number and the answer: "**KU-14:** ", "KU-14 - ", "| KU-14 | ". @param {string} text */
 const withoutSeparator = (text) => text.replace(/^[*_\]]{0,3}\s*[:.)|–—-]*[*_]{0,3}(?=\s|$)\s*/, "");
 
@@ -155,7 +166,8 @@ export const parseAnswers = (body, cards) => {
   }
   for (const card of cards) {
     const text = answers.get(card.id);
-    if (text !== undefined) answers.set(card.id, withoutQuestion(withoutLayout(text).trim(), card).trim());
+    if (text !== undefined)
+      answers.set(card.id, withoutQuestion(withoutFooter(withoutLayout(text)).trim(), card).trim());
   }
   return answers;
 };
