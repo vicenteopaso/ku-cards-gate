@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { ELSEWHERE, instructions, ON_GITHUB } from "../../scripts/generate.mjs";
+import { instructions } from "../../scripts/generate.mjs";
 import { ConfigError, parseConfig } from "../../src/domain/config.mjs";
 import { callsForAction, splitFollowUp } from "../../src/domain/followup.mjs";
 import { judge } from "../../src/domain/judge.mjs";
@@ -181,16 +181,11 @@ test("REQ-0011-05: the setting knows two values", () => {
 });
 
 test("REQ-0011-08: authors are asked to read their answers again before the check does", () => {
-  for (const place of [ON_GITHUB, ELSEWHERE]) {
-    const text = instructions(deck, place);
-    assert.match(text, /read each answer again/);
-    assert.match(
-      text,
-      /1\. Change it in this pull request[^\n]*\n2\. Open an issue[^\n]*\n3\. Say below the answer why/,
-    );
-    assert.match(text, /finds only some of them/);
-    assert.match(text, /also when the check passes/);
-  }
+  const text = instructions(deck);
+  assert.match(text, /read each answer again/);
+  assert.match(text, /1\. Change it in this pull request[^\n]*\n2\. Open an issue[^\n]*\n3\. Say below the answer why/);
+  assert.match(text, /finds only some of them/);
+  assert.match(text, /^## Read what the check says, also when it passes$/m);
 });
 
 test("REQ-0001-08: hostile answers are read quickly", () => {

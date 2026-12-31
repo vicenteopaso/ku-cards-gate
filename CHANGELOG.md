@@ -20,7 +20,12 @@ Three things can turn a green check red: the footer and the settings under Fixed
 ### Changed
 
 - With a ledger, the check reads the answers in the description. Nobody has to write a file any more. For this one release, answers in a new file count as well.
-- The text for authors asks them to read their answers again before the check does. Copy `ku-cards.md` and the README of the folder again.
+- The text for authors, `ku-cards.md`, is one text for every pipeline. Only KU-14 is under "Answer this every time", because a shuffle draws the other two. It asks authors to read their answers again before the check does, and to read what the check says also when it passes. Copy it and the README of the folder again.
+- The install prompt sets up the workflow that saves the answers, and says what it may do before you choose. It starts its branch from the default branch on the server, puts the instructions for agents into `AGENTS.md`, and says early when no check can stop a merge, as in a private repository on GitHub Free.
+
+### Removed
+
+- `templates/CLAUDE.md`. Claude Code reads `AGENTS.md` by itself from version 2.1.277, while there is no `CLAUDE.md`.
 
 ### Fixed
 

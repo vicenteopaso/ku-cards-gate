@@ -45,35 +45,6 @@ const TRIGGERS = {
 
 const heading = (c) => `### ${c.id} ${c.question}`;
 
-/** Where things are on GitHub, and everywhere else. */
-export const ON_GITHUB = {
-  settings: ".github/ku-cards.json",
-  intro: "Answer them in the description of every pull request you open or update.",
-  shuffle: "Open the pull request, read which two cards the check has drawn, and answer them.",
-  result: "comment",
-  ledger: `## When the repository keeps a ledger
-
-See whether \`.github/ku-cards.json\` has \`"ledger"\`. If it does, your answers stay in the repository: after the merge they are saved as a file in the folder that the setting names, \`known-unknowns\` for \`true\`. Write them in the description all the same, and add no file yourself.
-`,
-};
-
-export const ELSEWHERE = {
-  settings: ".ku-cards.json",
-  intro:
-    "Answer them in every pull or merge request you open or update. [Where](#where-the-answers-go) depends on the pipeline.",
-  shuffle: "Open the pull request, read in the log of the job which two cards the check has drawn, and answer them.",
-  result: "log",
-  ledger: `## Where the answers go
-
-See whether the pipeline starts the check with \`--description-file\`.
-
-- **If it does,** as our setup for GitLab, write them in the description. Editing it may start nothing: run the job again afterwards.
-- **If it does not,** the check cannot see the description. Add a file to the folder \`known-unknowns\`, or to the one that \`"ledger"\` names in \`.ku-cards.json\`. Call it something like \`known-unknowns/41-order-export.md\`. Start with a heading that says what the change does, then write the answers as above. The file is merged with the change.
-
-What is in that folder stays in the repository:
-`,
-};
-
 /** A table with its columns padded, as formatters write it: other repositories check the copy. */
 const aligned = (rows) => {
   const widths = rows[0].map((_, i) => Math.max(3, ...rows.map((row) => [...row[i]].length)));
@@ -82,26 +53,40 @@ const aligned = (rows) => {
   return [pad(rows[0]), line(widths.map((w) => "-".repeat(w))), ...rows.slice(1).map(pad)].join("\n");
 };
 
-export const instructions = (deck, place = ON_GITHUB) => {
+/** For authors, one text for every pipeline: an agent sees by itself which part is for it. */
+export const instructions = (deck) => {
   const of = (kind) => deck.cards.filter((c) => c.kind === kind);
   const example = deck.cards.find((c) => c.trigger === "dependency");
+  const [fixed, ...others] = of("always");
+  const pile = [...others, ...of("author")];
+  const always = (c) =>
+    `**${c.id}** ${c.question}${c.nothing ? ' "Nothing" is allowed if it is true.' : " A sentence, also when no test covers it."}`;
   const [optional, exampleOptional] = [of("author"), of("author")[3]];
   return `# ${deck.name}: what this pull request does not know
 
 <!-- Written by scripts/generate.mjs in ku-cards-gate. The questions are from ${deck.name} ${deck.version} by ${deck.author}, ${deck.licence.name} with an additional permission: ${deck.repository} -->
 
-${deck.name} (short for ${deck.longName}) are questions about what the author of a change does not know. ${place.intro} A check reads the answers next to the diff, and the reviewer reads them first.
+${deck.name} (short for ${deck.longName}) are questions about what the author of a change does not know. Answer them in the description of every pull request or merge request you open or update. In some pipelines they go into a file instead: see [where the answers go](#where-the-answers-go). A check reads the answers next to the diff, and the reviewer reads them first.
 
-## Answer these every time
+## Answer this every time
 
-${of("always")
-  .map(
-    (c) =>
-      `- **${c.id}** ${c.question}${c.nothing ? ' "Nothing" is allowed if it is true.' : " A sentence, also when no test covers it."}`,
-  )
-  .join("\n")}
+- ${always(fixed)}
 
-Some repositories shuffle these: see whether \`${place.settings}\` has \`"shuffle"\`. Then only the fixed card is known in advance, ${of("always")[0].id} unless the settings name another. ${place.shuffle} If one has nothing to say, write "Nothing" or "n/a", and the check deals another one, once.
+## Answer two more
+
+Which two depends on \`"shuffle"\` in the settings of the check. They are in \`.github/ku-cards.json\`, or in \`.ku-cards.json\` outside GitHub. If neither file is there, or \`"shuffle"\` is \`false\` or not in it, there is no shuffle.
+
+**Without a shuffle,** they are always these:
+
+${others.map((c) => `- ${always(c)}`).join("\n")}
+
+**With a shuffle,** the check draws two from ${pile[0].id} to ${pile.at(-1).id} for each pull request. Nobody knows them before it is open:
+
+1. Open the pull request with the answers that you can give.
+2. Read which two the check has drawn. It fails or warns until they are answered.
+3. Add your answers. If one has nothing to say, write "Nothing" or "n/a", and the check draws another, once.
+
+With a shuffle, the settings can also name another card than ${fixed.id} for every time.
 
 ## Answer these when the diff does it
 
@@ -145,14 +130,35 @@ An answer may uncover something to do: a case that nobody tried, a test that is 
 
 ${WAYS}
 
-The check points to answers that call for action, but it finds only some of them. Read its ${place.result} also when the check passes.
+The check points to answers that call for action, but it finds only some of them.
 
-${place.ledger}
+## Read what the check says, also when it passes
+
+Read it after each push and each edit: on GitHub the comment, elsewhere the log of the job. A check that passes can still point to an answer that calls for action. Deal with it before you hand over the pull request.
+
+## Where the answers go
+
+- **On GitHub,** into the description. An edit starts the check again, so you need no new commit.
+- **On GitLab,** into the description as well, if the job uses \`--description-file\`, as our setup does. An edit starts nothing there: run the job again.
+- **In any other pipeline,** see whether the job uses \`--description-file\`. If it does not, the check cannot see the description. Add a file such as \`known-unknowns/41-order-export.md\`. Start it with a heading that says what the change does, then write the answers as above.
+
+## What stays in the repository
+
+Answers in a file are merged with the change and stay. With \`"ledger"\` in the settings, answers in a description on GitHub stay too: after the merge, a workflow saves them as a file, so do not add one yourself. The folder is \`known-unknowns\`, unless \`"ledger"\` names another.
+
 - Everyone who can read the code can read it, for years. Leave out keys, passwords and personal data.
 - Never copy an answer from an older entry. The check compares them and refuses the same words.
 - Never change, move or delete an entry that is already there. If one turns out to be wrong, say so in an answer of yours.
 `;
 };
+
+/** What every file for agents says: the rules themselves stay in one place. @param {string} where */
+const pointer = (where) => `<!-- ${where} -->
+
+## Pull requests
+
+Before you open a pull request or push to one, open \`.github/ku-cards.md\` and follow it.
+`;
 
 /** Explains the folder of the ledger to the people who open it. */
 export const ledger = (deck) => {
@@ -228,10 +234,17 @@ const main = () => {
   const files = {
     "templates/.github/ku-cards.md": instructions(deck),
     "templates/.github/PULL_REQUEST_TEMPLATE.md": template(deck),
+    "templates/AGENTS.md": pointer(
+      "Add this to the AGENTS.md in the root of your repository. Codex, GitHub Copilot and other agents read it. So does Claude Code from version 2.1.277, while there is no CLAUDE.md.",
+    ),
+    "templates/.github/copilot-instructions.md": pointer(
+      "Add this to .github/copilot-instructions.md. You do not need it if you already added it to AGENTS.md.",
+    ),
     "templates/known-unknowns/README.md": ledger(deck),
     // this repository uses its own gate
     "known-unknowns/README.md": ledger(deck),
-    "templates/pipelines/ku-cards.md": instructions(deck, ELSEWHERE),
+    // the same text: its address is on the site and in older prompts
+    "templates/pipelines/ku-cards.md": instructions(deck),
     ".github/ku-cards.md": instructions(deck),
     ".github/PULL_REQUEST_TEMPLATE.md": between(
       readFileSync(at(".github/PULL_REQUEST_TEMPLATE.md"), "utf8"),

@@ -2,15 +2,28 @@
 
 <!-- Written by scripts/generate.mjs in ku-cards-gate. The questions are from KU Cards 0.1.0 by Vicente Opaso, CC BY-NC 4.0 with an additional permission: https://github.com/vicenteopaso/ku-cards -->
 
-KU Cards (short for Known Unknowns Cards) are questions about what the author of a change does not know. Answer them in the description of every pull request you open or update. A check reads the answers next to the diff, and the reviewer reads them first.
+KU Cards (short for Known Unknowns Cards) are questions about what the author of a change does not know. Answer them in the description of every pull request or merge request you open or update. In some pipelines they go into a file instead: see [where the answers go](#where-the-answers-go). A check reads the answers next to the diff, and the reviewer reads them first.
 
-## Answer these every time
+## Answer this every time
 
 - **KU-14** What did you assume and never check? "Nothing" is allowed if it is true.
+
+## Answer two more
+
+Which two depends on `"shuffle"` in the settings of the check. They are in `.github/ku-cards.json`, or in `.ku-cards.json` outside GitHub. If neither file is there, or `"shuffle"` is `false` or not in it, there is no shuffle.
+
+**Without a shuffle,** they are always these:
+
 - **KU-15** Which test would fail if you were wrong, and did you run it? A sentence, also when no test covers it.
 - **KU-16** What did you add that nobody asked for? "Nothing" is allowed if it is true.
 
-Some repositories shuffle these: see whether `.github/ku-cards.json` has `"shuffle"`. Then only the fixed card is known in advance, KU-14 unless the settings name another. Open the pull request, read which two cards the check has drawn, and answer them. If one has nothing to say, write "Nothing" or "n/a", and the check deals another one, once.
+**With a shuffle,** the check draws two from KU-15 to KU-26 for each pull request. Nobody knows them before it is open:
+
+1. Open the pull request with the answers that you can give.
+2. Read which two the check has drawn. It fails or warns until they are answered.
+3. Add your answers. If one has nothing to say, write "Nothing" or "n/a", and the check draws another, once.
+
+With a shuffle, the settings can also name another card than KU-14 for every time.
 
 ## Answer these when the diff does it
 
@@ -78,11 +91,21 @@ An answer may uncover something to do: a case that nobody tried, a test that is 
 
 Not yours to decide? Write `Follow-up: open` and who decides. Then it stays at the top until somebody has.
 
-The check points to answers that call for action, but it finds only some of them. Read its comment also when the check passes.
+The check points to answers that call for action, but it finds only some of them.
 
-## When the repository keeps a ledger
+## Read what the check says, also when it passes
 
-See whether `.github/ku-cards.json` has `"ledger"`. If it does, your answers stay in the repository: after the merge they are saved as a file in the folder that the setting names, `known-unknowns` for `true`. Write them in the description all the same, and add no file yourself.
+Read it after each push and each edit: on GitHub the comment, elsewhere the log of the job. A check that passes can still point to an answer that calls for action. Deal with it before you hand over the pull request.
+
+## Where the answers go
+
+- **On GitHub,** into the description. An edit starts the check again, so you need no new commit.
+- **On GitLab,** into the description as well, if the job uses `--description-file`, as our setup does. An edit starts nothing there: run the job again.
+- **In any other pipeline,** see whether the job uses `--description-file`. If it does not, the check cannot see the description. Add a file such as `known-unknowns/41-order-export.md`. Start it with a heading that says what the change does, then write the answers as above.
+
+## What stays in the repository
+
+Answers in a file are merged with the change and stay. With `"ledger"` in the settings, answers in a description on GitHub stay too: after the merge, a workflow saves them as a file, so do not add one yourself. The folder is `known-unknowns`, unless `"ledger"` names another.
 
 - Everyone who can read the code can read it, for years. Leave out keys, passwords and personal data.
 - Never copy an answer from an older entry. The check compares them and refuses the same words.

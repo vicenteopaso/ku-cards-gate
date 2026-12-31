@@ -133,13 +133,7 @@ The check itself fails with one line for each open card, such as `KU-01 New depe
    ```
 
 2. Copy [`templates/.github/ku-cards.md`](./templates/.github/ku-cards.md). It tells agents and people which cards to answer and how.
-3. Point your agents to that file. The rules stay in one place:
-
-   | Tool | File | What to add |
-   | --- | --- | --- |
-   | Codex | `AGENTS.md` | [two lines](./templates/AGENTS.md) |
-   | GitHub Copilot | `AGENTS.md` or `.github/copilot-instructions.md` | [two lines](./templates/.github/copilot-instructions.md) |
-   | Claude Code | `CLAUDE.md`, or `AGENTS.md` if you have no `CLAUDE.md` | [one import](./templates/CLAUDE.md) |
+3. Point your agents to that file: add [these two lines](./templates/AGENTS.md) to `AGENTS.md`. Codex, GitHub Copilot and most other agents read it. Claude Code reads it [from version 2.1.277](https://code.claude.com/docs/en/memory), but only while there is no `CLAUDE.md`. If you have one that does not import `AGENTS.md`, add the lines there too.
 
 4. Optional: copy the [pull request template](./templates/.github/PULL_REQUEST_TEMPLATE.md).
 5. To stop a merge, and not only show a red cross, make the check **required** in your branch rules.
@@ -149,7 +143,7 @@ Start with `mode: advise` if you want to see it work first. It comments and neve
 ### GitLab
 
 1. Add the job from [`templates/pipelines/gitlab-ci.yml`](./templates/pipelines/gitlab-ci.yml) to your `.gitlab-ci.yml`. Its comment says what to do if your other jobs do not run in merge request pipelines.
-2. Copy [`templates/pipelines/ku-cards.md`](./templates/pipelines/ku-cards.md) to `.ku-cards.md`, and point your agents to it as above.
+2. Copy [`templates/.github/ku-cards.md`](./templates/.github/ku-cards.md) to `.ku-cards.md`, and point your agents to it as above.
 3. To stop a merge, set `--mode block` and turn on "Pipelines must succeed".
 
 The author answers in the description of the merge request. GitLab starts nothing when somebody edits it, so run the job again afterwards. The job reads the description with the token that GitLab gives it. You do not need to create one.
