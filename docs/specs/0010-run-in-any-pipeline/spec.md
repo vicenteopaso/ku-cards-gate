@@ -76,7 +76,6 @@ Many teams do not build on GitHub Actions. They use GitLab, Jenkins, CircleCI, A
 ## 7. Open questions
 
 - Which of the setups work inside the real tools? The command is tested, the tools are not. The issue form asks for reports.
-- For the owner, see question 2 in [SPEC-0008](../0008-keep-a-ledger/spec.md#7-open-questions): the tools where nothing can fetch the description.
 
 ## 8. References
 

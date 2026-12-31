@@ -6,7 +6,7 @@
 | Tier       | 2 |
 | Owner      | @vicenteopaso |
 | Created    | 2026-12-26 |
-| Related    | ADR-0012, ADR-0014, SPEC-0001, SPEC-0004, SPEC-0005, SPEC-0010 |
+| Related    | ADR-0012, ADR-0014, SPEC-0001, SPEC-0004, SPEC-0005, SPEC-0010, SPEC-0011 |
 
 ## 1. Problem
 
@@ -19,13 +19,14 @@ The first version asked the author to add a file with the answers. With the shuf
 **Goals**
 
 - The author answers in the description of the pull request, and nowhere else
-- Every answer stays in the repository after the merge, and the gate puts it there
+- Every answer stays in the repository, on the default branch, and the gate puts it there after the merge
 - Anyone who can read the repository can read the answers, and authors know that
 - Nobody can quietly rewrite what was said
 
 **Non-goals** (deliberately out of scope)
 
 - Writing to the repository from the check. Only a second workflow may, after the merge (REQ-0006-10).
+- A branch of its own for the ledger. There is one long-lived branch.
 - Saving the answers outside GitHub. GitLab can do it with a project setting that is off by default. That comes later.
 - An index file. Every pull request would change it, and they would conflict. Searching the folder does the same.
 - Judging whether an old answer is still true.
@@ -51,12 +52,12 @@ The first version asked the author to add a file with the answers. With the shuf
 - REQ-0008-07: An entry that cannot be read, and more than ten of them in one pull request, MUST give the result `error`.
 - REQ-0008-08: An answer of more than eight words whose words are already in the ledger, under any card, MUST NOT count, and the comment MUST name the older entry. Case, punctuation and spacing make no difference. A bare "nothing" is not a copy.
 - REQ-0008-09: If the older entries cannot be read, the log and the comment MUST say that nobody compared the answers with them. The check goes on.
-- REQ-0008-10 (proposed): After a merge, a second and optional workflow MUST save the answers of each merged pull request as one new file in the folder. The file holds the title, the number, and each answer under the heading of its card. Nothing else from the description is saved. A pull request without answers gets no file.
+- REQ-0008-10 (proposed): After a merge, a second and optional workflow MUST save the answers of each merged pull request as one new file in the folder, on the default branch. The file holds the title, the number, and each answer under the heading of its card. Nothing else from the description is saved. A pull request without answers gets no file.
 - REQ-0008-11 (proposed): Right before it saves, the workflow MUST look for secrets again (REQ-0008-04). If it finds one, it MUST save nothing and fail.
 - REQ-0008-12 (proposed): The workflow MUST NOT change an entry. If the number already has one, it leaves it alone and says so. Running it twice changes nothing.
 - REQ-0008-13 (proposed): When several pull requests are merged at the same moment, every one of them MUST get its entry. If GitHub refuses a commit because the branch has moved, the workflow tries again.
 - REQ-0008-14 (proposed): If an entry could not be saved, the workflow MUST fail and say why. It MUST be possible to start it by hand with the number of a merged pull request.
-- REQ-0008-15 (proposed): The setting MUST also accept a branch for the ledger. The entries are then saved there and read from there. If a branch refuses the commit, the message MUST name this setting.
+- REQ-0008-15 (proposed): Where the default branch refuses a direct commit, the workflow MUST bring the entries through a pull request of its own. At most one of these is open, later entries join it, and its branch does not outlive it. If the workflow may not open one, it MUST fail, name the setting that allows it, and give a link to open the pull request by hand.
 - REQ-0008-16 (proposed): The name of the file MUST consist of the number and of lower-case letters, digits and hyphens from the title. The message of the commit MUST hold no text from the pull request, because words such as "closes #12" have an effect there.
 - REQ-0008-17 (proposed): If the ledger is on and no workflow on the base branch saves the answers, the comment MUST say that they will not be kept.
 
@@ -76,7 +77,7 @@ The first version asked the author to add a file with the answers. With the shuf
 - AC-0008-12 (REQ-0008-12): Given `known-unknowns/57-export-orders.md`, when the workflow runs for 57 again, also after the title has changed, then there is no commit.
 - AC-0008-13 (REQ-0008-13): Given three pull requests that are merged within a second, when their workflows end, then there are three new files.
 - AC-0008-14 (REQ-0008-14): Given a merge whose message has `[skip ci]`, when somebody starts the workflow with its number, then the entry is there.
-- AC-0008-15 (REQ-0008-15): Given a default branch that accepts pull requests only and no other branch in the settings, when a pull request is merged, then the workflow fails and names the setting.
+- AC-0008-15 (REQ-0008-15): Given a default branch that accepts pull requests only, when 57 and 58 are merged one after the other, then one pull request is open and adds both files. When that one is merged, then its branch is gone, and no further pull request opens.
 - AC-0008-16 (REQ-0008-16): Given the title `../../x closes #12 @octocat`, when the entry is saved, then its name is `57-x-closes-12-octocat.md`, and the message of the commit has none of it.
 - AC-0008-17 (REQ-0008-17): Given `"ledger": true` and only the workflow of the check, when the gate runs, then the comment says that the answers will not be kept.
 
@@ -92,11 +93,11 @@ The first version asked the author to add a file with the answers. With the shuf
 
 ## 7. Open questions
 
-For the owner. The code waits for the answers.
+None. The owner decided on 2026-12-31:
 
-1. **Where does the ledger go when the default branch is protected?** GitHub will probably refuse the commit there. [NEEDS CLARIFICATION: may `ledger` name a branch of its own?] Recommended: yes, for example `"ledger": { "folder": "known-unknowns", "branch": "ledger" }`, and without a branch the workflow fails with a clear message. This repository needs it for its own ledger, and gives up "no second long-lived branch" from ADR-0012.
-2. **What happens in tools where nothing can fetch the description?** [NEEDS CLARIFICATION: does the file stay there?] Recommended: yes. Jenkins, CircleCI, Azure DevOps and Bitbucket keep the file as a documented exception for now. Any of them can use `--description-file` once a team fetches the text.
-3. **What happens to repositories that already use the ledger with files?** [NEEDS CLARIFICATION: for how long do both count?] Recommended: for one release, and the changelog says so. These repositories also have to add the second workflow, or their answers are no longer kept. REQ-0008-17 is there to tell them.
+1. **The ledger stays on the default branch.** No second long-lived branch (REQ-0008-15).
+2. **Tools where nothing can fetch the description keep the file for now.** That is Jenkins, CircleCI, Azure DevOps and Bitbucket. Any of them can use `--description-file` once a team fetches the text (REQ-0010-09).
+3. **Repositories that already use the ledger have one release in which both count**, the description and a new file (REQ-0008-02). They also have to add the second workflow, and the comment tells them (REQ-0008-17).
 
 ## 8. References
 
