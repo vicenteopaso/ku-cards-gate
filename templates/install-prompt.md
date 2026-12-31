@@ -28,7 +28,7 @@ Find out, and tell me in a few lines:
 
 - On GitHub: do the settings of the repository allow actions from other owners? `gh api repos/{owner}/{repo}/actions/permissions` shows it. If you may not read that, say so.
 - On GitHub: can a check stop a merge here at all? Run `gh api repos/{owner}/{repo}/rulesets`. If it answers 403 and tells you to upgrade or to make the repository public, this is a private repository on a free plan. It has no required checks, so `block` can only show a red cross and never stop a merge. Tell me this before your first question. If it answers 403 for another reason, say that you could not find out.
-- On GitHub: does the default branch take direct commits? Look for `pull_request` or `required_status_checks` in `gh api repos/{owner}/{repo}/rules/branches/{branch}`, and in `gh api repos/{owner}/{repo}/branches/{branch}/protection`. The second answers 404 if there is no such protection, or if you may not read it. It decides how the ledger gets there: as a commit, or through a pull request that somebody has to merge.
+- On GitHub: does the default branch take direct commits? Look for `pull_request` or `required_status_checks` in `gh api repos/{owner}/{repo}/rules/branches/{branch}`, and in `gh api repos/{owner}/{repo}/branches/{branch}/protection`. The second answers 404 if there is no such protection, or if you may not read it. If both answer 403 and tell you to upgrade, there can be no such rule, so the branch takes direct commits. This decides how the ledger gets there: as a commit, or through a pull request that somebody has to merge.
 - Does CI skip work when only documentation changes (`paths`, `paths-ignore`, GitLab `rules:changes`, or a script)? If so, the ledger belongs in a folder that this filter already counts as documentation, such as `docs/known-unknowns`. Otherwise a pull request that only brings ledger files starts the whole of CI.
 - On GitLab: do the other jobs run in merge request pipelines? Look for `workflow` and `rules`. It matters in step 4.
 - Which branch is the default one on the server? What is checked out here may be another branch, or an old state of it. Look with `git remote show origin`.
@@ -63,7 +63,7 @@ Clone the release into a temporary folder outside this repository:
 
 ```bash
 gate="$(mktemp -d)/gate"
-git clone --quiet --depth 1 --branch v0.3.0 https://github.com/vicenteopaso/ku-cards-gate "$gate"
+git -c advice.detachedHead=false clone --quiet --depth 1 --branch v0.3.0 https://github.com/vicenteopaso/ku-cards-gate "$gate"
 git -C "$gate" rev-parse HEAD
 echo "$gate"
 ```
