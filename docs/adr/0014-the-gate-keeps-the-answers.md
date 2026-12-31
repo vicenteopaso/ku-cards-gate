@@ -83,6 +83,15 @@ With the ledger on, the author has to add a file with the answers ([ADR-0012](./
 - **Opening a pull request without the setting** answers 403, "GitHub Actions is not permitted to create or approve pull requests." With the setting it opens, and its checks wait for a person.
 - **After the pull request with the entries is merged**, the workflow runs for that one too. It has no answers, so nothing is saved (REQ-0008-10).
 
+**Tried on the same day with the finished code**, in the same repository, as `uses: vicenteopaso/ku-cards-gate/save@<commit>`:
+
+- **One push.** The check failed with three drawn questions. An edit of the description started it again, and it passed.
+- **Four merges at once**, onto a default branch that takes commits: four entries.
+- **A default branch that refuses.** This was simulated: the copy of the gate there said no for `main`. Three merges at once gave one pull request with three entries. Then three more were merged within seconds of that pull request, which went in by rebase. A new pull request opened with exactly these three, and no entry was lost.
+- **After the last one was merged**, the branch was gone. The built-in token may remove it with `updateRefs`.
+- **Without the setting** the run failed, named the setting and gave a link that opens the pull request by hand. With the setting on again, a start by hand opened it.
+- **A token in a description** failed the check, and after the merge nothing was saved for that pull request.
+
 **Only read, not tried: what a protected branch answers.** Private repositories on GitHub Free have neither rulesets nor protected branches. Reports by others say 409 as well, with other words: "Repository rule violations found" for a ruleset ([one](https://github.com/noeljackson/supplychain/issues/82), [two](https://github.com/carina-rs/carina/issues/4463)) and "Changes must be made through a pull request" for a protected branch ([one](https://github.com/btkrausen/terraform-codespaces/issues/4), [two](https://github.com/s3ba-b/veya/issues/112)). So the workflow tries again only when the words say that the branch has moved, and takes every other 409 as a refusal.
 
 **Not tested yet:** GitLab. That running a job again reads the edited description, and what the built-in token may read when the merge request comes from a fork. It needs a project there.
