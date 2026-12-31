@@ -4,7 +4,7 @@
 
 import { appendFileSync, readFileSync } from "node:fs";
 
-import { parseEvent } from "../domain/event.mjs";
+import { parseEvent, parsePush } from "../domain/event.mjs";
 import { command, REPORT_URL } from "../domain/text.mjs";
 
 /** @typedef {import("../../types/index.d.ts").Mode} Mode */
@@ -24,24 +24,46 @@ export const reporter = { notice: print("notice"), warning: print("warning"), er
 /** The runner passes the inputs of an action as INPUT_<NAME>. @param {string} name */
 const input = (name) => (env[`INPUT_${name.toUpperCase()}`] ?? "").trim();
 
-export const readSettings = () => {
-  const mode = input("mode") || "block";
-  if (mode !== "block" && mode !== "advise") throw new Error('mode must be "block" or "advise"');
+/** What both actions need: a way in, and what has happened. */
+const readRun = () => {
   const token = input("github-token");
   if (!token) throw new Error("github-token is empty");
   const { GITHUB_EVENT_PATH: eventPath, GITHUB_REPOSITORY: repo } = env;
   if (!eventPath || !repo) throw new Error("this only runs inside GitHub Actions");
   return {
-    mode: /** @type {Mode} */ (mode),
     token,
     repo,
     url: env.GITHUB_API_URL || "https://api.github.com",
     graphql: env.GITHUB_GRAPHQL_URL || undefined,
-    event: parseEvent(env.GITHUB_EVENT_NAME ?? "", JSON.parse(readFileSync(eventPath, "utf8"))),
+    payload: /** @type {unknown} */ (JSON.parse(readFileSync(eventPath, "utf8"))),
     configPath: input("config-path") || ".github/ku-cards.json",
+  };
+};
+
+export const readSettings = () => {
+  const mode = input("mode") || "block";
+  if (mode !== "block" && mode !== "advise") throw new Error('mode must be "block" or "advise"');
+  const { payload, ...run } = readRun();
+  return {
+    ...run,
+    mode: /** @type {Mode} */ (mode),
+    event: parseEvent(env.GITHUB_EVENT_NAME ?? "", payload),
     // owner/repo/.github/workflows/file.yml@refs/... -> .github/workflows/file.yml
     workflowPath: env.GITHUB_WORKFLOW_REF?.split("@")[0]?.split("/").slice(2).join("/") ?? "",
   };
+};
+
+/** The settings of the action that saves the answers. */
+export const readSaveSettings = () => {
+  const asked = input("number");
+  if (asked && !/^[1-9]\d{0,9}$/.test(asked)) throw new Error("number must be the number of a pull request");
+  const { payload, ...run } = readRun();
+  return { ...run, number: asked ? Number(asked) : null, event: parsePush(payload) };
+};
+
+/** @param {boolean} isFine */
+export const finish = (isFine) => {
+  if (!isFine) process.exitCode = 1;
 };
 
 /** @param {Outcome} outcome */

@@ -38,7 +38,10 @@ const looksRandom = (/** @type {string} */ run) =>
   !/^[0-9a-f]{40}$/.test(run) && (run.match(/[0-9](?=[A-Za-z])|[A-Za-z](?=[0-9])/g) ?? []).length >= 4;
 
 /** Does the text hold a secret of a known kind? The guess about random runs stays out: it may be wrong. @param {string} text */
-export const hasSecret = (text) => SECRETS.some((pattern) => text.search(pattern) >= 0);
+export const hasSecret = (text) => {
+  const seen = visible(text); // a character that nobody sees must not hide one
+  return SECRETS.some((pattern) => seen.search(pattern) >= 0);
+};
 
 /** @param {string} text */
 export const redact = (text) => {

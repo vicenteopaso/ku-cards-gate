@@ -52,13 +52,13 @@ The first version asked the author to add a file with the answers. With the shuf
 - REQ-0008-07: An entry that cannot be read, and more than ten of them in one pull request, MUST give the result `error`.
 - REQ-0008-08: An answer of more than eight words whose words are already in the ledger of the base branch when the check runs, under any card, MUST NOT count, and the comment MUST name the older entry. Case, punctuation and spacing make no difference. A bare "nothing" is not a copy.
 - REQ-0008-09: If the older entries cannot be read, the log and the comment MUST say that nobody compared the answers with them. The check goes on.
-- REQ-0008-10 (proposed): After a merge, a second and optional workflow MUST save the answers of each merged pull request as one new file in the folder, on the default branch. The file holds the title, the number, and each answer under the heading of its card. Nothing else from the description is saved. A pull request without answers gets no file.
-- REQ-0008-11 (proposed): Right before it saves, the workflow MUST look for secrets again (REQ-0008-04). If it finds one, it MUST save nothing and fail.
-- REQ-0008-12 (proposed): The workflow MUST NOT change an entry. If the number already has one, it leaves it alone and says so. Running it twice changes nothing.
-- REQ-0008-13 (proposed): When several pull requests are merged at the same moment, every one of them MUST get its entry. If GitHub refuses a commit because the branch has moved, the workflow tries again.
-- REQ-0008-14 (proposed): If an entry could not be saved, the workflow MUST fail and say why. It MUST be possible to start it by hand with the number of a merged pull request.
-- REQ-0008-15 (proposed): Where the default branch refuses a direct commit, the workflow MUST bring the entries through a pull request of its own. At most one of these is open, later entries join it, and its branch does not outlive it. If the workflow may not open one, it MUST fail, name the setting that allows it, and give a link to open the pull request by hand.
-- REQ-0008-16 (proposed): The name of the file MUST consist of the number and of lower-case letters, digits and hyphens from the title. The message of the commit MUST hold no text from the pull request, because words such as "closes #12" have an effect there.
+- REQ-0008-10: After a merge, a second and optional workflow MUST save the answers of each merged pull request as one new file in the folder, on the default branch. The file holds the title, the number, and each answer under the heading of its card. Nothing else from the description is saved. A pull request without answers gets no file.
+- REQ-0008-11: Right before it saves, the workflow MUST look for secrets again (REQ-0008-04). If it finds one, it MUST save nothing and fail.
+- REQ-0008-12: The workflow MUST NOT change an entry. If the number already has one, it leaves it alone and says so. Running it twice changes nothing.
+- REQ-0008-13: When several pull requests are merged at the same moment, every one of them MUST get its entry. If GitHub refuses a commit because the branch has moved, the workflow tries again.
+- REQ-0008-14: If an entry could not be saved, the workflow MUST fail and say why. It MUST be possible to start it by hand with the number of a merged pull request.
+- REQ-0008-15: Where the default branch refuses a direct commit, the workflow MUST bring the entries through a pull request of its own. At most one of these is open, later entries join it, and its branch does not outlive it. If the workflow may not open one, it MUST fail, name the setting that allows it, and give a link to open the pull request by hand.
+- REQ-0008-16: The name of the file MUST consist of the number and of lower-case letters, digits and hyphens from the title. The message of the commit MUST hold no text from the pull request, because words such as "closes #12" have an effect there.
 - REQ-0008-17: If the ledger is on and no workflow on the base branch saves the answers, the comment MUST say that they will not be kept.
 
 ## 5. Acceptance criteria

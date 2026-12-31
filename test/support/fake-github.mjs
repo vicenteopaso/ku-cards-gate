@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const main = fileURLToPath(new URL("../../src/main.mjs", import.meta.url));
+const source = (name) => fileURLToPath(new URL(`../../src/${name}.mjs`, import.meta.url));
 
 const repo = (full_name, fork = false) => ({
   full_name,
@@ -150,8 +150,8 @@ export const fakeGitHub = async ({
   };
 };
 
-/** Runs src/main.mjs in its own process, with the environment the runner would give it. */
-export const runAction = async (api, event, { mode, eventName = "pull_request", env = {} } = {}) => {
+/** Runs src/main.mjs, or another entry point, in its own process, with the environment the runner would give it. */
+export const runAction = async (api, event, { mode, eventName = "pull_request", env = {}, entry = "main" } = {}) => {
   const dir = mkdtempSync(join(tmpdir(), "ku-gate-"));
   const at = (name, text = "") => {
     writeFileSync(join(dir, name), text);
@@ -159,7 +159,7 @@ export const runAction = async (api, event, { mode, eventName = "pull_request", 
   };
   const summary = at("summary.md");
   const output = at("output.txt");
-  const child = spawn(process.execPath, [main], {
+  const child = spawn(process.execPath, [source(entry)], {
     env: {
       PATH: process.env.PATH,
       GITHUB_API_URL: api.url,

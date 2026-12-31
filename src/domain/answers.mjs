@@ -105,6 +105,18 @@ const withoutQuestion = (text, card) => {
   return rest;
 };
 
+/** Every card, with the pattern of a line that may start an answer to it. @param {Card[]} cards */
+const startsOf = (cards) =>
+  cards.map((card) => ({
+    card,
+    // decoration, the id, more decoration; a bare id needs a separator so that
+    // "KU-03 says ..." inside an answer does not start a new one
+    marked: new RegExp(
+      `^\\s{0,3}(?:>\\s?)*(#{1,6}\\s+|[-*+]\\s+|\\d+[.)]\\s+|\\|\\s*)?(\\[[ xX]\\]\\s+)?([*_]{1,3}|\\[)?${idPattern(card)}(.*)$`,
+      "i",
+    ),
+  }));
+
 /**
  * Does this line start an answer? A bare number needs a separator after it.
  *
@@ -124,15 +136,7 @@ const findStart = (starts, line) => {
  * @returns {Map<string, string>} card id to answer text; a card that is named but left empty maps to ""
  */
 export const parseAnswers = (body, cards) => {
-  const starts = cards.map((card) => ({
-    card,
-    // decoration, the id, more decoration; a bare id needs a separator so that
-    // "KU-03 says ..." inside an answer does not start a new one
-    marked: new RegExp(
-      `^\\s{0,3}(?:>\\s?)*(#{1,6}\\s+|[-*+]\\s+|\\d+[.)]\\s+|\\|\\s*)?(\\[[ xX]\\]\\s+)?([*_]{1,3}|\\[)?${idPattern(card)}(.*)$`,
-      "i",
-    ),
-  }));
+  const starts = startsOf(cards);
   /** @type {Map<string, string>} */
   const answers = new Map();
   /** @type {{ id: string, level: number, bullet: boolean, blank?: boolean } | null} */
@@ -170,6 +174,32 @@ export const parseAnswers = (body, cards) => {
       answers.set(card.id, withoutQuestion(withoutFooter(withoutLayout(text)).trim(), card).trim());
   }
   return answers;
+};
+
+/**
+ * An answer as it goes under a "###" heading of its own, so that it reads the same there: no
+ * line starts another answer or ends this one, and a code block that was left open is closed.
+ *
+ * @param {string} answer @param {Card[]} cards
+ */
+export const underHeading = (answer, cards) => {
+  const starts = startsOf(cards);
+  /** @type {string | null} */
+  let fence = null;
+  const out = answer.split("\n").map((line) => {
+    const mark = /^\s{0,3}(`{3,}|~{3,})/.exec(line)?.[1];
+    if (mark && !fence) {
+      fence = mark;
+      return line;
+    }
+    if (fence) {
+      if (mark && mark[0] === fence[0] && mark.length >= fence.length) fence = null;
+      return line;
+    }
+    const safe = line.replaceAll("<!--", "&lt;!--").replace(/^\s{0,3}#{1,3}(?=\s)/, "####");
+    return findStart(starts, safe) ? `• ${safe.trimStart()}` : safe;
+  });
+  return [...out, ...(fence ? [fence] : [])].join("\n");
 };
 
 const PLACEHOLDER = new Set([
