@@ -57,6 +57,7 @@ Never rewrite an accepted ADR to change the decision. Write a new ADR that super
 | [0012](./0012-the-ledger-travels-with-the-change.md) | The ledger travels with the change | Accepted | 2026-12-26 |
 | [0013](./0013-one-command-for-every-other-pipeline.md) | One command for every other pipeline | Accepted | 2026-12-26 |
 | [0014](./0014-the-gate-keeps-the-answers.md) | Answers in the pull request, kept by the gate | Proposed | 2026-12-31 |
+| [0015](./0015-every-answer-ends-in-a-decision.md) | Every answer ends in a decision | Proposed | 2026-12-31 |
 
 ADRs 0001 to 0003 come from the template and were decided there. The owner accepts a record by merging the pull request that marks it as accepted.
 
