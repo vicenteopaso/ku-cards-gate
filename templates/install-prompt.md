@@ -27,7 +27,7 @@ Find out, and tell me in a few lines:
   | **Any other** | Jenkins, CircleCI, Azure DevOps, Bitbucket, or a tool that can run a command              | the file for that tool in `templates/pipelines/` |
 
 - On GitHub: do the settings of the repository allow actions from other owners? `gh api repos/{owner}/{repo}/actions/permissions` shows it. If you may not read that, say so.
-- On GitHub: can a check stop a merge here at all? Run `gh api repos/{owner}/{repo}/rulesets`. If it answers 403 with "Upgrade to GitHub Pro or make this repository public", this is a private repository on a free plan. It has no required checks, so `block` can only show a red cross and never stop a merge. Tell me this before your first question. If it answers 403 for another reason, say that you could not find out.
+- On GitHub: can a check stop a merge here at all? Run `gh api repos/{owner}/{repo}/rulesets`. If it answers 403 and tells you to upgrade or to make the repository public, this is a private repository on a free plan. It has no required checks, so `block` can only show a red cross and never stop a merge. Tell me this before your first question. If it answers 403 for another reason, say that you could not find out.
 - On GitHub: does the default branch take direct commits? Look for `pull_request` or `required_status_checks` in `gh api repos/{owner}/{repo}/rules/branches/{branch}`, and in `gh api repos/{owner}/{repo}/branches/{branch}/protection`. The second answers 404 if there is no such protection, or if you may not read it. It decides how the ledger gets there: as a commit, or through a pull request that somebody has to merge.
 - Does CI skip work when only documentation changes (`paths`, `paths-ignore`, GitLab `rules:changes`, or a script)? If so, the ledger belongs in a folder that this filter already counts as documentation, such as `docs/known-unknowns`. Otherwise a pull request that only brings ledger files starts the whole of CI.
 - On GitLab: do the other jobs run in merge request pipelines? Look for `workflow` and `rules`. It matters in step 4.
@@ -72,7 +72,7 @@ Keep the commit and the path that the last two commands print. Your shell may fo
 
 ## 4. Add it to the pipeline
 
-Fetch first, then start a branch from the default branch as it is on the server, not from what is checked out here. With its real name in place of `main`:
+Fetch first, then start a branch from the default branch as it is on the server, not from what is checked out here. `origin` stands for the remote that the pull request goes to, which in a clone of a fork is often `upstream`, and `main` for its default branch. Write the real names, here and in step 7:
 
 ```bash
 git fetch origin
@@ -166,7 +166,7 @@ node --input-type=module -e '
 
 - The formatters and linters of this repository pass on the new files.
 - Commit the files from steps 4 to 6 and nothing else.
-- `git diff --stat origin/main...HEAD`, with the name of the default branch, lists only those files. If it lists others, the branch did not start from the default branch: start it again.
+- `git diff --stat origin/main...HEAD`, with the names from step 4, lists only those files. If it lists others, the branch did not start from the default branch: start it again.
 - Outside GitHub, try it once before you push. This shows the questions in the terminal: `node "$gate/src/cli.mjs" --number 1 --base main --mode advise`, with the name of the default branch and, if the pull request exists already, its number. The number decides which question the reviewer gets, and which are drawn. Where the tool does not say who owns the repository, a preview may ask about your own packages.
 
 ## 8. Open the pull request
