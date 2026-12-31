@@ -1,9 +1,13 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { describe, it } from "node:test";
+import { fileURLToPath } from "node:url";
 
 import { renderJUnit } from "../../src/ui/report.mjs";
+import { repository } from "../../test/support/repository.mjs";
 import { compare, unread, verdictOf } from "../compare-readers.mjs";
 
+const SCRIPT = fileURLToPath(new URL("../compare-readers.mjs", import.meta.url));
 const card = (id) => ({ id, title: "A title", question: "What is this?", reason: "", kind: "always" });
 const row = (id, status) => ({ card: card(id), status, findings: [], answer: "Words." });
 const report = (open, answered, result = "fail") =>
@@ -33,5 +37,28 @@ describe("compare-readers", () => {
       assert.match(unread({ result }), /could not be read/, "also when the settings change and nothing is compared");
     }
     for (const result of ["pass", "advise", "skipped"]) assert.equal(unread({ result }), "");
+  });
+
+  it("gives the command the description that the action reads, also when the ledger is on", () => {
+    const repo = repository({ ".github/ku-cards.json": '{ "ledger": true }\n' });
+    try {
+      repo.commit({ "notes.txt": "Something new.\n" });
+      repo.git("update-ref", "refs/remotes/origin/main", "main");
+      const run = (body, RESULT, OPEN = "") => {
+        repo.commit({ "event.json": JSON.stringify({ pull_request: { body } }) });
+        const env = { ...process.env, RESULT, OPEN, NUMBER: "41", BASE: "main", GITHUB_EVENT_PATH: "event.json" };
+        return spawnSync(process.execPath, [SCRIPT], { cwd: repo.root, env, encoding: "utf8" });
+      };
+      const answers =
+        "### KU-14\nThat nobody reads the notes by machine.\n\n### KU-15\nNo test covers a text file.\n\n### KU-16\nNothing.\n";
+      const same = run(answers, "pass");
+      assert.equal(same.status, 0, same.stdout + same.stderr);
+      assert.match(same.stdout, /both say "pass"/);
+      // an empty description is null in the event
+      assert.match(run(null, "advise", "KU-14,KU-15,KU-16").stdout, /both say "advise KU-14,KU-15,KU-16"/);
+      assert.equal(run(null, "pass").status, 1);
+    } finally {
+      repo.remove();
+    }
   });
 });
