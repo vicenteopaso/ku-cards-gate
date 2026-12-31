@@ -41,8 +41,54 @@ const gone = (file, pattern) => {
 };
 
 const STEP =
-  /^\s*(-\s*)?(run|uses|script|needs|pull_request|merge_group|stage|steps|before_script)\s*:|^\s*-\s+(npm|pnpm|yarn|npx|make|go|cargo|dotnet|mvn|\.\/gradlew|gradle|pytest|python|bundle|docker)\b|^\s*(npm|pnpm|yarn|npx|make|go|cargo|dotnet|mvn|\.\/gradlew|gradle|pytest|python|bundle)\s+\S/;
+  /^\s*(-\s*)?(run|uses|script|pull_request|merge_group|stage|steps|before_script)\s*:|^\s*-\s+(npm|pnpm|yarn|npx|make|go|cargo|dotnet|mvn|\.\/gradlew|gradle|pytest|python|bundle|docker)\b|^\s*(npm|pnpm|yarn|npx|make|go|cargo|dotnet|mvn|\.\/gradlew|gradle|pytest|python|bundle)\s+\S/;
+const NEEDS = /^(\s*)(?:-\s*)?needs\s*:/;
 const LOOSER = /^\s*(-\s*)?(if|paths|paths-ignore|branches-ignore|allow_failure|continue-on-error)\s*:(?!\s*false\b)/;
+
+/** One job in a list, without quotes, comment or the keys that GitLab allows. @param {string} text */
+const jobName = (text) =>
+  text
+    .replace(/\s#.*$/, "")
+    .replace(/^[\s{]*(job\s*:\s)?/, "")
+    .replace(/["'}]/g, "")
+    .trim();
+
+/** The jobs behind a `needs` line, on the same line or in the list below it. @param {ChangedFile} file @param {Line} line */
+const jobsAfter = (file, line) => {
+  const [start = "", indent = ""] = NEEDS.exec(line.text) ?? [];
+  const jobs = line.text.slice(start.length).split(/[[\],]/);
+  for (let i = file.lines.indexOf(line) + 1; i < file.lines.length; i += 1) {
+    const next = file.lines[i];
+    if (next.type !== " " && next.type !== line.type) continue; // the other version of the file
+    const item = /^\s*-\s+(.*)$/.exec(next.text);
+    if (item) jobs.push(item[1] ?? "");
+    else if (next.type === "@" || !next.text.startsWith(`${indent} `)) break;
+  }
+  return jobs.map(jobName).filter((job) => job && !/^\w+:\s/.test(job));
+};
+
+/**
+ * Jobs that something waited for and no longer does. A list that only grew, or was written
+ * in another way, has lost none. What is left of a line are the names that are gone.
+ *
+ * @param {ChangedFile} file
+ */
+const lostNeeds = (file) => {
+  const lists = (/** @type {Line[]} */ lines) =>
+    lines.filter((l) => NEEDS.test(l.text)).map((line) => ({ line, jobs: jobsAfter(file, line) }));
+  const now = lists(file.added);
+  const before = lists(gone(file, NEEDS)).sort((a, b) => b.jobs.length - a.jobs.length);
+  return before.flatMap(({ line, jobs }) => {
+    let lost = jobs;
+    let match = -1;
+    now.forEach((list, i) => {
+      const missing = jobs.filter((job) => !list.jobs.includes(job));
+      if (missing.length < lost.length) [lost, match] = [missing, i];
+    });
+    if (match >= 0) now.splice(match, 1); // one new list takes the place of one old list
+    return lost.length ? [{ ...line, text: `needs: ${lost.join(" ")}` }] : [];
+  });
+};
 
 /** @param {ChangedFile} file */
 const inCi = (file) => {
@@ -55,7 +101,7 @@ const inCi = (file) => {
     const near = [file.lines[i - 1], file.lines[i + 1]].filter(Boolean);
     return near.length > 0 && near.some((n) => n.type === " " && /\S/.test(n.text)) && !/^\s*-\s*$/.test(l.text);
   });
-  return [...gone(file, STEP), ...onOldStep];
+  return [...gone(file, STEP), ...lostNeeds(file), ...onOldStep];
 };
 
 const THRESHOLD =

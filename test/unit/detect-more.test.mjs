@@ -112,6 +112,30 @@ test("REQ-0002-07: pipeline: not new steps, new versions, stricter limits, plain
   finds(".github/workflows/issue-opened.yml", `   label:\n+    if: github.actor != 'bot'\n     runs-on: x`, []);
 });
 
+test("REQ-0002-12: pipeline: of the jobs that a job waits for, only those that are gone count", () => {
+  const finds = check(pipeline);
+  const ci = ".github/workflows/ci.yml";
+  finds(ci, `-    needs: [a, c]\n+    needs: [a, b, c]`, []);
+  finds(ci, `-    needs: [lint, e2e]\n+    needs: ["e2e", 'lint'] # sorted anew`, []);
+  finds(ci, `-    needs: lint\n+    needs: [lint, e2e]`, []);
+  finds(ci, `-    needs: [build-22, lint]\n+    needs: [build-24, lint]`, []);
+  finds(ci, `-    needs: [lint]\n+    needs:\n+      - lint\n+      - e2e`, []);
+  finds(ci, `-    needs:\n-      - lint\n-      - e2e\n+    needs: [lint, unit, e2e]`, []);
+  finds(
+    ".gitlab-ci.yml",
+    `-  needs: ["lint"]\n+  needs:\n+    - job: lint\n+      artifacts: false\n+    - job: e2e`,
+    [],
+  );
+
+  finds(ci, `-    needs: [lint, e2e]\n+    needs: [lint, unit]`, ["ci.yml"]);
+  finds(ci, `-    needs: [lint, e2e]\n+    needs: lint`, ["ci.yml"]);
+  finds(ci, `-    needs: [lint, e2e]`, ["ci.yml"]);
+  finds(ci, `-    needs: [lint, e2e]\n+    needs: []`, ["ci.yml"]);
+  const [{ terms }] = pipeline([file(ci, `-    needs: [lint, browser]\n+    needs: [lint, unit]`)]);
+  assert.ok(terms.includes("browser"));
+  assert.ok(!terms.includes("lint"), "an answer that names only what stayed does not name what is gone");
+});
+
 test("REQ-0002-12: pipeline: what the test and permission cards ask about is not asked twice", () => {
   const found = detect([
     file(".github/workflows/ci.yml", `       - run: npm test\n+        continue-on-error: true`),
