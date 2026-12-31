@@ -28,6 +28,22 @@ export const globToRegExp = (glob) => {
   return new RegExp(glob.includes("/") ? `^${source}$` : `(?:^|/)${source}$`);
 };
 
+const CHOICE = /\{([^{},]*),[^{}]*\}/g;
+
+/**
+ * What to write in place of a pattern that can never match. Null when it can. Names of files and
+ * branches have no "/" at either end, and the patterns know no exceptions and no choices.
+ *
+ * @param {string} glob
+ */
+export const insteadOf = (glob) => {
+  if (glob.startsWith("!")) return "only patterns for what it should match: there are no exceptions";
+  const whole = glob.replace(/^(\.{0,2}\/)+/, "").replace(/\/+$/, "/**") || "**";
+  const one = whole.replace(CHOICE, "$1");
+  if (one !== whole) return `one pattern for each, such as "${one}"`;
+  return whole === glob ? null : `"${whole}"`;
+};
+
 /** @param {string} path @param {string[]} globs */
 export const matchesAny = (path, globs) => globs.some((g) => globToRegExp(g).test(path));
 
