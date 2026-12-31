@@ -19,7 +19,7 @@ Every changed file, except:
 
 Lines longer than 2,000 characters are read up to that point. Files with tests are read only for KU-04 and for new dependencies. Documentation and examples (`docs/`, `examples/`, `*.md`) trigger only KU-01 and KU-04.
 
-**Large diffs.** GitHub leaves out the patch of a very large file. The gate then reads the file from both commits and compares the lines, up to 5 MB. If any file cannot be read, or the pull request changes more than 3,000 files (GitHub lists no more), the result is "Not checked", and in `block` mode the check fails.
+**Large diffs.** GitHub leaves out the patch of a very large file. The gate then reads the file as it was where the change began and as it is now, and compares the lines, up to 5 MB. If any file cannot be read, or the pull request changes more than 3,000 files (GitHub lists no more), the result is "Not checked", and in `block` mode the check fails.
 
 ## The cards the diff triggers
 

@@ -90,3 +90,12 @@ test("REQ-0005-08: asks for the commit that a branch points to now", async () =>
   for (const odd of [[], {}, { object: { sha: "main" } }])
     await assert.rejects(client(json(odd)).api.tip("main"), /did not say where the branch is/);
 });
+
+test("REQ-0006-05: asks for the commit where a change began, without the list of what changed", async () => {
+  const [base, head, sha] = ["b", "a", "d"].map((c) => c.repeat(40));
+  const { api, calls } = client(json({ merge_base_commit: { sha }, commits: [] }));
+  assert.equal(await api.mergeBase(base, head), sha);
+  // the first page would bring up to 300 files along
+  assert.equal(calls[0].url, `https://api.test/repos/acme/shop/compare/${base}...${head}?per_page=1&page=2`);
+  await assert.rejects(client(json({ merge_base_commit: null })).api.mergeBase(base, head), /where the change began/);
+});

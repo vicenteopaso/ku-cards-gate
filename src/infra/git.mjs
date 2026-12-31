@@ -193,6 +193,7 @@ export const createRepository = ({ baseSha, forkSha, headSha }) => {
     optional,
     files,
     tip: async () => baseSha, // of the only branch that anybody asks about
+    mergeBase: async () => forkSha,
 
     async paths(ref) {
       const out = await git(["ls-tree", "-r", "-z", "--name-only", ref]);
