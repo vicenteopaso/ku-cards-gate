@@ -6,41 +6,43 @@
 | **Date**       | 2026-12-31                             |
 | **Deciders**   | vicenteopaso                           |
 | **Area**       | Product, security                      |
-| **Related**    | SPEC-0008, SPEC-0006, SPEC-0010, ADR-0008, ADR-0013, CONSTITUTION-18. Replaces ADR-0012 once it is accepted |
+| **Related**    | SPEC-0008, SPEC-0006, SPEC-0010, ADR-0008, ADR-0013, ADR-0015, CONSTITUTION-18. Replaces ADR-0012 once it is accepted |
 
 ## Context and problem statement
 
-With the ledger on, the author has to add a file with the answers ([ADR-0012](./0012-the-ledger-travels-with-the-change.md)). With the shuffle on as well, the questions are known only after the pull request is open, so that file needs a second push. The owner has decided two things: the author, an agent or a person, answers in the pull request, and the gate saves the answers by itself. How does the gate save them, and with which rights?
+With the ledger on, the author has to add a file with the answers ([ADR-0012](./0012-the-ledger-travels-with-the-change.md)). With the shuffle on as well, the questions are known only after the pull request is open, so that file needs a second push. The owner has decided two things: the author, an agent or a person, answers in the pull request, and the gate saves the answers by itself. Where do the answers go, when, and with which rights?
 
 ## Decision drivers
 
 - Nobody writes a ledger file by hand, and one push is enough.
-- The check runs on text from strangers. It keeps its two permissions.
-- No entry gets lost, also when two pull requests are merged at the same moment.
-- Pull requests from forks count too.
+- Everything ends up on the default branch. No second long-lived branch, for the ledger or for anything else.
 - `main` is protected. Changes reach it through pull requests (CONSTITUTION-18).
+- The check runs on text from strangers. It keeps its two permissions.
+- No entry gets lost, also when two pull requests are merged at the same moment. Pull requests from forks count too.
 
 ## Considered options
 
-What starts the job that saves the answers:
-
-1. **A push to the branch that the change is merged into**
-2. `pull_request_target`, when a pull request is closed
-3. `pull_request`, when a pull request is closed
-4. Leave it as it is: a file in the pull request (ADR-0012)
+1. **After the merge, onto the default branch.** Directly where it accepts a commit, otherwise through a short pull request
+2. Before the merge, as a commit of the gate on the branch of the pull request
+3. After the merge, onto a branch of its own
+4. In the message of the merge
+5. Leave it as it is: a file that the author adds (ADR-0012)
 
 ## Decision
 
-**Chosen option:** 1, in a workflow of its own.
+**Chosen option:** 1.
 
 - **The check** always reads the description, also with a ledger. An edit starts it again. It still refuses changes to older entries, secrets of a known kind, and answers copied from the ledger.
-- **A second workflow**, which is optional, runs after the merge. It finds the pull requests behind the new commits, reads their descriptions, and saves the answers of each as one new file, such as `known-unknowns/57-export-orders.md`. It needs `contents: write` and `pull-requests: read`, no checkout, and nothing from the pull request but its text.
+- **A second workflow**, which is optional, runs after the merge. It finds the pull requests behind the new commits, reads their descriptions, and saves the answers of each as one new file, such as `known-unknowns/57-export-orders.md`.
+- **Where the default branch accepts a commit**, the file is there seconds after the code.
+- **Where it accepts pull requests only**, the workflow opens one. There is never more than one: later entries join it until somebody merges it, and its branch goes with the merge. This repository works that way, so nothing reaches `main` outside a pull request, and CONSTITUTION-18 stays as it is.
 - **It can be started by hand** with the number of a pull request, for an entry that is missing.
-- **Outside GitHub** the command gets the description as a file, `--description-file <path>`. The pipeline fetches the text and the command still talks to no server (CONSTITUTION-20). Saving the answers there comes later.
+- **Outside GitHub** the command gets the description as a file, `--description-file <path>`. The pipeline fetches the text and the command still talks to no server (CONSTITUTION-20). Tools where nothing can fetch it keep the file of ADR-0012 for now. Saving the answers there comes later.
+- **For one release**, answers count in the description and in a new file, for repositories that already keep a ledger.
 
-**Why not `pull_request_target`.** It was the first idea. Since 2 December 2026 [GitHub blocks it by default in public repositories](https://github.blog/changelog/2026-11-02-pull_request_target-blocked-by-default-december-2). Every public repository would have to allow an event that GitHub warns about, to save a text file. A push has the same rights, runs only what is already merged, and is not blocked.
+**Why not in the same merge as the code.** The questions are drawn when the pull request is open, so the answers always come after the first push. Whoever adds them to the branch makes a new commit, and every required check has to run again. When the gate does it with the built-in token, GitHub also [holds those runs until a person approves them](https://docs.github.com/en/actions/concepts/security/github_token). Each later edit of an answer would repeat both. The gate cannot write to a fork at all. The message of the merge avoids all of this, but `main` here takes rebase merges only, and those have no message of their own.
 
-**What this means for CONSTITUTION-18.** The Constitution is about this repository, and its `main` accepts pull requests only. So the ledger of this repository goes to a branch of its own, and CONSTITUTION-18 stays as it is. In another repository, a commit by the gate on the default branch is for its owner to allow. ADR-0012 wanted no second long-lived branch. This decision gives that up where the default branch is protected.
+**What starts the second workflow.** A push to the default branch. `pull_request_target` was the first idea. Since 2 December 2026 [GitHub blocks it by default in public repositories](https://github.blog/changelog/2026-11-02-pull_request_target-blocked-by-default-december-2). `pull_request` gives forks and Dependabot a token that can only read. A push has the rights, runs only what is already merged, and is not blocked.
 
 ### Consequences
 
@@ -48,14 +50,17 @@ What starts the job that saves the answers:
 
 - One push. The author answers the drawn questions by editing the description.
 - The same way to answer with and without a ledger, so there can be one text for authors.
+- One branch, and no exception to its protection.
 - A revert no longer takes the entry out.
-- The file keeps what the description said when the change was merged. The description can still be edited later.
+- The file keeps what the description said when it was saved. The description can still be edited later.
 
 **Negative**
 
-- A workflow with `contents: write`, which this project has avoided so far. It runs the code of the gate and nothing from the pull request.
-- The entry is no longer part of the commit that it is about. The number in its name leads from one to the other.
-- One more commit for each merge. On the default branch it makes every open pull request older, and starts tools outside GitHub Actions that listen to pushes. A branch of its own avoids both.
+- The entry is not in the commit that it is about. The number in its name leads from one to the other.
+- With a protected default branch, somebody has to merge the pull request with the entries. GitHub holds its checks until a person approves them, once for each pull request with entries and not once for each change.
+- A workflow with `contents: write` and `pull-requests: write`, which this project has avoided so far. It runs the code of the gate and nothing from the pull request.
+- To open a pull request, it needs the setting "Allow GitHub Actions to create and approve pull requests". It is off by default in personal repositories, and it also lets other workflows approve. Without it, the workflow leaves a link to open the pull request by hand.
+- The other required checks of the repository run on that pull request too. One that reads the description, such as `pr-template-check` here, has to let it through. The gate itself already skips a pull request that only adds entries (REQ-0008-06).
 - `[skip ci]` in the message of the merge stops this workflow too. Then somebody has to start it by hand.
 - Whoever turns the ledger on and forgets the second workflow keeps nothing. The comment has to say so.
 - The author can edit the description between the last check and the save. So the save looks for secrets once more.
@@ -64,7 +69,7 @@ What starts the job that saves the answers:
 
 **Read in the documentation, or measured:**
 
-- A push made with `GITHUB_TOKEN` starts no new workflow run, so the workflow cannot start itself ([GitHub](https://docs.github.com/en/actions/concepts/security/github_token)).
+- A push made with the built-in token starts no new workflow run, so the workflow cannot start itself ([GitHub](https://docs.github.com/en/actions/concepts/security/github_token)).
 - By default only one run can wait in a concurrency group, and a newer one cancels it ([GitHub](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#concurrency)). Such a group would lose entries when three pull requests are merged at once. So there is none, and a refused commit is tried again.
 - 60 commits on the default branches of five public repositories: 53 led back to exactly one merged pull request. The other 7 had none, 4 releases and 3 merges from private forks.
 
@@ -72,29 +77,33 @@ What starts the job that saves the answers:
 
 1. The way from a push to its pull requests, for a merge, a squash, a rebase, a merge queue and a fork.
 2. What GitHub answers when a protected branch refuses the commit, and how that differs from a branch that has moved.
-3. Three merges within a second.
+3. Three merges within a second, also while the pull request with the entries is being merged.
 4. On GitLab, that running a job again reads the edited description, and what the built-in token may read when the merge request comes from a fork.
 
 ## Pros and cons of the options
 
-### 1. A push to the branch
+### 1. After the merge, onto the default branch
 
-- Good: can write also when the change came from a fork, runs merged code only, is not blocked. Bad: has to look up the pull request, and `[skip ci]` stops it.
+- Good: one push for the author, one branch, works for forks. Bad: a second commit, and where the branch is protected a pull request now and then.
 
-### 2. `pull_request_target`
+### 2. A commit of the gate on the branch of the pull request
 
-- Good: knows the pull request, and `[skip ci]` does not stop it. Bad: blocked by default in public repositories, and the event behind many real attacks on workflows (ADR-0008).
+- Good: merged with the code, and reviewed with it. Bad: every check runs twice and waits for a person, approvals can go stale, the author's own copy of the branch falls behind, and forks are left out.
 
-### 3. `pull_request`
+### 3. A branch of its own
 
-- Good: knows the pull request. Bad: its token is read-only for forks and Dependabot, and `[skip ci]` stops it.
+- Good: leaves the default branch alone. Bad: a second long-lived branch, which the owner rules out. This is trunk-based development.
 
-### 4. A file in the pull request
+### 4. The message of the merge
 
-- Good: no permission, one commit, reviewed with the change. Bad: a file to write by hand and a second push, which is what the owner wants to end.
+- Good: in the same commit, no workflow, no permission. Bad: only with squash or merge commits and the right setting, holds the whole description, whoever merges can change it, and there is no folder to read.
+
+### 5. A file that the author adds
+
+- Good: no permission, reviewed with the change. Bad: a file to write by hand and a second push, which is what the owner wants to end.
 
 ## Follow-ups
 
-- [ ] The owner answers the three questions in the [spec](../specs/0008-keep-a-ledger/spec.md#7-open-questions)
+- [x] The owner has decided: no long-lived branch, the file stays where nothing can fetch the description, and both ways count for one release
 - [ ] On approval: this record to `Accepted`, ADR-0012 to `Superseded by ADR-0014`, and the index
 - [ ] With the code: `sdd.yaml`, the schema, the templates and the reference docs that the plan lists
