@@ -1,6 +1,6 @@
-// The ledger: a folder in the repository that keeps the answers of every pull request.
-// A pull request brings its answers along as a new file, so they are merged with the
-// change they are about. What is in the ledger is never rewritten.
+// The ledger: a folder in the repository that keeps the answers of every pull request, one
+// file for each. The gate writes it after the merge (ADR-0014). Where nothing can read the
+// description, the change brings the file along. What is in the ledger is never rewritten.
 
 import { posix } from "node:path";
 
@@ -46,6 +46,19 @@ export const readLedger = (listed, folder) => {
   return found;
 };
 
+/** The number in front of the name of an entry: 41 for "known-unknowns/41-export.md". @param {string} path */
+const numberOf = (path) => Number(/^\d+(?=[-.])/.exec(posix.basename(path))?.[0] ?? 0);
+
+/** The entries of one pull request. @template {{ path: string }} F @param {F[]} files @param {string} folder @param {number} number */
+export const entriesOf = (files, folder, number) =>
+  files.filter(({ path }) => isIn(path, folder) && numberOf(path) === number);
+
+/** A step that runs the action that saves the answers, wherever the repository takes it from. */
+const SAVES = /^\s*(?:-\s+)?uses:\s*["']?(?:\S*ku-cards-gate\/|\.\/)save(?:@\S+?)?["']?\s*(?:#.*)?$/m;
+
+/** Does one of these workflows save the answers after the merge? @param {FileText[]} workflows */
+export const savesAnswers = (workflows) => workflows.some(({ text }) => SAVES.test(text));
+
 /** Names that a shell reads as they stand. Anything else gets no command to paste. */
 const PLAIN = /^[A-Za-z0-9_][\w./-]*$/;
 
@@ -58,16 +71,18 @@ const restoreWith = (path, base) =>
 /**
  * Why the ledger cannot take these changes, in words for the check and the comment.
  *
- * @param {string[]} rewritten @param {FileText[]} entries @param {string} [base] the branch the change goes into
+ * @param {string[]} rewritten
+ * @param {FileText[]} texts what will be kept: the entries, and the description under the path ""
+ * @param {string} [base] the branch the change goes into
  * @returns {{ path: string, problem: "rewritten" | "secret", restore?: string }[]}
  */
-export const ledgerProblems = (rewritten, entries, base = "") => [
+export const ledgerProblems = (rewritten, texts, base = "") => [
   ...rewritten.map((path) => ({
     path,
     problem: /** @type {const} */ ("rewritten"),
     ...restoreWith(path, base),
   })),
-  ...entries.filter((e) => hasSecret(e.text)).map(({ path }) => ({ path, problem: /** @type {const} */ ("secret") })),
+  ...texts.filter((t) => hasSecret(t.text)).map(({ path }) => ({ path, problem: /** @type {const} */ ("secret") })),
 ];
 
 /**

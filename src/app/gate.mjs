@@ -6,7 +6,7 @@ import { declaredIn, dependency, isManifest } from "../domain/detect/dependency.
 import { env, namesInDotenv } from "../domain/detect/env.mjs";
 import { compareTexts, makeFile, matchesAny, readFiles } from "../domain/diff.mjs";
 import { judge } from "../domain/judge.mjs";
-import { FOLDER, keptAnswers, ledgerProblems, readLedger } from "../domain/ledger.mjs";
+import { entriesOf, FOLDER, keptAnswers, ledgerProblems, readLedger, savesAnswers } from "../domain/ledger.mjs";
 import { oneLine } from "../domain/text.mjs";
 import { ApiError, MAX_FILES } from "../infra/github.mjs";
 import { failureMessage, ledgerMessage, MARKER, renderComment, renderNotChecked } from "../ui/comment.mjs";
@@ -19,6 +19,7 @@ import { failureMessage, ledgerMessage, MARKER, renderComment, renderNotChecked 
 /** @typedef {import("../../types/index.d.ts").ListedFile} ListedFile */
 /** @typedef {import("../../types/index.d.ts").Mode} Mode */
 /** @typedef {import("../../types/index.d.ts").Outcome} Outcome */
+/** @typedef {import("../../types/index.d.ts").Place} Place */
 /** @typedef {import("../../types/index.d.ts").PullRequest} PullRequest */
 /** @typedef {import("../../types/index.d.ts").Reporter} Reporter */
 
@@ -49,7 +50,7 @@ const readConfig = async (api, pr, tip, path, deck) => {
   try {
     // from the base branch, so a pull request cannot loosen its own gate
     const config = parseConfig(await api.optional(path, tip), deck);
-    // where nobody can read the description, the ledger is the only place for the answers
+    // where nothing can read the description, the ledger is the only place for the answers
     return pr.body === null && !config.ledger ? { ...config, ledger: FOLDER } : config;
   } catch (error) {
     throw new NotChecked(
@@ -120,18 +121,39 @@ const readEntries = async (api, pr, paths) => {
  * What the ledger already says, to see whether an answer was copied from it. If it cannot
  * be read, the comment says so: a large ledger must not stop every pull request.
  *
- * @param {Api} api @param {string} tip @param {Config} config @param {string[]} own its own
- *   entries, which the base branch has as well once it is merged
+ * @param {Api} api @param {string} tip @param {Config} config
+ * @param {{ number: number, added: string[] }} own its number and its entries, which the base
+ *   branch has as well once it is merged
  * @param {Deck} deck @param {Reporter} say
  * @returns {Promise<Map<string, string> | null>}
  */
-const readKept = async (api, tip, { ledger, custom }, own, deck, say) => {
+const readKept = async (api, tip, { ledger, custom }, { number, added }, deck, say) => {
   if (!ledger) return new Map();
   try {
-    const older = (await api.folder(ledger, tip)).filter((f) => !own.includes(f.path));
+    const files = await api.folder(ledger, tip);
+    const own = [...added, ...entriesOf(files, ledger, number).map((f) => f.path)];
+    const older = files.filter((f) => !own.includes(f.path));
     return keptAnswers(older, ledger, [...deck.cards, ...custom]);
   } catch (error) {
     say.warning(TITLE, `The older entries of the ledger could not be read. ${messageOf(error)}.`);
+    return null;
+  }
+};
+
+const WORKFLOWS = ".github/workflows";
+
+/**
+ * Does a workflow on the base branch save the answers after the merge? If nobody can tell,
+ * the log says so and the comment promises nothing.
+ *
+ * @param {Api} api @param {string} tip @param {Reporter} say
+ * @returns {Promise<boolean | null>}
+ */
+const readSaves = async (api, tip, say) => {
+  try {
+    return savesAnswers(await api.folder(WORKFLOWS, tip));
+  } catch (error) {
+    say.warning(TITLE, `The workflows could not be read, to see whether one saves the answers. ${messageOf(error)}.`);
     return null;
   }
 };
@@ -209,10 +231,11 @@ const publish = async (api, number, body) => {
 const bothNames = (f) => [f.filename, f.previousFilename ?? f.filename];
 
 /**
- * @param {{ event: GateEvent, api: Api, deck: Deck, mode: Mode, configPath: string, workflowPath: string, say: Reporter }} input
+ * @param {{ event: GateEvent, api: Api, deck: Deck, mode: Mode, configPath: string, workflowPath: string, say: Reporter, restarts?: boolean }} input
+ *   restarts: an edit of the description starts this check again
  * @returns {Promise<Outcome>}
  */
-export const run = async ({ event, api, deck, mode, configPath, workflowPath, say }) => {
+export const run = async ({ event, api, deck, mode, configPath, workflowPath, say, restarts = true }) => {
   const pr = event.pullRequest;
   if (!pr) {
     if (event.name === "merge_group") {
@@ -246,7 +269,7 @@ export const run = async ({ event, api, deck, mode, configPath, workflowPath, sa
     }
     const { files, generated } = await readDiff(api, pr, config, others);
     const entries = await readEntries(api, pr, added);
-    const kept = entries.length ? await readKept(api, tip, config, added, deck, say) : new Map();
+    const kept = await readKept(api, tip, config, { number: pr.number, added }, deck, say);
     const { owner } = event;
     const knownVariables = await readKnownVariables(api, tip, files);
     const holders = await readHolders(api, tip, files, owner);
@@ -255,8 +278,8 @@ export const run = async ({ event, api, deck, mode, configPath, workflowPath, sa
       deck,
       config,
       files,
-      // with a ledger the answers have one home, and that is not the description
-      body: config.ledger ? entries.map((e) => e.text).join("\n\n") : (pr.body ?? ""),
+      body: pr.body ?? "",
+      filed: entries.map((e) => e.text).join("\n\n"),
       number: pr.number,
       baseBranch: pr.baseBranch,
       labels: pr.labels ?? [],
@@ -271,9 +294,16 @@ export const run = async ({ event, api, deck, mode, configPath, workflowPath, sa
     if (paths.includes(workflowPath)) notes.push("this pull request changes the workflow that runs this check.");
     if (!kept)
       notes.push("the older entries of the ledger could not be read, so nobody has compared these answers with them.");
-    const problems = ledgerProblems(rewritten, entries, pr.baseBranch);
-    const ledger = config.ledger ? { folder: config.ledger, number: pr.number, entries: added, problems } : undefined;
-    const summary = renderComment({ deck, config, result, mode, notes, ledger });
+    /** @type {Place} */
+    const place = pr.body === null ? "file" : restarts ? "description" : "description, then run again";
+    const described = config.ledger && pr.body !== null ? [{ path: "", text: pr.body }] : [];
+    const problems = ledgerProblems(rewritten, [...described, ...entries], pr.baseBranch);
+    // outside GitHub nothing saves a description yet
+    const saved = Boolean(described.length) && (restarts ? await readSaves(api, tip, say) : false);
+    const ledger = config.ledger
+      ? { folder: config.ledger, number: pr.number, entries: added, problems, saved }
+      : undefined;
+    const summary = renderComment({ deck, config, result, mode, notes, ledger, place });
 
     const problem = await publish(api, pr.number, summary);
     if (problem) say.notice(TITLE, `No comment was posted. ${problem} The same text is in the job summary.`);
@@ -282,7 +312,7 @@ export const run = async ({ event, api, deck, mode, configPath, workflowPath, sa
     const open = result.open.map((r) => r.card.id);
     if (!open.length) say.notice(TITLE, "Every question has an answer.");
     const good = !open.length && !problems.length;
-    const judged = { result, ledger, notes };
+    const judged = { result, ledger, notes, place };
     return { result: good ? "pass" : block ? "fail" : "advise", open, summary, failed: block && !good, judged };
   } catch (error) {
     // an unexpected error is described in the log only: the comment may be public

@@ -2,7 +2,7 @@
 // file, which GitLab, Jenkins, CircleCI, Azure DevOps and Bitbucket all know how to show.
 
 import { logText, oneLine, REPORT_URL, xml } from "../domain/text.mjs";
-import { explain, explainLedger, headline, howToAnswer, plainText } from "./comment.mjs";
+import { explain, explainLedger, headline, howToAnswer, plainText, whatIsKept } from "./comment.mjs";
 
 /** @typedef {import("../../types/index.d.ts").Card} Card */
 /** @typedef {import("../../types/index.d.ts").Judged} Judged */
@@ -20,21 +20,20 @@ const unformatted = (text) => text.replace(/\*\*|`/g, "");
 const asked = (card) => `${card.id} ${oneLine(card.question, 300)}`;
 
 /** @param {Judged} judged */
-const how = ({ result, ledger }) => unformatted(howToAnswer(result.open[0]?.card.id ?? "", ledger));
+const how = ({ result, ledger, place }) => unformatted(howToAnswer(result.open[0]?.card.id ?? "", place, ledger));
 
 /** @param {Outcome} outcome @param {{ mode: Mode, said: string[] }} about said: the messages of the run */
 export const renderLog = ({ judged }, { mode, said }) => {
   if (!judged) return `${logText(said.map((s) => `${NAME}: ${s}`).join("\n"))}\n`;
-  const { result, ledger, notes } = judged;
+  const { result, ledger, notes, place } = judged;
   const parts = [`${NAME}: ${unformatted(headline(result))}`];
   for (const n of notes) parts.push(`Note: ${n}`);
   for (const row of result.open) parts.push(`  ${asked(row.card)}\n  ${explain(row, plainText, { places: true })}`);
   if (result.open.length) {
-    parts.push(
-      `${how(judged)} Then push, and the check runs again.${mode === "advise" ? " It only advises and does not block." : ""}`,
-    );
+    parts.push(`${how(judged)}${mode === "advise" ? " It only advises and does not block." : ""}`);
   }
   for (const p of ledger?.problems ?? []) parts.push(`Ledger: ${explainLedger(p, plainText)}`);
+  if (ledger && !ledger.problems.length) parts.push(...whatIsKept(ledger, place).map(unformatted));
   if (result.suggestion)
     parts.push(`A question you could ask the author (optional, not checked):\n  ${asked(result.suggestion)}`);
   if (result.beforeRelease) parts.push(`Before it ships:\n  ${asked(result.beforeRelease)}`);

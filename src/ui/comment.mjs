@@ -10,8 +10,9 @@ import { code, inert, oneLine, quote, REPORT_URL } from "../domain/text.mjs";
 /** @typedef {import("../../types/index.d.ts").Judgement} Judgement */
 /** @typedef {import("../../types/index.d.ts").LedgerPart} LedgerPart */
 /** @typedef {import("../../types/index.d.ts").Mode} Mode */
+/** @typedef {import("../../types/index.d.ts").Place} Place */
 /** @typedef {import("../../types/index.d.ts").Row} Row */
-/** @typedef {{ deck: Deck, config: Config, result: Judgement, mode: Mode, notes?: string[], ledger?: LedgerPart }} CommentInput */
+/** @typedef {{ deck: Deck, config: Config, result: Judgement, mode: Mode, notes?: string[], ledger?: LedgerPart, place?: Place }} CommentInput */
 /** @typedef {(text: string, max?: number) => string} Show prints one name, as code or as plain text */
 
 export const MARKER = "<!-- ku-cards-gate -->";
@@ -125,8 +126,10 @@ export const headline = ({ answered, open }) => {
 
 /** What the ledger cannot take, in one sentence. @param {LedgerPart["problems"][number]} p @param {Show} show */
 export const explainLedger = ({ path, problem, restore }, show) => {
-  if (problem === "secret")
-    return `${show(path, 120)} holds what looks like a key or a password. Take it out before the merge, and replace that key: the branch has already shown it.`;
+  if (problem === "secret") {
+    const [where, shown] = path ? [show(path, 120), "the branch"] : ["The description", "this page"];
+    return `${where} holds what looks like a key or a password, and the answers are kept for good. Take it out before the merge, and replace that key: ${shown} has already shown it.`;
+  }
   // a revert removes the entry that came with the change, and this is how to get it back
   const back = restore ? ` To bring it back, run ${show(restore, 300)} and commit.` : "";
   return `${show(path, 120)} is already in the ledger and must stay as it is, also when the change is reverted.${back} To correct it, say so in a new entry.`;
@@ -135,14 +138,39 @@ export const explainLedger = ({ path, problem, restore }, show) => {
 /** One line for the check itself. @param {LedgerPart["problems"][number]} p */
 export const ledgerMessage = (p) => `Ledger: ${explainLedger(p, plainText)}`;
 
-/** Where to write an answer. @param {string} id @param {LedgerPart | undefined} ledger */
-export const howToAnswer = (id, ledger) => {
+/** Where to write an answer, and what starts the check again. @param {string} id @param {Place} place @param {LedgerPart | undefined} ledger */
+export const howToAnswer = (id, place, ledger) => {
   const under = `under a heading such as \`### ${id}\``;
-  if (!ledger) return `To answer, edit the description of this pull request and write ${under}.`;
-  const [entry] = ledger.entries;
-  return entry
-    ? `To answer, edit ${code(entry, 120)} on this branch and write ${under}.`
-    : `To answer, add a file such as ${code(`${ledger.folder}/${ledger.number}-short-name.md`, 120)} to this branch and write ${under}. The answers are merged with the change and stay in the repository.`;
+  if (place === "description")
+    return `To answer, edit the description of this pull request and write ${under}. The check then runs again.`;
+  if (place === "description, then run again")
+    return `To answer, edit the description and write ${under}. Then run this job again: the edit alone starts nothing.`;
+  const [entry] = ledger?.entries ?? [];
+  const add = `add a file such as ${code(`${ledger?.folder}/${ledger?.number}-short-name.md`, 120)} to`;
+  const file = entry ? `edit ${code(entry, 120)} on` : add;
+  return `To answer, ${file} this branch and write ${under}. Then push, and the check runs again. The answers are merged with the change and stay in the repository.`;
+};
+
+const SECOND_WORKFLOW = "https://github.com/vicenteopaso/ku-cards-gate#keep-the-answers";
+
+/** What becomes of the answers after the merge. @param {LedgerPart} ledger @param {Place} place */
+export const whatIsKept = ({ folder, entries, saved }, place) => {
+  const said = [];
+  if (entries.length) said.push(`Kept in the ledger: ${list(entries.map((path) => code(path, 120)))}.`);
+  if (saved) {
+    said.push(
+      `After the merge, the answers in the description stay in the repository, in ${code(folder, 120)}. Leave out keys, passwords and personal data.`,
+    );
+  } else if (saved === false && place === "description" && !entries.length) {
+    said.push(
+      `**These answers will not be kept.** The ledger is on, but no workflow on the base branch saves them after the merge. [Add the second workflow](${SECOND_WORKFLOW}).`,
+    );
+  } else if (saved === false && place === "description, then run again" && !entries.length) {
+    said.push(
+      `**These answers will not be kept.** The ledger is on, but outside GitHub nothing saves the description yet. To keep an answer, add it as a file in ${code(folder, 120)}.`,
+    );
+  }
+  return said;
 };
 
 /** @param {Deck} deck */
@@ -163,7 +191,7 @@ export const renderComment = (input) => {
 };
 
 /** @param {CommentInput} input @param {number} chars */
-const render = ({ deck, config, result, mode, notes = [], ledger }, chars) => {
+const render = ({ deck, config, result, mode, notes = [], ledger, place = "description" }, chars) => {
   const { answered, open, suggestion, beforeRelease } = result;
   const parts = [MARKER, TITLE, headline(result)];
   for (const n of notes) parts.push(`**Note:** ${n}`);
@@ -171,20 +199,18 @@ const render = ({ deck, config, result, mode, notes = [], ledger }, chars) => {
   // and those nobody asked for last
   const rank = (/** @type {Row} */ r) => (r.extra ? 2 : Number(Boolean(r.nothing)));
   const order = [...answered].sort((a, b) => rank(a) - rank(b));
-  const where = ledger && "in the ledger";
+  const where = place === "file" ? "in the ledger" : undefined;
   parts.push(...order.map((row) => answeredBlock(row, { chars, where })));
   if (open.length) {
     parts.push("### Still open");
     parts.push(...openBlocks(open, { deck, images: config.images }));
     parts.push(
-      `${howToAnswer(open[0]?.card.id ?? "", ledger)} The check then runs again.${mode === "advise" ? " It only advises here and does not block." : ""}`,
+      `${howToAnswer(open[0]?.card.id ?? "", place, ledger)}${mode === "advise" ? " It only advises here and does not block." : ""}`,
     );
   }
   if (ledger?.problems.length) {
     parts.push("### The ledger", ...ledger.problems.map((p) => explainLedger(p, code)));
-  } else if (ledger?.entries.length) {
-    parts.push(`Kept in the ledger: ${list(ledger.entries.map((path) => code(path, 120)))}.`);
-  }
+  } else if (ledger) parts.push(...whatIsKept(ledger, place));
   if (suggestion) {
     parts.push(
       "### A question you could ask the author",

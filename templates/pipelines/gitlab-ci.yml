@@ -1,6 +1,9 @@
 # KU Cards for GitLab. Add this job to your .gitlab-ci.yml. Its result is in the log of the
 # job and, as a test report, in the merge request.
 #
+# The author answers in the description of the merge request. Editing it starts nothing on
+# GitLab, so run this job again afterwards. It reads the description anew each time.
+#
 # Do your other jobs run in merge request pipelines too? If not, add this, or GitLab may
 # look at this small pipeline alone when it decides whether to merge:
 #
@@ -21,7 +24,28 @@ ku-cards:
     - gate="$(mktemp -d)/gate"
     - git clone --quiet https://github.com/vicenteopaso/ku-cards-gate "$gate"
     - git -C "$gate" checkout --quiet "$KU_CARDS_GATE"
-    - node "$gate/src/cli.mjs" --mode advise --report test-results # "block" fails the job
+    - answers="$(mktemp -d)"
+    - |
+      # Ask GitLab for the description, with the token that it gives to every job. Its variable
+      # holds only the first 2,700 characters, and the text from when the pipeline started.
+      project="$CI_API_V4_URL/projects/$CI_MERGE_REQUEST_PROJECT_ID"
+      if curl --fail --silent --show-error --max-time 30 --header "JOB-TOKEN: $CI_JOB_TOKEN" \
+        --output "$answers/request.json" "$project/merge_requests/$CI_MERGE_REQUEST_IID"; then
+        node -e '
+          const [from, to] = process.argv.slice(1);
+          const { description } = JSON.parse(fs.readFileSync(from, "utf8"));
+          if (description === undefined) throw new Error("GitLab sent no description");
+          fs.writeFileSync(to, description ?? "");
+        ' "$answers/request.json" "$answers/description.md"
+      elif [ "$CI_MERGE_REQUEST_DESCRIPTION_IS_TRUNCATED" = "false" ]; then
+        echo "Using the description from when this pipeline started. After an edit, start a new pipeline."
+        printf '%s' "$CI_MERGE_REQUEST_DESCRIPTION" > "$answers/description.md"
+      else
+        echo "The description of the merge request could not be read, so nothing was checked."
+        exit 1
+      fi
+    # "block" fails the job
+    - node "$gate/src/cli.mjs" --mode advise --description-file "$answers/description.md" --report test-results
   artifacts:
     when: always
     paths:

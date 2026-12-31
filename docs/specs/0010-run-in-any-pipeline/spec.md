@@ -45,9 +45,9 @@ Many teams do not build on GitHub Actions. They use GitLab, Jenkins, CircleCI, A
 - REQ-0010-06: The report MUST be JUnit with one entry for each question.
 - REQ-0010-07: Text from the change MUST NOT give orders to the pipeline, break the report, or lead the reports to another place.
 - REQ-0010-08: The repository MUST offer a setup for GitLab, Jenkins, CircleCI, Azure DevOps and Bitbucket, whose commands work as they are written.
-- REQ-0010-09 (proposed): The command MUST accept the description as a file, with `--description-file <path>`. If that file is missing or cannot be read, the result MUST be an error in every mode, and never "0 answered". An empty file is an empty description.
-- REQ-0010-10 (proposed): With a description, the log MUST say to edit the description and then to run the job again, because the edit alone starts nothing.
-- REQ-0010-11 (proposed): The setup for GitLab MUST fetch the complete description with the token of the job, from the project that the merge request belongs to. Only when that fails, it MAY use `CI_MERGE_REQUEST_DESCRIPTION`, and only when GitLab says that this text is not cut. With neither, the job MUST fail.
+- REQ-0010-09: The command MUST accept the description as a file, with `--description-file <path>`. If that file is missing or cannot be read, the result MUST be an error in every mode, and never "0 answered". An empty file is an empty description.
+- REQ-0010-10: With a description, the log MUST say to edit the description and then to run the job again, because the edit alone starts nothing.
+- REQ-0010-11: The setup for GitLab MUST fetch the complete description with the token of the job, from the project that the merge request belongs to. Only when that fails, it MAY use `CI_MERGE_REQUEST_DESCRIPTION`, and only when GitLab says that this text is not cut. With neither, the job MUST fail.
 
 ## 5. Acceptance criteria
 

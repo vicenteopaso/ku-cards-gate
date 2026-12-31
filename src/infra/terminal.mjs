@@ -1,7 +1,7 @@
 // The side of the command that touches the machine: its options, the variables of the
 // pipeline, the log, the reports and the exit code.
 
-import { lstatSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { lstatSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
 
@@ -12,21 +12,39 @@ const HELP = `Asks a change what it does not know, and checks the answers agains
 
   node src/cli.mjs [options]        run it inside the repository, on the branch of the change
 
-  --number <n>       number of the pull or merge request
-  --base <branch>    branch that the change goes into
-  --mode <mode>      "block" fails when a question is open (default), "advise" never does
-  --config <path>    settings file, read from the base branch (default: .ku-cards.json)
-  --report <folder>  also write ku-cards.xml (JUnit) and ku-cards.md there
+  --number <n>               number of the pull or merge request
+  --base <branch>            branch that the change goes into
+  --description-file <path>  its description, which holds the answers. Without this option
+                             the change brings them along as a file in known-unknowns/
+  --mode <mode>              "block" fails when a question is open (default), "advise" never does
+  --config <path>            settings file, read from the base branch (default: .ku-cards.json)
+  --report <folder>          also write ku-cards.xml (JUnit) and ku-cards.md there
 
 GitLab, Bitbucket, Azure Pipelines and Jenkins say the number and the branch themselves.
 It needs the whole history and the base branch, and talks to no server.
 `;
 
 const text = /** @type {const} */ ({ type: "string" });
-const OPTIONS = { number: text, base: text, mode: text, config: text, report: text };
+const OPTIONS = { number: text, base: text, mode: text, config: text, report: text, "description-file": text };
 
 /** @param {string} content */
 export const print = (content) => void process.stdout.write(content);
+
+/**
+ * The description that the pipeline has fetched, or null when it hands over none. A file that
+ * is missing must never look like a description without answers.
+ *
+ * @param {string | undefined} path
+ */
+const readDescription = (path) => {
+  if (path === undefined) return null;
+  try {
+    return readFileSync(path, "utf8");
+  } catch (error) {
+    const { code = "unknown" } = /** @type {NodeJS.ErrnoException} */ (error);
+    throw new Error(`the description could not be read from "${path}" (${code})`, { cause: error });
+  }
+};
 
 /** The change and the options, or null when somebody only asked for help. */
 export const readCommand = () => {
@@ -37,7 +55,8 @@ export const readCommand = () => {
     return null;
   }
   const { number, base, mode, config, report } = values;
-  return { change: readChange(process.env, { number, base, mode, config }), report };
+  const description = readDescription(values["description-file"]);
+  return { change: readChange(process.env, { number, base, mode, config }), description, report };
 };
 
 /**
