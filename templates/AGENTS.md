@@ -1,4 +1,4 @@
-<!-- Add this to the AGENTS.md in the root of your repository. Codex reads it, and so do GitHub Copilot and other agents. -->
+<!-- Add this to the AGENTS.md in the root of your repository. Codex, GitHub Copilot and other agents read it. So does Claude Code from version 2.1.277, while there is no CLAUDE.md. -->
 
 ## Pull requests
 

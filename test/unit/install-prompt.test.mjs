@@ -41,7 +41,7 @@ test("REQ-0009-02: its settings are valid, and its own command says so", () => {
   const [settings] = block("json");
   const { ledger, shuffle } = parseConfig(settings, deck);
   assert.equal(ledger, "known-unknowns");
-  assert.equal(shuffle, null); // with a ledger a shuffle costs a second push
+  assert.equal(shuffle, null); // a shuffle makes the first check of every pull request fail
 
   const dir = mkdtempSync(join(tmpdir(), "ku-prompt-"));
   try {
@@ -63,9 +63,14 @@ test("REQ-0009-02: its settings are valid, and its own command says so", () => {
 
 test("REQ-0009-03: it announces the questions that the installing pull request really gets", () => {
   const lines = (path) => file(path, read(`templates/${path}`).trimEnd().replace(/^/gm, "+"), { status: "added" });
-  const files = [".github/workflows/ku-cards.yml", ".github/ku-cards.md", "known-unknowns/README.md", "AGENTS.md"].map(
-    lines,
-  );
+  const files = [
+    ".github/workflows/ku-cards.yml",
+    ".github/workflows/ku-cards-save.yml",
+    ".github/ku-cards.md",
+    ".github/PULL_REQUEST_TEMPLATE.md",
+    "known-unknowns/README.md",
+    "AGENTS.md",
+  ].map(lines);
   files.push(file(".github/ku-cards.json", block("json")[0].replace(/^/gm, "+"), { status: "added" }));
   const { open } = judge({
     deck,
@@ -82,7 +87,7 @@ test("REQ-0009-03: it announces the questions that the installing pull request r
 });
 
 test("REQ-0009-03: outside GitHub it announces the right questions too", () => {
-  const told = prompt.match(/from the start\.\*\* It will ask ([^\n]*?) too\./)[1].match(/KU-\d\d/g);
+  const told = prompt.match(/It will ask ([^\n]*?) there\./)[1].match(/KU-\d\d/g);
   for (const [template, path] of [
     ["gitlab-ci.yml", ".gitlab-ci.yml"],
     ["Jenkinsfile", "Jenkinsfile"],
@@ -107,10 +112,18 @@ test("REQ-0009-03: outside GitHub it announces the right questions too", () => {
 test("REQ-0009-04: it asks for a branch and a pull request, and for no more permissions than the workflow has", () => {
   assert.match(prompt, /Never push to the default branch, and never merge/);
   assert.match(prompt, /Never make up an answer/);
-  const workflow = read("templates/.github/workflows/ku-cards.yml");
-  const granted = workflow.match(/^permissions:\n((?: {2}.*\n)+)/m)[1].match(/[\w-]+: (?:read|write)/g);
-  for (const permission of granted) assert.ok(prompt.includes(`\`${permission}\``), permission);
-  assert.match(workflow, /^ {2}ku-cards:$/m); // the name of the check
+  const granted = (name) =>
+    read(`templates/.github/workflows/${name}.yml`)
+      .match(/^permissions:\n((?: {2}.*\n)+)/m)[1]
+      .match(/[\w-]+: (?:read|write)/g);
+  const [check, saving] = prompt.match(/### On GitHub\n([\s\S]*?)### On GitLab/)[1].split("**With the ledger,**");
+  const named = (part) => [...part.matchAll(/`([\w-]+: (?:read|write))` (?:for|to)/g)].map((m) => m[1]);
+  assert.deepEqual(named(check), granted("ku-cards"));
+  assert.deepEqual(named(saving).slice(0, 2), granted("ku-cards-save"));
+  // the owner knows before the choice
+  const question = prompt.match(/^2\. \*\*Keep the answers[\s\S]*?^3\. /m)[0];
+  for (const permission of granted("ku-cards-save")) assert.ok(question.includes(`\`${permission}\``), permission);
+  assert.match(read("templates/.github/workflows/ku-cards.yml"), /^ {2}ku-cards:$/m); // the name of the check
 });
 
 test("REQ-0009-05: it asks for a report when something failed, and sends none without a yes", () => {
@@ -118,4 +131,57 @@ test("REQ-0009-05: it asks for a report when something failed, and sends none wi
   assert.ok(report?.includes(REPORT_URL));
   assert.match(report, /Leave out code, names, paths/);
   assert.match(report, /send it only if I say yes/);
+});
+
+test("REQ-0009-06: its branch starts from the default branch on the server, and holds only the new files", () => {
+  const dir = mkdtempSync(join(tmpdir(), "ku-branch-"));
+  // no settings of whoever runs this, such as hooks or signatures
+  const env = { ...process.env, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_SYSTEM: "/dev/null" };
+  const sh = (command, where = "here") =>
+    execFileSync("bash", ["-ec", command], { cwd: join(dir, where), env, encoding: "utf8", stdio: "pipe" });
+  const add = (name) =>
+    `echo x > ${name} && git add . && git -c user.name=a -c user.email=a@example.com commit --quiet -m "add ${name}"`;
+  try {
+    sh(`git init --quiet --initial-branch=main server && cd server && ${add("first.txt")}`, ".");
+    sh("git clone --quiet server here", ".");
+    sh(`git switch --quiet -c old && ${add("old.txt")}`);
+    sh(add("new.txt"), "server"); // somebody else merged this
+
+    sh(block("bash").find((b) => b.startsWith("git fetch")));
+    sh(add("gate.txt"));
+    const [look] = prompt.match(/git diff --stat [^`]*/);
+    const listed = sh(look);
+    assert.match(listed, /gate\.txt/);
+    assert.doesNotMatch(listed, /old\.txt|new\.txt/);
+    assert.equal(sh("git rev-parse HEAD~1"), sh("git rev-parse main", "server"));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("REQ-0009-07: agents find the rules through AGENTS.md, and nobody gets a new CLAUDE.md", () => {
+  assert.match(prompt, /Never create a `CLAUDE\.md`/);
+  assert.match(prompt, /it does not import `AGENTS\.md`, add the same text to it/);
+  assert.ok(!existsSync(join(root, "templates/CLAUDE.md")));
+  const text = (path) => read(path).replace(/^<!--.*-->\n+/, "");
+  assert.match(text("templates/AGENTS.md"), /open `\.github\/ku-cards\.md` and follow it/);
+  assert.equal(text("templates/.github/copilot-instructions.md"), text("templates/AGENTS.md"));
+});
+
+test("REQ-0009-08: it says early when no check can stop a merge", () => {
+  const [look, ask] = prompt.split("## 2. Ask me five things");
+  assert.match(look, /repos\/\{owner\}\/\{repo\}\/rulesets/);
+  assert.match(look, /403[^\n]*never stop a merge\. Tell me this before your first question/);
+  assert.match(ask, /If no check can stop a merge here \(step 1\), say so again/);
+});
+
+test("REQ-0009-09: there is one text for authors, and it promises no question that a shuffle may not ask", () => {
+  const text = read("templates/.github/ku-cards.md");
+  assert.equal(read("templates/pipelines/ku-cards.md"), text);
+  const part = (title) => text.split(`## ${title}\n`)[1].split("\n## ")[0];
+  assert.deepEqual(part("Answer this every time").match(/KU-\d\d/g), ["KU-14"]);
+  assert.match(part("Answer two more"), /\*\*With a shuffle,\*\* the check draws two from KU-15 to KU-26/);
+  assert.match(part("Read what the check says, also when it passes"), /on GitHub the comment, elsewhere the log/);
+  assert.match(part("Where the answers go"), /On GitHub[^\n]*description[\s\S]*On GitLab[^\n]*run the job again/);
+  assert.match(part("What stays in the repository"), /for years\. Leave out keys, passwords and personal data/);
 });

@@ -6,7 +6,7 @@
 | Tier       | 1 |
 | Owner      | @vicenteopaso |
 | Created    | 2026-12-26 |
-| Related    | SPEC-0005, SPEC-0008 |
+| Related    | SPEC-0005, SPEC-0007, SPEC-0008, SPEC-0011 |
 
 ## 1. Problem
 
@@ -36,8 +36,12 @@ Setting up the gate takes a workflow, a settings file, instructions for agents a
 - REQ-0009-01: `templates/install-prompt.md` MUST name only files that this repository has, and MUST install its current version.
 - REQ-0009-02: The settings and the commands in the prompt MUST work as they are written.
 - REQ-0009-03: The prompt MUST announce exactly the questions that the gate asks on the installing pull request.
-- REQ-0009-04: The prompt MUST ask for a branch and a pull request, MUST forbid made-up answers, and MUST NOT ask for more permissions than the workflow has.
+- REQ-0009-04: The prompt MUST ask for a branch and a pull request, MUST forbid made-up answers, and MUST NOT ask for more permissions than each workflow has. The one that writes files comes only with the ledger, and the prompt MUST say what it may do before the owner chooses.
 - REQ-0009-05: The prompt MUST ask for a report when its steps did not work, and MUST NOT let the agent send one before the owner has read it.
+- REQ-0009-06: The prompt MUST start its branch from the default branch on the server, and MUST check that the pull request holds only the files of the installation.
+- REQ-0009-07: The instructions for agents MUST go into `AGENTS.md`. The prompt MUST NOT create a `CLAUDE.md`. One that exists and does not import `AGENTS.md` gets the same text.
+- REQ-0009-08: Where GitHub offers no required checks, the prompt MUST say before its first question that the check cannot stop a merge.
+- REQ-0009-09: Authors get one text, `ku-cards.md`, for every pipeline. It MUST name only the fixed card as asked every time, MUST say where the answers go, MUST ask to read the result also when the check passes, and MUST warn that saved answers stay for good.
 
 ## 5. Acceptance criteria
 
@@ -46,6 +50,10 @@ Setting up the gate takes a workflow, a settings file, instructions for agents a
 - AC-0009-03 (REQ-0009-03): Given the files that the prompt adds and no settings on the base branch, when the gate judges them, then it asks the cards that the prompt lists.
 - AC-0009-04 (REQ-0009-04): Given the workflow template, when its permissions change, then the tests fail until the prompt says the same.
 - AC-0009-05 (REQ-0009-05): Given the prompt, when it is read, then it has the address of the issue forms, names what to leave out, and asks for a yes first.
+- AC-0009-06 (REQ-0009-06): Given a checkout that is on an old branch, when the commands of the prompt run, then the new branch starts at the tip of the default branch on the server, and the list of changed files names only what was added.
+- AC-0009-07 (REQ-0009-07): Given a repository with neither file, when the steps are followed, then it has an `AGENTS.md` and no `CLAUDE.md`.
+- AC-0009-08 (REQ-0009-08): Given a private repository on GitHub Free, when the agent looks at the rules, then GitHub answers 403, and the prompt says what that means.
+- AC-0009-09 (REQ-0009-09): Given a repository with a shuffle, when an author reads `ku-cards.md`, then only KU-14 is under "Answer this every time".
 
 ## 6. Cross-cutting concerns
 
