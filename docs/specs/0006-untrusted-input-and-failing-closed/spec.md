@@ -2,11 +2,11 @@
 
 | Field      | Value |
 | ---------- | ----- |
-| Status     | implemented |
+| Status     | draft: the change to REQ-0006-10 waits for the approval of [ADR-0014](../../adr/0014-the-gate-keeps-the-answers.md). The rest is implemented |
 | Tier       | 2 |
 | Owner      | @vicenteopaso |
 | Created    | 2026-12-24 |
-| Related    | ADR-0005, ADR-0008 |
+| Related    | ADR-0005, ADR-0008, ADR-0014 |
 
 > Written after the first version of the code, to put its intent on record ([ADR-0004](../../adr/0004-fit-the-template-to-a-github-action.md)).
 
@@ -44,7 +44,7 @@ Everything in a pull request can be written by a stranger, and the gate repeats 
 - REQ-0006-07: The gate MUST change only a comment that a bot wrote and that starts with its marker.
 - REQ-0006-08: The event, the settings and every API response MUST be checked before they are used.
 - REQ-0006-09: The action MUST NOT import anything but Node modules and its own files, start a process, or evaluate text as code.
-- REQ-0006-10: The documented workflow MUST need no checkout and no permission beyond `contents: read` and `pull-requests: write`.
+- REQ-0006-10: The documented workflow of the check MUST need no checkout and no permission beyond `contents: read` and `pull-requests: write`. The optional workflow that saves the answers after a merge (SPEC-0008) MUST need no checkout and no permission beyond `contents: write` and `pull-requests: read`, and MUST NOT run on a pull request that is not merged.
 - REQ-0006-11: An unexpected error MUST NOT show its details in the comment. They belong in the log.
 
 ## 5. Acceptance criteria
@@ -58,7 +58,7 @@ Everything in a pull request can be written by a stranger, and the gate repeats 
 - AC-0006-07 (REQ-0006-07): Given a person who copies the marker into a comment, when the gate runs, then their comment stays as it is.
 - AC-0006-08 (REQ-0006-08): Given an event whose commit is not a hash, when the gate starts, then it stops with a message.
 - AC-0006-09 (REQ-0006-09): Given the source, when its imports are listed, then all are relative or built in.
-- AC-0006-10 (REQ-0006-10): Given the workflow template, when its permissions are listed, then there are exactly these two.
+- AC-0006-10 (REQ-0006-10): Given the two workflow templates, when their permissions are listed, then each has exactly its two, and neither has a checkout.
 - AC-0006-11 (REQ-0006-11): Given a fault inside the gate, when it runs, then the comment says that the log has more, and the check fails.
 
 ## 6. Cross-cutting concerns

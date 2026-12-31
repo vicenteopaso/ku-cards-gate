@@ -29,10 +29,10 @@ The process is defined in [`../SDD_GUIDE.md`](../SDD_GUIDE.md). Start a new spec
 | 0003 | [Judge the answers next to the diff](./0003-judge-the-answers/spec.md) | implemented | 1 | ADR-0006, ADR-0007, ADR-0010 |
 | 0004 | [Show the answers to the reviewer](./0004-show-the-answers/spec.md) | implemented | 1 | ADR-0009 |
 | 0005 | [Settings and modes](./0005-settings-and-modes/spec.md) | implemented | 2 | ADR-0008 |
-| 0006 | [Untrusted input and failing closed](./0006-untrusted-input-and-failing-closed/spec.md) | implemented | 2 | ADR-0005, ADR-0008 |
+| 0006 | [Untrusted input and failing closed](./0006-untrusted-input-and-failing-closed/spec.md) | draft | 2 | ADR-0005, ADR-0008, ADR-0014 |
 | 0007 | [Shuffle the questions](./0007-shuffle-the-questions/spec.md) | implemented | 2 | ADR-0011 |
-| 0008 | [Keep the answers in a ledger](./0008-keep-a-ledger/spec.md) | implemented | 2 | ADR-0012 |
+| 0008 | [Keep the answers in a ledger](./0008-keep-a-ledger/spec.md) | draft | 2 | ADR-0012, ADR-0014 |
 | 0009 | [Install with an agent](./0009-install-with-an-agent/spec.md) | implemented | 1 | – |
-| 0010 | [Run in any pipeline](./0010-run-in-any-pipeline/spec.md) | implemented | 2 | ADR-0013 |
+| 0010 | [Run in any pipeline](./0010-run-in-any-pipeline/spec.md) | draft | 2 | ADR-0013, ADR-0014 |
 
 Tasks files are left out, because the work they would list is done.
