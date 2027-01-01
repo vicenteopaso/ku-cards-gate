@@ -80,6 +80,13 @@ Tried on 2027-01-02 in a private scratch repository, before the code was written
 - With `actions: write` it can run the failed jobs of another workflow again. The check of the pull request went from red to green about ten seconds later, without a commit.
 - The built-in token may ask which rights an account has.
 
+And with the code of this change, in the same repository, on a check that fails while a card is open:
+
+- The last answer turned the check green within 30 seconds. The other workflow on that pull request did not run again.
+- Deleting that answer turned it red, and an edit of an older comment that is folded turned it green again.
+- An answer right after a push: both workflows ran, and the check included the answer.
+- Two comments without a card number, one second after an answer, did not push the answer out of the queue.
+
 ## Pros and cons of the options
 
 ### 1. A comment that the gate moves and folds

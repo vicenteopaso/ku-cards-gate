@@ -2,7 +2,7 @@
 
 Each file here belongs to one change. It holds the answers that its author gave to [KU Cards](https://github.com/vicenteopaso/ku-cards), a few questions about what they did not know, assumed or did not check. They were merged with the change, and they stay.
 
-**On GitHub, newer answers are not in this folder.** They are attached to the commit that they are about, as [Git notes](https://git-scm.com/docs/git-notes). This brings them to your copy and shows them in the log:
+**On GitHub, newer answers are not in this folder.** They are attached to the commit that they are about, as [Git notes](https://git-scm.com/docs/git-notes). GitHub lists them on the page `/commits/refs/notes/ku-cards` of this repository. This brings them to your copy and shows them in the log:
 
 ```bash
 git fetch origin refs/notes/ku-cards:refs/notes/ku-cards

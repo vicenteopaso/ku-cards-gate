@@ -6,6 +6,7 @@
 import { readText } from "../domain/answers.mjs";
 import { parseConfig } from "../domain/config.mjs";
 import { entryMessage, entryText } from "../domain/entry.mjs";
+import { notesPage } from "../domain/ledger.mjs";
 import { hasSecret } from "../domain/text.mjs";
 import { ApiError } from "../infra/github.mjs";
 import { readReplies } from "./replies.mjs";
@@ -32,12 +33,13 @@ const messageOf = (error) => {
 const pause = (attempt) => Math.round(Math.random() * 1000 * Math.min(attempt, 6)) + 200;
 
 /** @param {Store} api @param {Merged} pull @param {string} text */
-const addNote = async (api, { number, commit }, text) => {
+const addNote = async (api, { number, commit, url }, text) => {
+  const page = notesPage(url);
   for (let n = 1; n <= TRIES; n += 1) {
     const at = await api.notesTip();
     if (at && (await api.hasNote(at, commit))) return `Commit ${commit} has a note. It stays as it is.`;
     if (await api.addNote(at, commit, text, entryMessage(number)))
-      return `Kept the answers of pull request ${number} as a note on commit ${commit}. Read them with "git log --notes=ku-cards".`;
+      return `Kept the answers of pull request ${number} as a note on commit ${commit}. Read them with "git log --notes=ku-cards"${page ? `, or at ${page}` : ""}.`;
     await api.wait(pause(n));
   }
   throw new Error("other notes were written at the same moment, again and again. Start this workflow by hand");

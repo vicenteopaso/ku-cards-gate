@@ -53,7 +53,7 @@ A Git note is text that is attached to a commit without changing it. Git has had
 
 **Negative**
 
-- **GitHub does not show notes** on the page of a commit, since 2014. People read them in a terminal, and the workflow says in its log how.
+- **GitHub does not show a note next to its commit,** since 2014. It lists all of them at `/commits/refs/notes/ku-cards`, but no menu leads there. So the comment of the gate has the link, and so has the log of the workflow.
 - **A clone does not bring them along.** It takes one command, `git fetch origin refs/notes/ku-cards:refs/notes/ku-cards`, or one line in the settings of Git.
 - **Whoever may write to the repository can rewrite them,** as with any ref that no rule protects. Their history shows it, unless somebody replaces that as well.
 - **A fork or a mirror may leave them out.** A move to another host takes them along only when somebody says so.
@@ -68,11 +68,17 @@ Tried on 2027-01-02 in a private scratch repository, before the code was written
 - Writing it started no workflow.
 - One GraphQL question returns all notes, so the check can compare new answers with them.
 
+And with the code of this change, in the same repository:
+
+- Three pull requests were merged within ten seconds. Each merge commit got its note, on top of a note that was there already, and `git log --notes=ku-cards` shows them in a clone.
+- No pull request was opened, and no commit was added to the default branch. The notes started no workflow.
+- GitHub lists the notes at `/commits/refs/notes/ku-cards`. That page is a convenience: nothing else depends on it.
+
 ## Pros and cons of the options
 
 ### 1. Git notes
 
-- Good: see above. Bad: hidden unless somebody knows where to look.
+- Good: see above. Bad: hard to find unless something links to them.
 
 ### 2. A file, and the gate may pass the branch rules
 

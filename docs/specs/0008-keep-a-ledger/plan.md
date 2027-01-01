@@ -49,7 +49,7 @@ By hand, in a private scratch repository: a merge, a second one on top of it, an
 
 | Risk | Likelihood | Impact | Mitigation |
 | ---- | ---------- | ------ | ---------- |
-| Nobody knows that there are notes | High | Medium | The log of the workflow, the README of the folder, the text for agents and the install prompt all have the command. |
+| Nobody knows that there are notes | High | Medium | The comment of the gate links to the page that lists them. The log of the workflow, the README of the folder, the text for agents and the install prompt all have the command. |
 | Somebody rewrites or deletes the notes | Low | Medium | The history of the notes shows a rewrite. Rules for refs under `refs/notes` do not exist on GitHub. The comments on the pull request remain. |
 | Thousands of notes make the question to GitHub slow | Low | Low | If they cannot be read, the check says that nobody compared, and goes on (REQ-0008-09). |
 | A repository turns the ledger on and forgets the workflow | Medium | Medium | The comment says so on every pull request (REQ-0008-17). |

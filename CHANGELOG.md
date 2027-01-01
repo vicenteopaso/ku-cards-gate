@@ -27,7 +27,7 @@ Questions and answers are in one place now, the comment with the cards. You deci
 ### Changed
 
 - The comment shows every card that is asked as a picture, up to twelve. Once a card is answered, its white part is filled in. What is open comes first, with a text to copy.
-- The ledger on GitHub is made of [Git notes](https://git-scm.com/docs/git-notes) on the merged commits, in `refs/notes/ku-cards`. It adds no commit to a branch, opens no pull request and starts no CI. Its workflow needs `pull-requests: read` instead of `write`. GitHub does not show notes on its pages: `git log --notes=ku-cards` does.
+- The ledger on GitHub is made of [Git notes](https://git-scm.com/docs/git-notes) on the merged commits, in `refs/notes/ku-cards`. It adds no commit to a branch, opens no pull request and starts no CI. Its workflow needs `pull-requests: read` instead of `write`. Read them with `git log --notes=ku-cards`, or on the page that the comment links to.
 - A check that runs again reads the pull request as it is now, and not as it was when it first ran.
 - The install prompt sets up all of this, and asks who has to answer.
 

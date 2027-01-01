@@ -64,6 +64,7 @@ export const parsePull = (value) => {
   const base = object(pr.base, "pull_request.base");
   return {
     number: count(pr.number, "pull_request.number"),
+    ...(typeof pr.html_url === "string" ? { url: pr.html_url } : {}),
     body: pr.body === null || pr.body === undefined ? "" : text(pr.body, "pull_request.body"),
     author: loginOf(pr.user),
     labels: labels.map((l) => text(object(l, "a label").name, "the name of a label")),

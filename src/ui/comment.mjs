@@ -241,12 +241,13 @@ export const howToAnswer = (open, place, ledger) => {
 const KEEP = "https://github.com/vicenteopaso/ku-cards-gate#keep-the-answers";
 
 /** What becomes of the answers after the merge. @param {LedgerPart} ledger @param {Place} place */
-export const whatIsKept = ({ folder, entries, saved }, place) => {
+export const whatIsKept = ({ folder, entries, saved, page }, place) => {
   const said = [];
   if (entries.length) said.push(`Kept in the ledger: ${list(entries.map((path) => code(path, 120)))}.`);
   if (saved) {
+    const earlier = page ? ` [The ledger](${page}) has those of earlier changes.` : "";
     said.push(
-      "After the merge, these answers stay with the commit, as a Git note. Leave out keys, passwords and personal data.",
+      `After the merge, these answers stay with the commit, as a Git note.${earlier} Leave out keys, passwords and personal data.`,
     );
   } else if (saved === false && place === "comment" && !entries.length) {
     said.push(
