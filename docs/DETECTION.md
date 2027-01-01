@@ -212,6 +212,22 @@ Words inside code do not count. Three places are shown for one answer.
 
 **False alarms:** "The file has to end in a newline", "No test looks at the colour, and none needs to". One line settles it: `Follow-up: none, because …`.
 
+## Who wrote an answer
+
+The gate looks at two things, in this order ([SPEC-0012](./specs/0012-who-answers/spec.md)):
+
+| What it sees | Counts as |
+| --- | --- |
+| The comment is by a bot account, or was posted by an app | an agent, whatever the text says |
+| `Answered-by: human` or `a person` below the answer, or at the end of the comment | a person |
+| `Answered-by:` with any other name | an agent with that name |
+| A line that starts with 🤖, as some tools add | an agent |
+| None of these | nobody knows. That matters only where the settings ask for one of them |
+
+**Missed:** an agent that works with the account of a person and does not sign, or signs as a person. Most agents have such an account today. No check can see this, because GitHub shows accounts and not who is typing. What helps is an account for the agent, such as a GitHub App.
+
+**False alarm:** an automation that posts what a person has typed elsewhere. It counts as an agent.
+
 ## The question for the reviewer
 
 Each comment suggests one card from KU-27 to KU-39. These rules look for one that suits the change:
@@ -232,6 +248,7 @@ The gate is a prompt for honest authors, not a lock against dishonest ones. Amon
 - an answer that names the right thing and says something false or empty about it;
 - a change in a form the lists above miss;
 - a file under a folder that is not read, such as `dist/` or `vendor/`. KU-13 asks where new vendored files come from, and nobody checks what is in them;
+- an agent that signs as a person, where a person has to answer;
 - a pull request that removes the workflow. Make the check required, so that a missing check blocks the merge;
 - a label or author on your own `skip` list;
 - an answer that calls for action in words that the list does not have, or a `Follow-up:` with a poor reason. The comment shows both to the reviewer.

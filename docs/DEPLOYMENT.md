@@ -23,6 +23,8 @@ flowchart LR
 | --- | --- | --- |
 | `ci.yml` | PR, push, tag | Governance checks, lint, types, tests, coverage, generated files |
 | `ku-cards.yml` | PR | This gate, from the base branch, on its own pull requests |
+| `ku-cards-answers.yml` | Comment on a PR | Puts answers on their cards, and runs `ku-cards.yml` again when its result changes |
+| `ku-cards-save.yml` | push `main`, by hand | Keeps the answers of a merged PR as a Git note |
 | `pr-checks.yml` | PR | Title, sections and ADR link of the pull request |
 | `codeql.yml` | PR, weekly | Static security analysis |
 | `security-audit.yml` | Manifest change, weekly | Audit of the development tools |
