@@ -197,11 +197,15 @@ export interface LedgerPart {
   problems: { path: string; problem: "rewritten" | "secret"; restore?: string }[];
   /** Are the answers kept after the merge? Null when nobody can tell. */
   saved: boolean | null;
+  /** The page that lists the notes, once there are some. */
+  page?: string;
 }
 
 /** The parts of the webhook payload that the gate uses, checked. */
 export interface PullRequest {
   number: number;
+  /** Its page on GitHub. Outside GitHub there is none. */
+  url?: string;
   /** Null when the pipeline did not hand over the description. Outside GitHub, the answers are in a new file then. */
   body: string | null;
   /** Null when the pipeline does not say who it is. */

@@ -13,6 +13,7 @@ import {
   FOLDER,
   keptAnswers,
   ledgerProblems,
+  notesPage,
   numberIn,
   readLedger,
   savesAnswers,
@@ -162,19 +163,20 @@ const readEntries = async (api, pr, paths) => {
  * @param {{ number: number, added: string[], hasNotes: boolean }} own its number and its entries,
  *   which the base branch has as well once it is merged
  * @param {Deck} deck @param {Reporter} say
- * @returns {Promise<Map<string, string> | null>}
+ * @returns {Promise<{ answers: Map<string, string>, hasNotes: boolean } | null>}
  */
 const readKept = async (api, tip, { ledger, custom }, { number, added, hasNotes }, deck, say) => {
-  if (!ledger) return new Map();
+  if (!ledger) return { answers: new Map(), hasNotes: false };
   try {
     const files = await api.folder(ledger, tip);
     const own = [...added, ...entriesOf(files, ledger, number).map((f) => f.path)];
     const older = entriesIn(files, ledger).filter((f) => !own.includes(f.path));
-    const notes = (hasNotes ? await api.notes() : [])
+    const all = hasNotes ? await api.notes() : [];
+    const notes = all
       .map(({ text }) => ({ text, about: numberIn(text) }))
       .filter(({ about }) => about !== number)
       .map(({ text, about }) => ({ text, path: `pull request ${about}` }));
-    return keptAnswers([...notes, ...older], [...deck.cards, ...custom]);
+    return { answers: keptAnswers([...notes, ...older], [...deck.cards, ...custom]), hasNotes: all.length > 0 };
   } catch (error) {
     say.warning(TITLE, `The older entries of the ledger could not be read. ${messageOf(error)}.`);
     return null;
@@ -367,7 +369,7 @@ export const run = async ({ event, api, deck, mode, configPath, workflowPath, pi
       baseBranch: pr.baseBranch,
       labels: pr.labels ?? [],
       context: { owner, knownVariables, holders, generated, knownDependencies },
-      kept: kept ?? new Map(),
+      kept: kept?.answers ?? new Map(),
     });
 
     const paths = listed.flatMap(bothNames);
@@ -388,6 +390,7 @@ export const run = async ({ event, api, deck, mode, configPath, workflowPath, pi
           problems,
           // outside GitHub nothing keeps a description yet
           saved: isOnGitHub ? await readSaves(api, tip, say) : false,
+          page: kept?.hasNotes ? notesPage(pr.url) : undefined,
         }
       : undefined;
     // an answer that nobody asked for never fails the check

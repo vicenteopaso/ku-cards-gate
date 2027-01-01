@@ -15,6 +15,7 @@ test("REQ-0006-08: keeps only what the gate uses from an event", () => {
     owner: "acme",
     pullRequest: {
       number: 41,
+      url: "https://github.com/acme/shop/pull/41",
       body: "text",
       author: "ana",
       labels: ["agent"],

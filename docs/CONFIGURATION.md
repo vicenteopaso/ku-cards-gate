@@ -162,7 +162,9 @@ After the merge, a workflow attaches the answers to the merged commit, as a [Git
 
 **Read the answers**
 
-GitHub does not show notes on its pages, and a clone does not bring them along. Get them with:
+On GitHub, at `https://github.com/<owner>/<repository>/commits/refs/notes/ku-cards`. Each line there is one pull request, and the comment of the gate links to that page. No menu leads to it, and GitHub does not show a note next to its commit.
+
+With Git you see them next to the code. A clone does not bring them along, so get them with:
 
 ```bash
 git fetch origin refs/notes/ku-cards:refs/notes/ku-cards

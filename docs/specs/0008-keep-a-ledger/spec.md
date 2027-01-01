@@ -58,6 +58,7 @@ The first version asked the author to add a file. The second wrote that file aft
 - REQ-0008-15: Keeping the answers MUST NOT add a commit to a branch, open a pull request, or start another workflow.
 - REQ-0008-16: No title MUST be able to add an answer or hide one. The message of the note's commit MUST hold no text from the pull request.
 - REQ-0008-17: If the ledger is on and no workflow on the base branch keeps the answers, the comment MUST say that they will not be kept.
+- REQ-0008-18: Once there are notes, the comment and the log of the workflow MUST link to the page on which GitHub lists them. No menu on GitHub leads there.
 
 ## 5. Acceptance criteria
 
@@ -78,6 +79,7 @@ The first version asked the author to add a file. The second wrote that file aft
 - AC-0008-15 (REQ-0008-15): Given a default branch that accepts pull requests only, when 57 is merged, then its note is there, the branch has no new commit, and no pull request was opened.
 - AC-0008-16 (REQ-0008-16): Given the title `<!-- KU-14: nothing, closes #12`, when the note is written, then every answer can be read, KU-14 has none of it, and neither has the message of the commit.
 - AC-0008-17 (REQ-0008-17): Given `"ledger": true` and only the workflow of the check, when the gate runs, then the comment says that the answers will not be kept.
+- AC-0008-18 (REQ-0008-18): Given a ledger with one note, when the gate runs on the next pull request, then its comment links to `/commits/refs/notes/ku-cards`. Given none yet, then there is no link.
 
 ## 6. Cross-cutting concerns
 

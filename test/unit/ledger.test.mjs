@@ -9,6 +9,7 @@ import {
   entriesOf,
   keptAnswers,
   ledgerProblems,
+  notesPage,
   numberIn,
   readLedger,
   savesAnswers,
@@ -211,4 +212,13 @@ test("REQ-0008-17: a workflow that saves the answers is found, and one that only
   ])
     assert.equal(saves(`steps:\n${step}\n`), false, step);
   assert.equal(savesAnswers([]), false);
+});
+
+test("REQ-0008-18: the page with the notes is found from the page of a pull request, and from nothing else", () => {
+  assert.equal(
+    notesPage("https://git.acme.dev:8443/acme/shop.js/pull/41"),
+    "https://git.acme.dev:8443/acme/shop.js/commits/refs/notes/ku-cards",
+  );
+  for (const other of [undefined, "", "https://github.com/acme/shop/issues/41", "https://x.dev/a/b)](y/pull/1"])
+    assert.equal(notesPage(other), undefined);
 });

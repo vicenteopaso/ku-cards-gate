@@ -311,7 +311,7 @@ git log --notes=ku-cards
 
 - **Everyone who can read the repository can read them,** in a public one the whole world. People write differently when they know that.
 - **Nobody copies them.** An answer of more than eight words that is already in the ledger, word for word, does not count for the next pull request.
-- **GitHub does not show notes on its pages,** and a clone does not bring them along. That is the price for leaving your branches alone.
+- **You can read them on GitHub too,** at `https://github.com/<owner>/<repository>/commits/refs/notes/ku-cards`. The comment of the gate links there. GitHub has no menu for it and does not show a note next to its commit. That is the price for leaving your branches alone.
 
 To set it up on GitHub, add `"ledger": true` to `.github/ku-cards.json` and copy [`ku-cards-save.yml`](./templates/.github/workflows/ku-cards-save.yml) into `.github/workflows/`. **This workflow may write to your repository** (`contents: write`). It runs after the merge, and runs nothing from the pull request.
 

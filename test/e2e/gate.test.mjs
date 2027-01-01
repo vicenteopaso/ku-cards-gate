@@ -442,7 +442,7 @@ test("REQ-0008-02, REQ-0008-05: with a ledger the answers are in a comment, and 
   const good = await scene({ files: [manifest, source], contents }, { said: NAMED });
   assert.equal(good.code, 0, good.stdout + good.stderr);
   assert.match(good.board, /All 4 questions are answered/);
-  assert.match(good.board, /After the merge, these answers stay with the commit, as a Git note\./);
+  assert.match(good.board, /After the merge, these answers stay with the commit, as a Git note\. Leave out keys/);
 
   const open = await scene({ files: [manifest, source], contents }, { said: ALWAYS });
   assert.equal(open.output.open, "KU-01");
@@ -581,6 +581,16 @@ test("REQ-0008-08: an answer in a comment is compared as well, also with the not
   // its own note is there after the merge
   const own = { ...LEDGER, ...SAVING, [`r:${"e".repeat(2)}/${"e".repeat(38)}`]: note(41) };
   assert.equal((await scene({ files: [source], contents: own }, { said: ALWAYS })).code, 0);
+});
+
+test("REQ-0008-18: the comment links to the notes once there are some", async () => {
+  const contents = { ...LEDGER, ...SAVING };
+  const LINK = "[The ledger](https://github.com/acme/shop/commits/refs/notes/ku-cards)";
+  const noted = { ...contents, [`r:${"e".repeat(40)}`]: "# 7: Refunds\n\n### KU-14\n\nAmounts are in cents." };
+  const { board } = await scene({ files: [source], contents: noted }, { said: ALWAYS });
+  assert.ok(board.includes(LINK), board);
+  const first = await scene({ files: [source], contents }, { said: ALWAYS });
+  assert.doesNotMatch(first.board, /refs\/notes/);
 });
 
 test("REQ-0008-09: a ledger that cannot be read is said aloud, and does not stop the check", async () => {

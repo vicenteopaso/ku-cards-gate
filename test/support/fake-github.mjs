@@ -30,6 +30,7 @@ export const pullRequest = ({
   number,
   pull_request: {
     url: `https://api.github.com/repos/acme/shop/pulls/${number}`,
+    html_url: `https://github.com/acme/shop/pull/${number}`,
     number,
     state: "open",
     draft: false,

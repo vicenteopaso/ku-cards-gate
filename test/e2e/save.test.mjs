@@ -28,6 +28,8 @@ test("REQ-0008-10, REQ-0008-16: a merge leaves one note, and only the answers ar
   const r = await run(repository, push);
   assert.equal(r.code, 0, r.stdout + r.stderr);
   assert.match(r.stdout, /^::notice title=Known unknowns::Kept the answers of pull request 57 as a note on commit/);
+  // REQ-0008-18
+  assert.match(r.stdout, /, or at https:\/\/github\.com\/acme\/shop\/commits\/refs\/notes\/ku-cards\.$/m);
   const text = repository.notes()[push.after];
   assert.match(text, /never has a comma/);
   assert.doesNotMatch(text, /Exports the orders|Closes/);

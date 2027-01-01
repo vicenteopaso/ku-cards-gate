@@ -57,6 +57,17 @@ export const entriesOf = (files, folder, number) =>
 /** The branch-like name under which Git keeps these notes. It is not a branch: nothing builds it or merges it. */
 export const NOTES = "refs/notes/ku-cards";
 
+/**
+ * The page on which GitHub lists the notes. It shows them nowhere else, and this page is
+ * in no menu. Undefined when the address is not that of a pull request.
+ *
+ * @param {string | undefined} url the page of a pull request
+ */
+export const notesPage = (url) => {
+  const repository = /^(https:\/\/[\w.:-]+\/[\w.-]+\/[\w.-]+)\/pull\/\d+$/.exec(url ?? "")?.[1];
+  return repository && `${repository}/commits/${NOTES}`;
+};
+
 /** The number of the pull request that a note is about, from its first line. @param {string} text */
 export const numberIn = (text) => Number(/^# (\d{1,10}):/.exec(text)?.[1] ?? 0);
 
