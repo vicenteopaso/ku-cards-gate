@@ -62,7 +62,7 @@ One checklist for every change, human or AI-authored. Automated checks cover a l
 ## 5. Performance
 
 - [ ] No request that could be avoided
-- [ ] The comment stays short: three pictures, answers cut
+- [ ] The comment stays short: twelve pictures at most, answers cut
 
 ## 6. False alarms
 

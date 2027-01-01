@@ -51,7 +51,7 @@ A task is complete only when all of these hold, with evidence:
 - [ ] Tests added or updated, with a lookalike that must not trigger for each changed detector; `pnpm verify` passes locally
 - [ ] For the comment: `pnpm generate` run, and `examples/passing.md` and `examples/blocked.md` read against the spec
 - [ ] `DETECTION`, `CONFIGURATION`, `sdd.yaml` updated where behavior or config changed
-- [ ] The KU Cards answered in the pull request description, truthfully
+- [ ] The KU Cards answered in a comment on the pull request, truthfully, and signed
 - [ ] No placeholder or partial work presented as finished. WIP is labelled WIP, with what is missing named
 
 ### 2.6 Handoff format
@@ -163,7 +163,7 @@ Types vanish at runtime. Two kinds of checks cover what the compiler cannot:
 | `test-a11y`           | Structure of the comment                                                  |
 | `test-github`         | This version of the action reads its own pull request on the real GitHub, and the command agrees |
 | `codeql`              | Static security analysis                                                  |
-| `known-unknowns`      | The KU Cards are answered in the description and name what the diff contains |
+| `known-unknowns`      | The KU Cards are answered in a comment and name what the diff contains |
 
 **Auto-merge eligible** (if you enable it): patch and minor updates of development tools from the dependency bot with green checks, and docs-only changes. **Always human-reviewed:** everything else.
 

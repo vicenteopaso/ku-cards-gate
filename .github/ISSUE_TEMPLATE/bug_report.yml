@@ -34,7 +34,7 @@ body:
   - type: textarea
     id: answer
     attributes:
-      label: The answer in the pull request description
+      label: The comment with the answer
       description: As Markdown, if the problem is about an answer.
       render: markdown
 

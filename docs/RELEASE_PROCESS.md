@@ -54,4 +54,4 @@ Users go back to the previous tag. See [Deployment §4](./DEPLOYMENT.md). A bad 
 - [ ] Docs, `sdd.yaml` and the templates current; the version in the README and the workflow template raised
 - [ ] Specs for shipped work set to `implemented`
 - [ ] Tag created; release published from the draft
-- [ ] Tried on a real pull request, from a branch and from a fork
+- [ ] Tried on a real pull request, from a branch and from a fork, with an answer in a comment and a merge

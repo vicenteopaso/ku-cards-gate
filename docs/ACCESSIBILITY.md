@@ -7,8 +7,8 @@ WCAG 2.1 AA is the floor (CONSTITUTION-12). GitHub is responsible for the page a
 - **Headings in order.** The comment starts at level 2, below the title that GitHub gives the page, and skips no level.
 - **Pictures.** Each has a short text (`Card KU-01`). The question stands next to it as text, so the picture adds nothing that someone could miss. The full description of each picture is in `cards.json`.
 - **Links have names** that make sense out of context. No "here", no bare address.
-- **Nothing by colour or symbol alone.** "3 of 6 questions answered" is said in words.
-- **Tables for layout** have no header cells and read in order: picture, then question, then reason.
+- **Nothing by colour or symbol alone.** "3 of 6 questions answered" is said in words. An answered card looks different from an open one, and stands under another heading, with its answer next to it.
+- **Tables for layout** have no header cells and read in order: picture, question, number and who answered, then the answer or the reason.
 - **Plain language.** Short sentences, no jargon that the diff did not bring along.
 - **Works without pictures:** when they are turned off, blocked, or not loaded yet.
 

@@ -6,18 +6,20 @@ The tokens, themes and components of the template do not apply ([ADR-0004](./adr
 
 ## 1. Principles
 
-1. **The answers come first.** They are why the gate exists. What is missing comes second.
-2. **Short enough to be read.** At most three pictures, answers cut after 600 characters or eight lines, one suggestion.
-3. **One comment, always current.** Never a second one, and no edit when nothing changed.
+1. **What is open comes first,** with a text to copy, because somebody has to do something about it. The answers follow, and once nothing is open they are all there is.
+2. **Short enough to be read.** Answers cut after 600 characters or eight lines, one suggestion, at most twelve pictures.
+3. **One comment, always current.** It is the only place with questions and answers. Never a second one, no edit when nothing changed, and a comment whose answers it has taken over is folded.
 4. **Words carry the meaning.** Pictures and red crosses only repeat what the text says.
-5. **Honest about the limit.** Every comment ends with what the gate cannot know.
+5. **White is what nobody knows.** A card is shown as it is printed while it is open. Once it is answered, its white part is filled in with the ink of its suit.
+6. **Honest about the limit.** Every comment ends with what the gate cannot know.
 
 ## 2. Vocabulary
 
 | Word | Meaning | Not |
 | --- | --- | --- |
 | Card | A question | Rule, check, item |
-| Answer | What the author wrote | Response, reason, justification |
+| Answer | What somebody wrote about a card | Response, reason, justification |
+| Draft | An answer by an agent where a person has to answer, or the other way round | Invalid answer |
 | Gate | The check | Bot, linter, reviewer |
 | Open | A card that still needs an answer | Failed, violated, invalid |
 
@@ -31,7 +33,7 @@ The tokens, themes and components of the template do not apply ([ADR-0004](./adr
 
 ## 4. Markdown we use
 
-Two levels of headings, bold for questions, quotes for answers, one table for open cards with pictures, `<sub>` for details. Nothing else. Untrusted text goes through `quote()`, `code()` or `inert()`.
+Two levels of headings, bold for questions, quotes for answers, a table to put each card next to its text, `<sub>` for the number and who answered, and one block of code to copy. Nothing else. Untrusted text goes through `quote()`, `code()` or `inert()`.
 
 ## 5. Checking a change
 

@@ -15,7 +15,7 @@ How we prove behavior. Tests are the executable half of the spec: every requirem
 | Level | Tool | Scope | Folder |
 | --- | --- | --- | --- |
 | Unit | Node's test runner | One rule or module, with short patches as input | `test/unit/` |
-| End-to-end | Node's test runner | The real `src/main.mjs` in its own process, with the environment the runner gives it, against a local stand-in for GitHub | `test/e2e/` |
+| End-to-end | Node's test runner | The real entry points of the three actions, each in its own process, with the environment the runner gives it, against a local stand-in for GitHub | `test/e2e/` |
 | Properties | Node's test runner | What must hold for any text and any change, tried with thousands of random ones | `test/unit/properties.test.mjs` |
 | Accessibility | Node's test runner | Structure of the comment | `test/a11y/` |
 | Real GitHub | GitHub Actions | The action as the pull request leaves it reads that pull request through the real API, and the command must come to the same verdict with Git. A pull request that changes `.github/ku-cards.json` is read but not compared, because the action still uses the old settings | job `test-github`, `scripts/compare-readers.mjs` |
@@ -23,7 +23,7 @@ How we prove behavior. Tests are the executable half of the spec: every requirem
 
 Not applicable here: component tests, browser tests and visual tests ([ADR-0004](./adr/0004-fit-the-template-to-a-github-action.md)).
 
-**What no test here can show:** how GitHub renders the comment, whether it turns some text into a mention after all, how the action writes that comment on the real GitHub, and whether the setups for other pipelines work inside those tools. The first three can be seen on any pull request of this repository. The last one needs somebody who uses the tool.
+**What no test here can show:** how GitHub renders the comment, whether it turns some text into a mention after all, how the action writes that comment on the real GitHub, whether an answer there starts the check again, and whether the setups for other pipelines work inside those tools. The first four can be seen on any pull request of this repository. The last one needs somebody who uses the tool.
 
 ## 3. What to test
 

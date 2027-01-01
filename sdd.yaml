@@ -98,10 +98,10 @@ standards:
         must-not-import: [app, infra]
         rules: "Builds the comment from data. No I/O, no environment. Untrusted text goes through src/domain/text.mjs."
       app:
-        paths: ["src/app", "src/main.mjs", "src/cli.mjs", "src/save.mjs"]
+        paths: ["src/app", "src/main.mjs", "src/answer.mjs", "src/save.mjs", "src/cli.mjs"]
         may-import: [ui, domain, infra]
         must-not-import: []
-        rules: "Runs the gate once, or the saving after a merge, in order. Holds no detection rules and does no I/O of its own."
+        rules: "Runs the gate once, follows an answer, or keeps the answers after a merge, in order. Holds no detection rules and does no I/O of its own."
       domain:
         paths: ["src/domain"]
         may-import: []
@@ -111,13 +111,14 @@ standards:
         paths: ["src/infra"]
         may-import: [domain]
         must-not-import: [ui, app]
-        rules: "GitHub API, runner, Git, terminal and vendored cards. src/infra/runner.mjs and src/infra/terminal.mjs are the only modules that read the environment, and only the first sees a token. src/infra/store.mjs is the only module that writes files to a repository."
+        rules: "GitHub API, runner, Git, terminal and vendored cards. src/infra/runner.mjs and src/infra/terminal.mjs are the only modules that read the environment, and only the first sees a token. src/infra/store.mjs is the only module that writes to a repository, and src/infra/runs.mjs the only one that starts a run again."
     prohibited:
       - module state that changes between calls
       - cross-layer imports that violate the layer contract
       - showing text from a pull request without src/domain/text.mjs
       - starting a process from src/, except git in src/infra/git.mjs, which the action never loads (ADR-0013)
-      - writing files to a repository from the check or the command; only src/save.mjs does, after a merge (ADR-0014)
+      - writing to a repository from the check or the command; only src/save.mjs does, one Git note after a merge (ADR-0018)
+      - starting a run from anywhere but src/answer.mjs, or any run but the one of the check (ADR-0016)
 
 accessibility:
   targets: [wcag-2.1-aa] # for the parts of the comment we control: structure, link names, alt text
@@ -130,7 +131,7 @@ performance:
   budgets:
     runtime-dependencies: 0
     comment-characters: 60000 # GitHub refuses more than 65536
-    pictures-in-a-comment: 3
+    pictures-in-a-comment: 12
     hostile-input-milliseconds: 4000 # longest a unit test lets the detectors take on hostile lines
 
 security:
@@ -141,13 +142,15 @@ security:
   rules:
     - "Never use pull_request_target with a checkout of the pull request."
     - "Never put text from a pull request into a shell, a log line or a comment without the functions in src/domain/text.mjs."
-    - "contents: write only in the workflow that saves the answers after a merge, never in the check (ADR-0014)."
+    - "contents: write only in the workflow that keeps the answers after a merge, never in the check (ADR-0018)."
+    - "actions: write only in the workflow for answers, which comes from the default branch and has no checkout of a pull request (ADR-0016)."
+    - "Only the author of a pull request, bots and accounts that may write to the repository can answer (SPEC-0012)."
     - "Validate every external input at the boundary: the event, the settings and the API responses."
   external-services:
     - name: GitHub API of the repository the action runs in
-      receives: "The comment, which quotes the answers from the pull request description. With a ledger, also a file with these answers after the merge."
+      receives: "The comment, which quotes the answers from other comments. With a ledger, also a Git note with these answers after the merge."
     - name: raw.githubusercontent.com
-      receives: "Nothing from the action. GitHub loads the pictures of the cards when it shows the comment. The setting images=false turns them off."
+      receives: "Nothing from the action. GitHub loads the pictures of the cards, from ku-cards and from this repository, when it shows the comment. The setting images=false turns them off."
 
 # ---------------------------------------------------------------------------
 # Developer experience and CI
@@ -190,7 +193,7 @@ devex:
     ai-guardrails:
       test-coverage-check: "Code changes under code-paths require test changes (scripts/check-pr-tests.mjs)."
       pr-template-check: "PR title and body must match the PR template; architecture-change PRs must link an ADR (scripts/check-pr-body.mjs)."
-      known-unknowns: "The answers in the PR description must name what the diff contains (.github/workflows/ku-cards.yml)."
+      known-unknowns: "The answers in a comment on the PR must name what the diff contains (.github/workflows/ku-cards.yml)."
   pr:
     template: .github/PULL_REQUEST_TEMPLATE.md
     title-format: "type: summary  (feat|fix|chore|docs|refactor|test|perf|ci)"
@@ -263,7 +266,7 @@ ai-governance:
     - "Read the Constitution, sdd.yaml, and the relevant feature spec before changing code."
     - "Prefer existing patterns and files over new abstractions."
     - "Justify every new development dependency in the PR description."
-    - "Answer the KU Cards in the PR description (.github/ku-cards.md)."
+    - "Answer the KU Cards in a comment on the PR, and sign (.github/ku-cards.md)."
     - "Keep docs/DETECTION.md true when a detector changes."
     - "Keep diffs scoped to the request; propose unrelated improvements separately."
     - "When modifying sdd.yaml, ARCHITECTURE.md, or ERROR_HANDLING.md, keep all three consistent."
