@@ -6,17 +6,9 @@
   feat, fix, chore, docs, refactor, test, perf, ci.
   Section headings below are checked by CI (pr-template-check); keep them.
   Open with: gh pr create --template .github/PULL_REQUEST_TEMPLATE.md
+  The answers to the KU Cards do not go in here. Once the pull request is open, write them
+  into a comment: .github/ku-cards.md says how.
 -->
-
-## Known unknowns
-
-<!-- known-unknowns:start -->
-
-<!-- How to answer: .github/ku-cards.md. The check draws two more questions when the pull request is open. After the merge the answers stay in known-unknowns/. -->
-
-### KU-14 What did you assume and never check?
-
-<!-- known-unknowns:end -->
 
 ## Related Issue and Spec
 

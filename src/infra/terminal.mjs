@@ -16,7 +16,8 @@ const HELP = `Asks a change what it does not know, and checks the answers agains
   --base <branch>            branch that the change goes into
   --description-file <path>  its description, which holds the answers. Without this option
                              the change brings them along as a file in known-unknowns/
-  --mode <mode>              "block" fails when a question is open (default), "advise" never does
+  --mode <mode>              "block" fails when a question is open, "advise" never does. Without
+                             it, "mode" in the settings decides, and "block" is its default
   --config <path>            settings file, read from the base branch (default: .ku-cards.json)
   --report <folder>          also write ku-cards.xml (JUnit) and ku-cards.md there
 

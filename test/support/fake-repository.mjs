@@ -1,39 +1,43 @@
-// A repository on a stand-in for GitHub that takes files, branches and pull requests. It
-// answers with the words that GitHub used in our trials, or that others have reported.
+// A repository on a stand-in for GitHub after a merge: branches, pull requests with their
+// comments, and Git notes made of trees, commits and a ref. It answers with the words that
+// GitHub used in our trials.
 
 import { createServer } from "node:http";
 
+import { comment } from "./fake-github.mjs";
+
 const REPO = "/repos/acme/shop";
-const BRANCH = /associatedPullRequests/;
+const NOTES = "refs/notes/ku-cards";
 
 /**
  * @param options.files { path: text } on the default branch at the start
- * @param options.isProtected the default branch refuses direct commits
- * @param options.mayOpen the setting that lets workflows open pull requests
+ * @param options.access { login: permission } for accounts that may do more than read
  * @param options.before (request, repository) => { status, value } to answer in its place, or undefined
  */
-export const fakeRepository = ({ files = {}, isProtected = false, mayOpen = true, before = () => undefined } = {}) => {
+export const fakeRepository = ({ files = {}, access = {}, before = () => undefined } = {}) => {
   let count = 0;
   const nextSha = () => (count += 1).toString(16).padStart(40, "0");
+  const trees = new Map();
   const commits = new Map();
-  const branches = new Map();
+  const refs = new Map();
   const pulls = new Map();
+  const comments = new Map();
   const requests = [];
-  const messages = [];
 
-  const commit = (branch, more, { message = "", number } = {}) => {
-    const sha = nextSha();
-    commits.set(sha, { files: { ...commits.get(branches.get(branch))?.files, ...more }, number });
-    branches.set(branch, sha);
-    messages.push(message);
+  const commit = (ref, more, { number } = {}) => {
+    const [tree, sha] = [nextSha(), nextSha()];
+    const parent = refs.get(ref);
+    trees.set(tree, { ...trees.get(commits.get(parent)?.tree), ...more });
+    commits.set(sha, { tree, parents: parent ? [parent] : [], number });
+    refs.set(ref, sha);
     return sha;
   };
-  commit("main", files);
+  commit("refs/heads/main", files);
 
-  const at = (ref) => commits.get(branches.get(ref) ?? ref)?.files ?? {};
-  const openFrom = (head) => [...pulls.values()].find((p) => p.head === head && !p.merged && !p.closed);
-  const asGraph = ({ number, title, body, merged, base, head }) => ({
-    ...{ number, title, body, merged, baseRefName: base, headRefName: head },
+  const at = (ref) => trees.get(commits.get(refs.get(`refs/heads/${ref}`) ?? refs.get(ref) ?? ref)?.tree) ?? {};
+  const asGraph = ({ number, title, body, author, merged, commit: oid, base }) => ({
+    ...{ number, title, body, merged, baseRefName: base, mergeCommit: merged ? { oid } : null },
+    author: author && { __typename: author.endsWith("[bot]") ? "Bot" : "User", login: author.replace("[bot]", "") },
     url: `https://github.com/acme/shop/pull/${number}`,
   });
   const push = (shas) => ({
@@ -45,95 +49,87 @@ export const fakeRepository = ({ files = {}, isProtected = false, mayOpen = true
 
   const repository = {
     requests,
-    messages,
-    branches,
     pulls,
     commit,
-    /** The files on a branch. */
-    files: at,
-    /** Merge a pull request, and return the event of the push. */
-    merge(number, { title = "Export orders", body = "", files: more, base = "main", head = "feature" } = {}) {
-      const pull = pulls.get(number) ?? { number, title, body, base, head };
-      const brought = more ?? (pulls.has(number) ? at(pull.head) : { [`src/${number}.mjs`]: "" });
-      pulls.set(number, { ...pull, merged: true });
-      return push([commit(pull.base, brought, { number })]);
+    /** The notes, by commit. */
+    notes: () => at(NOTES),
+    /** How often the notes have changed. */
+    history() {
+      let n = 0;
+      for (let sha = refs.get(NOTES); sha; sha = commits.get(sha).parents[0]) n += 1;
+      return n;
     },
-    openFrom,
+    /** Merge a pull request with these comments, and return the event of the push. */
+    merge(number, { said = [], ...more } = {}) {
+      const base = more.base ?? "main";
+      const sha = commit(`refs/heads/${base}`, { [`src/${number}.mjs`]: "" }, { number });
+      const pull = { number, title: "Export orders", body: "", author: "ana", base, merged: true, commit: sha };
+      pulls.set(number, { ...pull, ...more });
+      const list = typeof said === "string" ? [comment(number * 100, said)] : said;
+      comments.set(number, list);
+      return push([sha]);
+    },
     answer(method, path, query, body) {
       const request = { method, path, body };
       requests.push(request);
       const forced = before(request, repository);
       if (forced) return forced;
+      const ok = (value, status = 200) => ({ status, value });
       const no = (status, message) => ({ status, value: { message } });
       if (path === "/graphql") {
         const { query: question, variables } = body;
-        const found = (repository) => ({ status: 200, value: { data: { repository } } });
-        if (BRANCH.test(question)) {
+        const found = (repository) => ok({ data: { repository } });
+        if (/associatedPullRequests/.test(question)) {
           const answers = [...question.matchAll(/(c\d+): object\(oid: "(\w+)"\)/g)].map(([, key, sha]) => {
             const number = commits.get(sha)?.number;
-            const nodes = number ? [asGraph(pulls.get(number))] : [];
-            return [key, { associatedPullRequests: { nodes } }];
+            return [key, { associatedPullRequests: { nodes: number ? [asGraph(pulls.get(number))] : [] } }];
           });
           return found(Object.fromEntries(answers));
         }
-        if (/pullRequest\(/.test(question)) {
-          const pull = pulls.get(variables.number);
-          if (pull) return found({ pullRequest: asGraph(pull) });
-          return {
-            status: 200,
-            value: { data: { repository: { pullRequest: null } }, errors: [{ type: "NOT_FOUND" }] },
-          };
-        }
-        if (/updateRefs/.test(question)) {
-          const name = variables.ref.replace("refs/heads/", "");
-          if (branches.get(name) !== variables.at) return { status: 200, value: { errors: [{ message: "stale" }] } };
-          branches.delete(name);
-          return { status: 200, value: { data: { updateRefs: { clientMutationId: null } } } };
-        }
-        if (/\{ id \}/.test(question)) return found({ id: "R_1" });
-        const [ref, folder] = variables.at.split(":");
-        const entries = Object.entries(at(ref)).filter(([p]) => p.startsWith(`${folder}/`));
-        const tree = { entries: entries.map(([p, text]) => ({ name: p.slice(folder.length + 1), object: { text } })) };
-        return found({ object: entries.length ? tree : null });
+        const pull = pulls.get(variables.number);
+        if (pull) return found({ pullRequest: asGraph(pull) });
+        return ok({ data: { repository: { pullRequest: null } }, errors: [{ type: "NOT_FOUND" }] });
       }
-      const ref = path.startsWith(`${REPO}/git/ref/heads/`) && path.slice(`${REPO}/git/ref/heads/`.length);
-      if (ref) {
-        const sha = branches.get(ref);
-        return sha ? { status: 200, value: { object: { sha } } } : no(404, "Not Found");
+      const ref = new RegExp(`^${REPO}/git/refs?/((?:heads|notes)/.+)$`).exec(path)?.[1];
+      if (ref && method === "GET") {
+        const sha = refs.get(`refs/${ref}`);
+        return sha ? ok({ object: { sha } }) : no(404, "Not Found");
+      }
+      if (ref && method === "PATCH") {
+        // not forced, so the new commit has to come after the one that is there
+        if (!commits.get(body.sha).parents.includes(refs.get(`refs/${ref}`)))
+          return no(422, "Update is not a fast forward");
+        refs.set(`refs/${ref}`, body.sha);
+        return ok({});
       }
       if (path === `${REPO}/git/refs`) {
-        const name = body.ref.replace("refs/heads/", "");
-        if (branches.has(name)) return no(422, "Reference already exists");
-        branches.set(name, body.sha);
-        return { status: 201, value: {} };
+        if (refs.has(body.ref)) return no(422, "Reference already exists");
+        refs.set(body.ref, body.sha);
+        return ok({}, 201);
+      }
+      if (path === `${REPO}/git/trees`) {
+        const sha = nextSha();
+        const added = Object.fromEntries(body.tree.map((e) => [e.path, e.content]));
+        trees.set(sha, { ...trees.get(body.base_tree), ...added });
+        return ok({ sha }, 201);
+      }
+      if (path === `${REPO}/git/commits`) {
+        const sha = nextSha();
+        commits.set(sha, body);
+        return ok({ sha }, 201);
+      }
+      if (path.startsWith(`${REPO}/git/commits/`)) {
+        const sha = path.split("/").at(-1);
+        return ok({ sha, tree: { sha: commits.get(sha).tree } });
       }
       if (path.startsWith(`${REPO}/contents/`)) {
-        const file = decodeURIComponent(path.slice(`${REPO}/contents/`.length));
-        if (method === "GET") {
-          const text = at(query.get("ref"))[file];
-          return text === undefined ? no(404, "Not Found") : { status: 200, value: text };
-        }
-        if (!branches.has(body.branch)) return no(404, `Branch ${body.branch} not found`);
-        if (isProtected && body.branch === "main")
-          return no(409, "Repository rule violations found\n\nChanges must be made through a pull request.");
-        if (file in at(body.branch)) return no(422, 'Invalid request.\n\n"sha" wasn\'t supplied.');
-        const text = Buffer.from(body.content, "base64").toString("utf8");
-        commit(body.branch, { [file]: text }, { message: body.message });
-        return { status: 201, value: {} };
+        const text = at(query.get("ref"))[decodeURIComponent(path.slice(`${REPO}/contents/`.length))];
+        return text === undefined ? no(404, "Not Found") : ok(text);
       }
-      if (path === `${REPO}/pulls` && method === "GET") {
-        const pull = openFrom(query.get("head").replace("acme:", ""));
-        return { status: 200, value: pull ? [{ number: pull.number }] : [] };
-      }
-      if (path === `${REPO}/pulls`) {
-        if (!mayOpen) return no(403, "GitHub Actions is not permitted to create or approve pull requests.");
-        if (openFrom(body.head)) return no(422, "Validation Failed");
-        const news = Object.keys(at(body.head)).filter((p) => !(p in at(body.base)));
-        if (!news.length) return no(422, "Validation Failed");
-        const number = 1000 + pulls.size;
-        pulls.set(number, { ...body, number, merged: false });
-        return { status: 201, value: { number } };
-      }
+      const issue = new RegExp(`^${REPO}/issues/(\\d+)/comments$`).exec(path)?.[1];
+      if (issue) return ok(comments.get(Number(issue)) ?? []);
+      const login = /\/collaborators\/([^/]+)\/permission$/.exec(path)?.[1];
+      if (login) return ok({ permission: access[login] ?? "read" });
       return no(404, `no route for ${method} ${path}`);
     },
     /** For a client in the same process. */

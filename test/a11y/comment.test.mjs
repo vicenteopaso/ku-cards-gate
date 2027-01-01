@@ -33,8 +33,8 @@ test("REQ-0004-08: without pictures the comment says the same", () => {
     for (const [, id] of text.matchAll(/alt="Card ([A-Z]+-\d+)"/g)) {
       assert.match(
         words,
-        new RegExp(`\\*\\*${id}: [^*]+\\?\\*\\*\\n\\n\\S`),
-        `${name}: ${id} has a question and a reason in words`,
+        new RegExp(`\\*\\*[^*]+\\?\\*\\*<br><sub>${id}\\b[^\\n]*</sub>\\n\\n\\S`),
+        `${name}: ${id} has a question, its number and an answer or a reason in words`,
       );
     }
   }
@@ -44,5 +44,9 @@ test("REQ-0004-08: the result is said in words, not by a colour or a symbol", ()
   const [passing, blocked] = comments.map((c) => c.text);
   assert.match(passing, /All \d+ questions are answered\./);
   assert.match(blocked, /\d+ of \d+ questions answered\. Still open: /);
+  // an answered card looks different, and stands under another heading
+  const [open, answered] = blocked.split("### The answers");
+  assert.doesNotMatch(open, /\/answered\//);
+  assert.match(answered, /\/answered\/KU-14\.png/);
   for (const { name, text } of comments) assert.doesNotMatch(text, /\p{Extended_Pictographic}/u, name);
 });

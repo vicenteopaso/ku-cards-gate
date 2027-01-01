@@ -105,7 +105,7 @@ test("REQ-0011-07: a follow-up is no part of the answer that is judged or compar
   assert.deepEqual(empty.followUps, []);
 
   const old = "The old printer driver on the second floor has not been tried";
-  const kept = keptAnswers([{ path: "k/7-x.md", text: `### KU-14\n${old}\nFollow-up: #7\n` }], "k", deck.cards);
+  const kept = keptAnswers([{ path: "k/7-x.md", text: `### KU-14\n${old}\nFollow-up: #7\n` }], deck.cards);
   const copied = of(`### KU-14\n${old}\nFollow-up: none, we have thrown it away.\n`, { kept });
   assert.equal(copied.open[0].status, "repeated");
   assert.deepEqual(copied.followUps, []); // it has to be written again anyway
@@ -140,7 +140,8 @@ test("REQ-0011-04, REQ-0011-06: the comment starts with what calls for action", 
     /1\. Change it in this pull request[^\n]*\n2\. Open an issue[^\n]*\n3\. Say below the answer why it can stay/,
   );
   assert.match(before, /The check does not wait for this/);
-  assert.match(after, /The settings change[\s\S]*The clock/);
+  assert.match(before, /\*\*Note:\*\* The settings change/);
+  assert.match(after, /The clock/);
 
   const waits = result.followUps.filter((r) => !r.extra);
   const awaited = renderComment({ deck, config, result, mode: "block", waits });

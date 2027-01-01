@@ -4,6 +4,39 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.4.0]
+
+Questions and answers are in one place now, the comment with the cards. You decide who has to answer. An answer starts nothing but the gate, and keeping it takes no second pull request.
+
+**Before you upgrade on GitHub:**
+
+1. **Add [`ku-cards-answers.yml`](./templates/.github/workflows/ku-cards-answers.yml)** next to `ku-cards.yml`. Without it an answer counts only when somebody runs the check again.
+2. **Move the mode into the settings,** as `"mode": "advise"` in `.github/ku-cards.json`. The input of the action still works, but the new workflow does not see it.
+3. **If you keep a ledger,** replace [`ku-cards-save.yml`](./templates/.github/workflows/ku-cards-save.yml). Files that are in the folder stay. You can turn off "Allow GitHub Actions to create and approve pull requests" if nothing else needs it.
+4. **Take the section "Known unknowns" out of your pull request template,** and copy [`ku-cards.md`](./templates/.github/ku-cards.md) again.
+
+**This turns open pull requests red:** answers in their description no longer count. Post them as a comment. The gate says so where it finds some. On GitLab and in other pipelines, answers stay where they are.
+
+### Added
+
+- Answers in comments. The author, bots, and accounts that may write to the repository can answer. The gate moves an answer onto its card and folds the comment that it came from.
+- `"answeredBy"`: a person has to answer, an agent has to, or either may. For all cards, or for single ones. The comment says who gave each answer. An answer from the wrong one is kept as a draft.
+- An action that follows an answer, `vicenteopaso/ku-cards-gate/answer`. It updates the comment, and runs the check again only when its verdict has changed. No other workflow runs, and no commit is needed.
+- `"mode"` in the settings.
+
+### Changed
+
+- The comment shows every card that is asked as a picture, up to twelve. Once a card is answered, its white part is filled in. What is open comes first, with a text to copy.
+- The ledger on GitHub is made of [Git notes](https://git-scm.com/docs/git-notes) on the merged commits, in `refs/notes/ku-cards`. It adds no commit to a branch, opens no pull request and starts no CI. Its workflow needs `pull-requests: read` instead of `write`. GitHub does not show notes on its pages: `git log --notes=ku-cards` does.
+- A check that runs again reads the pull request as it is now, and not as it was when it first ran.
+- The install prompt sets up all of this, and asks who has to answer.
+
+### Removed
+
+- Answers in the description, on GitHub.
+- The pull request template for GitHub. For GitLab there is [one for merge requests](./templates/pipelines/merge-request-template.md).
+- The pull request that brought the answers of others, and its branch `ku-cards/entries`.
+
 ## [0.3.0]
 
 **Before you upgrade:**

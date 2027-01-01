@@ -1,7 +1,8 @@
 // Puts the diff and the answers side by side. No network, no clock, no randomness:
 // the same pull request always gets the same result.
 
-import { kindOfAnswer, parseAnswers, saysUnfit, squash } from "./answers.mjs";
+import { kindOfAnswer, readText, saysUnfit, squash } from "./answers.mjs";
+import { suits, wantedFor } from "./byline.mjs";
 import { assumed, unasked } from "./detect/contradiction.mjs";
 import { detect } from "./detect/index.mjs";
 import { mentions } from "./detect/shared.mjs";
@@ -20,6 +21,7 @@ import { slugOf, suggest } from "./suggest.mjs";
 /** @typedef {import("../../types/index.d.ts").Finding} Finding */
 /** @typedef {import("../../types/index.d.ts").Judgement} Judgement */
 /** @typedef {import("../../types/index.d.ts").Row} Row */
+/** @typedef {import("../../types/index.d.ts").Said} Said */
 
 /** With many findings an answer has to name this many. More would be a list nobody reads. */
 export const MUST_NAME = 5;
@@ -93,15 +95,17 @@ const shuffled = ({ deck, config, answers, files, number, kept, findingsOf }) =>
 };
 
 /**
- * The answers of a pull request. Its description counts first, and a file that it adds to the
- * ledger only for what the description leaves empty.
+ * The answers of a pull request, each from the first place that has one: a comment, the
+ * description, a file that it adds to the ledger.
  *
- * @param {string} body @param {string} filed @param {Card[]} cards
+ * @param {Map<string, Said>} replies @param {string[]} texts @param {Card[]} cards
+ * @returns {Map<string, Said>}
  */
-const readAnswers = (body, filed, cards) => {
-  const answers = parseAnswers(filed, cards);
-  for (const [id, answer] of parseAnswers(body, cards)) if (answer || !answers.has(id)) answers.set(id, answer);
-  return answers;
+const gatherAnswers = (replies, texts, cards) => {
+  const said = new Map(replies);
+  for (const text of texts)
+    for (const [id, one] of readText(text, cards).answers) if (!said.get(id)?.text) said.set(id, one);
+  return said;
 };
 
 /** Is this pull request meant for a release, by its base branch or by a label? @param {Config} config @param {string} branch @param {string[]} labels */
@@ -110,16 +114,18 @@ const isRelease = ({ release }, branch, labels) =>
   release.labels.some((l) => labels.some((has) => has.toLowerCase() === l.toLowerCase()));
 
 /**
- * @param {{ deck: Deck, config: Config, files: ChangedFile[], body: string, filed?: string, number: number, baseBranch?: string, labels?: string[], context?: DetectContext, kept?: Map<string, string> }} input
- *   body is the description; filed is what the pull request adds to the ledger; context is
- *   what the detectors know besides the diff; kept are the answers in the ledger
+ * @param {{ deck: Deck, config: Config, files: ChangedFile[], replies?: Map<string, Said>, body?: string, filed?: string, number: number, baseBranch?: string, labels?: string[], context?: DetectContext, kept?: Map<string, string> }} input
+ *   replies are the answers in comments; body is the description, where the answers are outside
+ *   GitHub; filed is what the pull request adds to the ledger; context is what the detectors
+ *   know besides the diff; kept are the answers in the ledger
  * @returns {Judgement}
  */
 export const judge = ({
   deck,
   config,
   files,
-  body,
+  replies = new Map(),
+  body = "",
   filed = "",
   number,
   baseBranch = "",
@@ -128,13 +134,25 @@ export const judge = ({
   kept = new Map(),
 }) => {
   const cards = [...deck.cards, ...config.custom];
-  const written = readAnswers(body, filed, cards);
+  const written = gatherAnswers(replies, [body, filed], cards);
+  /** An answer from whoever has to give it. @param {string} id @param {Said} said */
+  const isFromTheRightOne = (id, { text, by }) => !text || suits(by, wantedFor(config, id));
   // what is judged is the answer alone, and what is shown is all of it
-  const answers = new Map([...written].map(([id, answer]) => [id, splitFollowUp(answer).text]));
+  const answers = new Map(
+    [...written]
+      .filter(([id, said]) => isFromTheRightOne(id, said))
+      .map(([id, { text }]) => [id, splitFollowUp(text).text]),
+  );
   /** @param {Card} card */
   const callsOf = (card) => {
-    const calls = callsForAction(written.get(card.id) ?? "", number);
+    const calls = callsForAction(written.get(card.id)?.text ?? "", number);
     return calls.length ? { calls } : {};
+  };
+  /** The answer as it was given, and who has to give it. @param {Card} card */
+  const originOf = (card) => {
+    const said = written.get(card.id);
+    const wanted = wantedFor(config, card.id);
+    return { answer: said?.text, ...(said?.text && { said }), ...(wanted !== "either" && { wanted }) };
   };
   const found = detect(files, context);
   const release = isRelease(config, baseBranch, labels);
@@ -164,20 +182,23 @@ export const judge = ({
         kindOfAnswer(answer, card) === "text" &&
         judgeOne(card, answer, [], files, kept).status === "answered"
       )
-        rows.push({ card, answer: written.get(card.id), findings, status: "answered", extra: true, ...callsOf(card) });
+        rows.push({ card, ...originOf(card), findings, status: "answered", extra: true, ...callsOf(card) });
       continue;
     }
     const dealt = asked.get(card);
     // a card dealt instead of another cannot be put aside as well
     const unfit = dealt && dealt.how !== "instead" && isUnfit(answer ?? "", findings);
-    const judged = unfit
-      ? { status: /** @type {const} */ ("answered"), nothing: true, unfit }
-      : judgeOne(card, answer, findings, files, kept);
+    const isFromTheWrongOne = answer === undefined && written.has(card.id);
+    const judged = isFromTheWrongOne
+      ? { status: /** @type {const} */ ("writer") }
+      : unfit
+        ? { status: /** @type {const} */ ("answered"), nothing: true, unfit }
+        : judgeOne(card, answer, findings, files, kept);
     // an answer that has to be written again is not looked at
     const counts = judged.status === "answered" || judged.status === "unnamed";
     rows.push({
       card,
-      answer: written.get(card.id),
+      ...originOf(card),
       findings,
       ...(dealt && { dealt }),
       ...judged,

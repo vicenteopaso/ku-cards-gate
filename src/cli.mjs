@@ -35,9 +35,9 @@ const check = async ({ change, description, report }) => {
     configPath,
     workflowPath: "",
     say: { notice: say, warning: say, error: say },
-    restarts: false,
+    place: description === null ? "file" : "description",
   });
-  print(renderLog(outcome, { mode, said }));
+  print(renderLog(outcome, { said }));
   if (report) {
     const summary = outcome.summary || `${said.join("\n")}\n`;
     writeReports(report, { "ku-cards.xml": renderJUnit(outcome, { said }), "ku-cards.md": summary });

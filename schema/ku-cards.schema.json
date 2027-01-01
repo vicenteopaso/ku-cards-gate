@@ -7,12 +7,35 @@
     "$schema": {
       "type": "string"
     },
+    "mode": {
+      "description": "Whether an open question fails the check. \"block\" is what happens when you leave it out. The input \"mode\" of the action goes first when it is set.",
+      "enum": ["block", "advise"]
+    },
     "cards": {
       "description": "Turn cards off, or require one that is otherwise only asked sometimes.",
       "type": "object",
       "additionalProperties": {
         "enum": ["on", "off", "required"]
       }
+    },
+    "answeredBy": {
+      "description": "Who has to answer: \"human\", \"ai\" or \"either\". One word counts for every card. With an object, \"default\" is for all cards that it does not name.",
+      "oneOf": [
+        {
+          "$ref": "#/$defs/writer"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "default": {
+              "$ref": "#/$defs/writer"
+            }
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/writer"
+          }
+        }
+      ]
     },
     "custom": {
       "description": "Cards of your own. With paths, a card is asked when a changed file matches. Without, it is asked every time.",
@@ -60,7 +83,7 @@
       "$ref": "#/$defs/filter"
     },
     "images": {
-      "description": "Show pictures of the open cards in the comment.",
+      "description": "Show the cards as pictures in the comment.",
       "type": "boolean"
     },
     "shuffle": {
@@ -82,7 +105,7 @@
       ]
     },
     "ledger": {
-      "description": "Keep the answers in the repository. A second workflow saves those of each merged pull request as a new file in this folder, and older files cannot be changed. true means known-unknowns.",
+      "description": "Keep the answers in the repository. A second workflow adds those of each merged pull request to its commit, as a Git note. Files in this folder are from before, and cannot be changed. true means known-unknowns.",
       "type": ["boolean", "string"],
       "minLength": 1
     },
@@ -118,6 +141,9 @@
     }
   },
   "$defs": {
+    "writer": {
+      "enum": ["human", "ai", "either"]
+    },
     "texts": {
       "type": "array",
       "items": {

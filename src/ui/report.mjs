@@ -17,7 +17,6 @@ import {
 
 /** @typedef {import("../../types/index.d.ts").Card} Card */
 /** @typedef {import("../../types/index.d.ts").Judged} Judged */
-/** @typedef {import("../../types/index.d.ts").Mode} Mode */
 /** @typedef {import("../../types/index.d.ts").Outcome} Outcome */
 
 const NAME = "KU Cards";
@@ -31,12 +30,12 @@ const unformatted = (text) => text.replace(/\*\*|`/g, "");
 const asked = (card) => `${card.id} ${oneLine(card.question, 300)}`;
 
 /** @param {Judged} judged */
-const how = ({ result, ledger, place }) => unformatted(howToAnswer(result.open[0]?.card.id ?? "", place, ledger));
+const how = ({ result, ledger, place }) => unformatted(howToAnswer(result.open, place, ledger));
 
-/** @param {Outcome} outcome @param {{ mode: Mode, said: string[] }} about said: the messages of the run */
-export const renderLog = ({ judged }, { mode, said }) => {
+/** @param {Outcome} outcome @param {{ said: string[] }} about said: the messages of the run */
+export const renderLog = ({ judged }, { said }) => {
   if (!judged) return `${logText(said.map((s) => `${NAME}: ${s}`).join("\n"))}\n`;
-  const { result, ledger, notes, place, waits } = judged;
+  const { result, ledger, notes, place, waits, mode } = judged;
   const parts = [`${NAME}: ${unformatted(headline(result))}`];
   if (result.followUps.length) {
     const isAwaited = waits.length > 0 && mode === "block";

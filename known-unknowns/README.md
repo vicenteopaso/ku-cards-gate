@@ -1,9 +1,16 @@
 # What we did not know
 
-Each file here belongs to one change. It holds the answers that its author gave to [KU Cards](https://github.com/vicenteopaso/ku-cards), a few questions about what they did not know, assumed or did not check. They are saved when the change is merged, and they stay.
+Each file here belongs to one change. It holds the answers that its author gave to [KU Cards](https://github.com/vicenteopaso/ku-cards), a few questions about what they did not know, assumed or did not check. They were merged with the change, and they stay.
 
-- **Looking into a problem?** Find the change with `git blame` and the number of its pull request, then read the file with that number here. The cause may be written down already.
-- **Adding a change?** Answer in the description of the pull request, and the file comes by itself after the merge. Only where the check cannot read the description, add one file with your answers. Write what you did not check, not that everything is fine. Leave out keys, passwords and personal data.
+**On GitHub, newer answers are not in this folder.** They are attached to the commit that they are about, as [Git notes](https://git-scm.com/docs/git-notes). This brings them to your copy and shows them in the log:
+
+```bash
+git fetch origin refs/notes/ku-cards:refs/notes/ku-cards
+git log --notes=ku-cards
+```
+
+- **Looking into a problem?** Find the commit with `git blame`, then read its note, or the file here with the number of its pull request. The cause may be written down already.
+- **Adding a change?** On GitHub, answer in a comment on the pull request, and add nothing here. Only where the check cannot read your answers there, add one file with them. Write what you did not check, not that everything is fine. Leave out keys, passwords and personal data.
 - **Same answer as last time?** Write it anew, for this change. A check refuses a sentence of more than eight words that is already here.
 - **Found a mistake in an old entry?** Leave it as it is and say so in a new one. A check refuses changes to older entries.
 
@@ -21,4 +28,4 @@ I assumed the export is always UTF-8. Every sample file was, but I found nothing
 Added `date-fns` for time zone maths. One maintainer team, last release two months ago. I did not check its licence.
 ```
 
-To read every answer to one card, run this in this folder: `git grep -A 6 -E "^#+ KU-14" -- .`
+To read every answer to one card, run this in this folder: `git grep -A 6 -E "^#+ KU-14" -- .` For the notes, put their name in place of the folder: `git grep -A 6 -E "^#+ KU-14" refs/notes/ku-cards`

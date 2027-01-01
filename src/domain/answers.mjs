@@ -1,11 +1,14 @@
-// Finds the answers in a pull request description. People and agents write them in
+// Finds the answers in a comment, a description or a file. People and agents write them in
 // many ways, so the reader is forgiving about form: a heading, a bullet, bold text
 // or "KU-14:" at the start of a line all work.
 
+import { bylineOf, withoutByline } from "./byline.mjs";
 import { visible } from "./text.mjs";
 
 /** @typedef {import("../../types/index.d.ts").AnswerKind} AnswerKind */
 /** @typedef {import("../../types/index.d.ts").Card} Card */
+/** @typedef {import("../../types/index.d.ts").Writer} Writer */
+/** @typedef {{ isLoose?: boolean, isQuoted?: boolean }} Forms what may start an answer besides a heading: other forms, and a quoted line */
 
 /** @param {string} s */
 const escape = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -70,7 +73,7 @@ const withoutLayout = (text) =>
 
 /** A line that tools and people add below their text: a rule, a signature, or the issue that the change closes. */
 const FOOTER =
-  /^(?:(?:[-*_]\s*){3,}|\u{1F916}.*|(?:co-authored-by|signed-off-by):.*|(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?):?\s+(?:[\w.-]+\/[\w.-]+)?#\d+\.?)?$/iu;
+  /^(?:(?:[-*_]\s*){3,}|\u{1F916}.*|(?:co-authored-by|signed-off-by|answered-by):.*|(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?):?\s+(?:[\w.-]+\/[\w.-]+)?#\d+\.?)?$/iu;
 
 /** Drop the footer, which would make an empty answer look like one. @param {string} text */
 const withoutFooter = (text) => {
@@ -120,38 +123,48 @@ const startsOf = (cards) =>
 /**
  * Does this line start an answer? A bare number needs a separator after it.
  *
- * @param {{ card: Card, marked: RegExp }[]} starts @param {string} line
+ * @param {{ card: Card, marked: RegExp }[]} starts @param {string} line @param {Forms} [forms]
  */
-const findStart = (starts, line) => {
+const findStart = (starts, line, { isLoose = true, isQuoted = true } = {}) => {
+  if (!isQuoted && /^\s{0,3}>/.test(line)) return null;
   for (const { card, marked } of starts) {
     const m = marked.exec(line);
-    if (m && (m[1] || m[3] || /^\s*([:.)–—]|-\s|$)/.test(m[4] ?? ""))) return { card, m };
+    if (!m || !(isLoose || m[1]?.startsWith("#"))) continue;
+    if (m[1] || m[3] || /^\s*([:.)–—]|-\s|$)/.test(m[4] ?? "")) return { card, m };
   }
   return null;
 };
 
+/** A line that says nothing of its own: a title above the answers, or what tools add below. @param {string} line */
+const saysNothing = (line) =>
+  /^\s{0,3}#{1,6}\s+(?:known unknowns|answers?)\s*$/i.test(line) || FOOTER.test(line.trim());
+
 /**
- * @param {string} body the description, straight from the event
+ * @param {string} body the text, straight from outside
  * @param {Card[]} cards every card that may be answered, built in or custom
- * @returns {Map<string, string>} card id to answer text; a card that is named but left empty maps to ""
+ * @param {Forms} [forms]
+ * @returns {{ answers: Map<string, { text: string, by: Writer }>, isOnlyAnswers: boolean }}
+ *   by card; one that is named but left empty has the text "". Whoever signs the last answer
+ *   signs those that say nothing about it
  */
-export const parseAnswers = (body, cards) => {
+export const readText = (body, cards, forms) => {
   const starts = startsOf(cards);
   /** @type {Map<string, string>} */
-  const answers = new Map();
+  const found = new Map();
   /** @type {{ id: string, level: number, bullet: boolean, blank?: boolean } | null} */
   let open = null;
+  let isOnlyAnswers = true;
   /** @param {string} id @param {string} line */
-  const push = (id, line) => answers.set(id, `${answers.get(id) ?? ""}\n${line}`);
+  const push = (id, line) => found.set(id, `${found.get(id) ?? ""}\n${line}`);
 
   for (const { text, fenced } of withoutComments(visible(body))) {
     if (!fenced) {
-      const hit = findStart(starts, text);
+      const hit = findStart(starts, text, forms);
       if (hit) {
         const { card, m } = hit;
         const rest = m[4] ?? "";
         open = { id: card.id, level: /^#+/.exec(m[1] ?? "")?.[0].length ?? 0, bullet: /^[-*+\d]/.test(m[1] ?? "") };
-        if (!answers.has(card.id)) answers.set(card.id, "");
+        if (!found.has(card.id)) found.set(card.id, "");
         const row = m[1]?.startsWith("|"); // a table row holds the whole answer
         push(card.id, withoutQuestion(withoutSeparator(row ? rest.replace(/\|\s*$/, "") : rest), card));
         if (row) open = null;
@@ -167,14 +180,23 @@ export const parseAnswers = (body, cards) => {
       }
     }
     if (open) push(open.id, text);
+    else if (text.trim() && !saysNothing(text)) isOnlyAnswers = false;
   }
-  for (const card of cards) {
-    const text = answers.get(card.id);
-    if (text !== undefined)
-      answers.set(card.id, withoutQuestion(withoutFooter(withoutLayout(text)).trim(), card).trim());
-  }
-  return answers;
+  const last = bylineOf(visible(body));
+  const answers = new Map(
+    cards.flatMap((card) => {
+      const raw = found.get(card.id);
+      if (raw === undefined) return [];
+      const text = withoutQuestion(withoutFooter(withoutByline(withoutLayout(raw))).trim(), card).trim();
+      return [[card.id, { text, by: bylineOf(raw) ?? last ?? { kind: /** @type {const} */ ("unsaid") } }]];
+    }),
+  );
+  return { answers, isOnlyAnswers };
 };
+
+/** The answers alone. @param {string} body @param {Card[]} cards @returns {Map<string, string>} card id to text */
+export const parseAnswers = (body, cards) =>
+  new Map([...readText(body, cards).answers].map(([id, { text }]) => [id, text]));
 
 /**
  * An answer as it goes under a "###" heading of its own, so that it reads the same there: no

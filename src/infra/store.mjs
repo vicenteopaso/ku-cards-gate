@@ -1,17 +1,17 @@
-// The calls that write entries of the ledger to the repository. Only the action that saves
-// the answers after a merge loads this module (ADR-0014).
+// The calls that keep answers as Git notes. Only the action that runs after a merge loads this
+// module (ADR-0018). A note needs no branch, no pull request and no commit on the default branch.
 
 import { isCommit, isObject, parseMerged } from "../domain/event.mjs";
-import { ApiError, createApi, createClient, encoded } from "./github.mjs";
+import { NOTES } from "../domain/ledger.mjs";
+import { ApiError, createApi, createClient } from "./github.mjs";
 
 /** @typedef {import("../../types/index.d.ts").Merged} Merged */
 /** @typedef {import("../../types/index.d.ts").Store} Store */
 /** @typedef {import("./github.mjs").Access} Access */
 
 const AT_ONCE = 50; // commits in one question
-const NOWHERE = "0".repeat(40);
 
-const FIELDS = "number title body url merged baseRefName headRefName";
+const FIELDS = "number title body url author { __typename login } merged mergeCommit { oid } baseRefName";
 const ONE = `query ($owner: String!, $name: String!, $number: Int!) {
   repository(owner: $owner, name: $name) { pullRequest(number: $number) { ${FIELDS} } }
 }`;
@@ -21,25 +21,29 @@ const behind = (commits) => `query ($owner: String!, $name: String!) {
     ${commits.map((sha, i) => `c${i}: object(oid: "${sha}") { ... on Commit { associatedPullRequests(first: 10) { nodes { ${FIELDS} } } } }`).join("\n    ")}
   }
 }`;
-const ID = "query ($owner: String!, $name: String!) { repository(owner: $owner, name: $name) { id } }";
-const REMOVE = `mutation ($id: ID!, $ref: GitRefname!, $at: GitObjectID!, $to: GitObjectID!) {
-  updateRefs(input: { repositoryId: $id, refUpdates: [{ name: $ref, beforeOid: $at, afterOid: $to }] }) { clientMutationId }
-}`;
 
 /** @param {number} ms @returns {Promise<void>} */
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
+/** @param {unknown} answer @param {string} what */
+const shaIn = (answer, what) => {
+  const sha = isObject(answer) ? answer.sha : undefined;
+  if (!isCommit(sha)) throw new ApiError(`GitHub did not name ${what}`, 0);
+  return sha;
+};
+
 /** @param {Access} access @returns {Store} */
 export const createStore = (access) => {
-  const { tip, optional, folder } = createApi(access);
-  const { call, base, get, ask, graphql } = createClient(access);
+  const { tip, optional, comments, mayWrite } = createApi(access);
+  const { call, base, get, ask } = createClient(access);
   const { wait = sleep } = access;
-  const [owner] = access.repo.split("/");
+  const ref = NOTES.replace(/^refs\//, "");
 
   return {
     tip,
     optional,
-    folder,
+    comments,
+    mayWrite,
     wait,
 
     async pullsBehind(commits) {
@@ -64,67 +68,38 @@ export const createStore = (access) => {
       return answer?.pullRequest ? parseMerged(answer.pullRequest) : null;
     },
 
-    async add(path, text, message, branch) {
-      const body = { message, content: Buffer.from(text).toString("base64"), branch };
+    async notesTip() {
       try {
-        await call("PUT", `${base}/contents/${encoded(path)}`, { body });
-        return { result: "added" };
-      } catch (error) {
-        if (!(error instanceof ApiError) || ![403, 404, 409, 422].includes(error.status)) throw error;
-        const { reason, status } = error;
-        // only these words mean that somebody else was faster; anything unknown is a refusal
-        if (status === 409 && /\bis at\b.*\bbut expected\b/.test(reason)) return { result: "moved" };
-        if (status === 404) return { result: "gone" };
-        if (status === 422 && /"sha" wasn't supplied/.test(reason)) return { result: "exists" };
-        return { result: "refused", reason: reason || error.message };
-      }
-    },
-
-    async branch(name) {
-      try {
-        return await tip(name);
+        const answer = await get(`/git/ref/${ref}`);
+        return shaIn(isObject(answer) ? answer.object : undefined, "the newest note");
       } catch (error) {
         if (error instanceof ApiError && error.status === 404) return null;
         throw error;
       }
     },
 
-    async createBranch(name, sha) {
+    async hasNote(at, commit) {
+      // with many notes, Git puts them in folders by the first two letters
+      for (const path of [commit, `${commit.slice(0, 2)}/${commit.slice(2)}`])
+        if ((await optional(path, at)) !== null) return true;
+      return false;
+    },
+
+    async addNote(at, commit, text, message) {
+      const before = at ? await get(`/git/commits/${at}`) : null;
+      const baseTree = isObject(before) ? shaIn(before.tree, "the tree of the notes") : undefined;
+      /** @param {string} path @param {unknown} body */
+      const create = async (path, body) => (await call("POST", `${base}/git/${path}`, { body })).json();
+      const entry = { path: commit, mode: "100644", type: "blob", content: text };
+      const tree = shaIn(await create("trees", { base_tree: baseTree, tree: [entry] }), "the new tree");
+      const sha = shaIn(await create("commits", { message, tree, parents: at ? [at] : [] }), "the new note");
       try {
-        await call("POST", `${base}/git/refs`, { body: { ref: `refs/heads/${name}`, sha } });
+        // never forced: GitHub refuses when somebody else has added a note in between
+        if (at) await call("PATCH", `${base}/git/refs/${ref}`, { body: { sha, force: false } });
+        else await call("POST", `${base}/git/refs`, { body: { ref: NOTES, sha } });
         return true;
       } catch (error) {
-        // another run has just created it
-        if (error instanceof ApiError && error.status === 422 && /already exists/i.test(error.reason)) return false;
-        throw error;
-      }
-    },
-
-    async removeBranch(name, sha) {
-      const id = (await ask(ID))?.id;
-      if (typeof id !== "string") throw new ApiError("GitHub did not name the repository", 0);
-      const variables = { id, ref: `refs/heads/${name}`, at: sha, to: NOWHERE };
-      const answer = await (await call("POST", "/graphql", { body: { query: REMOVE, variables }, to: graphql })).json();
-      // an error means that the branch has moved, so it holds something new
-      return isObject(answer) && !answer.errors;
-    },
-
-    async openPull(head, into) {
-      const query = new URLSearchParams({ state: "open", head: `${owner}:${head}`, base: into });
-      const some = await get(`/pulls?${query}`);
-      if (!Array.isArray(some)) throw new ApiError("GitHub sent something other than a list of pull requests", 0);
-      const number = isObject(some[0]) ? some[0].number : undefined;
-      return typeof number === "number" ? number : null;
-    },
-
-    async createPull(pull) {
-      try {
-        await call("POST", `${base}/pulls`, { body: pull });
-        return { result: "opened" };
-      } catch (error) {
-        if (!(error instanceof ApiError)) throw error;
-        if (error.status === 422) return { result: "refused", reason: error.reason || error.message };
-        if (error.status === 403 && /not permitted to create/i.test(error.reason)) return { result: "forbidden" };
+        if (error instanceof ApiError && [409, 422].includes(error.status)) return false;
         throw error;
       }
     },

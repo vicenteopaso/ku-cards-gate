@@ -28,7 +28,7 @@ const statuses = (files, body) => {
 
 test("REQ-0001-05: the pull request template, left as it is, answers nothing", () => {
   const dep = file("package.json", ` "dependencies": {\n+    "date-fns": "4"\n }`);
-  assert.deepEqual(statuses([dep], read("templates/.github/PULL_REQUEST_TEMPLATE.md")), {
+  assert.deepEqual(statuses([dep], read("templates/pipelines/merge-request-template.md")), {
     "KU-01": "missing",
     "KU-14": "missing",
     "KU-15": "missing",
@@ -101,26 +101,44 @@ test("REQ-0006-09, REQ-0010-03: the action starts no process, and the command st
   );
   assert.doesNotMatch(git, /shell\s*:|"(?:fetch|push|pull|clone|config|checkout|remote)"/);
 
-  for (const entry of ["src/main.mjs", "src/save.mjs"]) assert.equal(loadedBy(entry).has("src/infra/git.mjs"), false);
+  for (const entry of ["src/main.mjs", "src/answer.mjs", "src/save.mjs"])
+    assert.equal(loadedBy(entry).has("src/infra/git.mjs"), false);
 });
 
-test("REQ-0006-10: the check and the command do not load what writes to the repository", () => {
-  assert.ok(loadedBy("src/save.mjs").has("src/infra/store.mjs"));
-  for (const entry of ["src/main.mjs", "src/cli.mjs"]) assert.equal(loadedBy(entry).has("src/infra/store.mjs"), false);
+test("REQ-0006-10, REQ-0013-06: each entry point loads only what it may do", () => {
+  const entries = ["main", "answer", "save", "cli"];
+  const loading = (module) => entries.filter((e) => loadedBy(`src/${e}.mjs`).has(`src/infra/${module}.mjs`));
+  assert.deepEqual(loading("store"), ["save"], "what writes to the repository");
+  assert.deepEqual(loading("runs"), ["answer"], "what starts a check again");
 });
 
-test("REQ-0006-10: the workflows for users need no checkout and two permissions each", () => {
+test("REQ-0006-10: the workflows for users need no checkout and only these permissions", () => {
   for (const [name, permissions] of [
     ["ku-cards.yml", ["contents: read", "pull-requests: write"]],
-    ["ku-cards-save.yml", ["contents: write", "pull-requests: write"]],
+    ["ku-cards-answers.yml", ["contents: read", "pull-requests: write", "actions: write"]],
+    ["ku-cards-save.yml", ["contents: write", "pull-requests: read"]],
   ]) {
     const workflow = read(`templates/.github/workflows/${name}`);
-    const block = /^permissions:\n((?: {2}.*\n)+)/m.exec(workflow)[1];
+    const [, block] = /^ *permissions:\n((?: +[\w-]+: (?:read|write).*\n)+)/m.exec(workflow);
     assert.deepEqual(
-      [...block.matchAll(/^ {2}([\w-]+): (\w+)/gm)].map((m) => `${m[1]}: ${m[2]}`),
+      [...block.matchAll(/^ +([\w-]+): (\w+)/gm)].map((m) => `${m[1]}: ${m[2]}`),
       permissions,
     );
     assert.doesNotMatch(workflow, /uses: actions\/checkout|pull_request_target|^\s*(?:- )?run:/m);
+  }
+});
+
+test("REQ-0006-10, REQ-0013-01: the workflow for answers starts with a comment, and has its rights in one job", () => {
+  for (const path of ["templates/.github/workflows/ku-cards-answers.yml", ".github/workflows/ku-cards-answers.yml"]) {
+    const workflow = read(path);
+    const [, events] = /^on:\n([\s\S]*?)\n(?=\S)/m.exec(workflow);
+    assert.match(events, /^ {2}issue_comment:\n {4}types: \[created, edited, deleted\]\s*$/);
+    assert.match(workflow, /^permissions:(?: \{\}|\n {2}contents: read)\n\n/m);
+    assert.match(workflow, /github\.event\.issue\.pull_request && \(/);
+    // text from a comment is compared, and never put anywhere else
+    for (const line of workflow.split("\n").filter((l) => /comment\.body|body\.from/.test(l)))
+      assert.match(line, /^\s+contains\(github\.event\.[\w.]+, 'KU-'\)(?: \|\||\))$/);
+    assert.doesNotMatch(workflow, /^\s*(?:- )?run:|refs\/pull|head\.(?:sha|ref)/m);
   }
 });
 
@@ -174,8 +192,8 @@ test("every requirement has a test, and no test cites one that does not exist", 
 
 test("versions agree, and actions from elsewhere are pinned to a commit", () => {
   assert.match(read("CHANGELOG.md"), new RegExp(`## \\[${pkg.version.replaceAll(".", "\\.")}\\]`));
-  for (const path of ["README.md", "templates/.github/workflows/ku-cards.yml"]) {
-    for (const [, v] of read(path).matchAll(/ku-cards-gate@v([\d.]+)/g)) assert.equal(v, pkg.version, path);
+  for (const path of ["README.md", ...all.filter((f) => f.startsWith("templates/"))]) {
+    for (const [, v] of read(path).matchAll(/ku-cards-gate(?:\/\w+)?@v([\d.]+)/g)) assert.equal(v, pkg.version, path);
   }
   for (const path of all.filter((f) => f.startsWith(".github/workflows/"))) {
     for (const [, uses] of read(path).matchAll(/uses:\s*(\S+)/g)) assert.match(uses, /^\.\/|@[0-9a-f]{40}$/, path);

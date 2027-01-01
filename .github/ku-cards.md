@@ -2,7 +2,7 @@
 
 <!-- Written by scripts/generate.mjs in ku-cards-gate. The questions are from KU Cards 0.1.0 by Vicente Opaso, CC BY-NC 4.0 with an additional permission: https://github.com/vicenteopaso/ku-cards -->
 
-KU Cards (short for Known Unknowns Cards) are questions about what the author of a change does not know. Answer them in the description of every pull request or merge request you open or update. In some pipelines they go into a file instead: see [where the answers go](#where-the-answers-go). A check reads the answers next to the diff, and the reviewer reads them first.
+KU Cards (short for Known Unknowns Cards) are questions about what the author of a change does not know. Answer them on every pull request or merge request you open or update. On GitHub you do that with a comment, elsewhere in another place: see [where the answers go](#where-the-answers-go). A check reads the answers next to the diff, and the reviewer reads them first.
 
 ## Answer this every time
 
@@ -19,7 +19,7 @@ Which two depends on `"shuffle"` in the settings of the check. They are in `.git
 
 **With a shuffle,** the check draws two from KU-15 to KU-26 for each pull request. Nobody knows them before it is open:
 
-1. Open the pull request with the answers that you can give.
+1. Open the pull request, and give the answers that you can give.
 2. Read which two the check has drawn. It fails or warns until they are answered.
 3. Add your answers. If one has nothing to say, write "Nothing" or "n/a", and the check draws another, once.
 
@@ -72,14 +72,29 @@ Use a heading with the number of the card, and write the answer under it:
 ### KU-01 What did you add that someone else maintains?
 
 Added `date-fns` for time zone maths. One maintainer team, last release two months ago. I did not check its licence.
+
+Answered-by: Claude
 ```
 
 - Write what you did not check, not that everything is fine. "I do not know" is a good answer when you say what it is that you do not know.
 - Never make up an answer to get past the check. The check cannot tell, but a reviewer will rely on it.
 - Say what you ran and what you only read.
 - Two or three sentences are enough.
+- Sign as the last line with `Answered-by:` and your name. See [who answers](#who-answers).
 - "TODO", "n/a" and text inside HTML comments do not count.
 - When you push more commits, read your answers again and correct them.
+
+## Who answers
+
+Some repositories want a person to answer, some an agent, and some leave it open. `"answeredBy"` in the settings of the check says which, for all cards or for one. Without it, either may answer.
+
+**If you are an agent:**
+
+- Sign every time: `Answered-by: Claude`, with your own name. One line at the end counts for all answers above it.
+- Never write `Answered-by: human`, also when you use the account of a person or they told you what to write.
+- A card that a person has to answer is not yours to close. Leave your draft, signed with your name, and tell the person which cards wait for them.
+
+**If you are a person,** write `Answered-by: human` where the check asks for a person. Elsewhere you need no line.
 
 ## Read your answers again
 
@@ -99,14 +114,21 @@ Read it after each push and each edit: on GitHub the comment, elsewhere the log 
 
 ## Where the answers go
 
-- **On GitHub,** into the description. An edit starts the check again, so you need no new commit.
-- **On GitLab,** into the description as well, if the job uses `--description-file`, as our setup does. An edit starts nothing there: run the job again.
+- **On GitHub,** into one comment on the pull request, as soon as it is open. Not into the description: nothing there counts. With the command line: `gh pr comment 41 --body-file answers.md`. A few seconds later the answers are on the cards in the comment of the check, and your own comment is folded. If that changes the result, the check runs again by itself. Nothing else does. To correct an answer, write a new comment with that card, or edit yours. The newest counts. Reviewers can answer in the same way, under a heading with the number of the card.
+- **On GitLab,** into the description, if the job uses `--description-file`, as our setup does. An edit starts nothing there: run the job again.
 - **In any other pipeline,** see whether the job uses `--description-file`. If it does not, the check cannot see the description. Add a file such as `known-unknowns/41-order-export.md`. Start it with a heading that says what the change does, then write the answers as above.
 
 ## What stays in the repository
 
-Answers in a file are merged with the change and stay. With `"ledger"` in the settings, answers in a description on GitHub stay too: after the merge, a workflow saves them as a file, so do not add one yourself. The folder is `known-unknowns`, unless `"ledger"` names another.
+With `"ledger"` in the settings, answers on GitHub stay: after the merge, a workflow attaches them to the commit as a Git note. You add nothing yourself. Answers in a file are merged with the change and stay too. Their folder is `known-unknowns`, unless `"ledger"` names another.
+
+To read what others did not know about the code you are changing, when `git blame` has given you a commit:
+
+```bash
+git fetch origin refs/notes/ku-cards:refs/notes/ku-cards
+git notes --ref=ku-cards show <commit>
+```
 
 - Everyone who can read the code can read it, for years. Leave out keys, passwords and personal data.
 - Never copy an answer from an older entry. The check compares them and refuses the same words.
-- Never change, move or delete an entry that is already there. If one turns out to be wrong, say so in an answer of yours.
+- Never change, move or delete an entry or a note that is already there. If one turns out to be wrong, say so in an answer of yours.

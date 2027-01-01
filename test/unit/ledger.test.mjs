@@ -4,7 +4,15 @@ import test from "node:test";
 import { ConfigError, parseConfig } from "../../src/domain/config.mjs";
 import { parseFolder } from "../../src/domain/event.mjs";
 import { judge } from "../../src/domain/judge.mjs";
-import { entriesOf, keptAnswers, ledgerProblems, readLedger, savesAnswers } from "../../src/domain/ledger.mjs";
+import {
+  entriesIn,
+  entriesOf,
+  keptAnswers,
+  ledgerProblems,
+  numberIn,
+  readLedger,
+  savesAnswers,
+} from "../../src/domain/ledger.mjs";
 import { hasSecret } from "../../src/domain/text.mjs";
 import { loadDeck } from "../../src/infra/deck.mjs";
 import { failureMessage } from "../../src/ui/comment.mjs";
@@ -105,7 +113,7 @@ const OLD = [
 
 test("REQ-0008-08: the ledger is read as answers, without the empty ones and the folder's own text", () => {
   assert.deepEqual(
-    [...keptAnswers(OLD, "known-unknowns", deck.cards)],
+    [...keptAnswers(entriesIn(OLD, "known-unknowns"), deck.cards)],
     [
       ["that every bank we work with answers within one day", "known-unknowns/7-refund.md"],
       ["the test adds tax would fail and i ran it here", "known-unknowns/2027/8-tax.md"],
@@ -115,7 +123,7 @@ test("REQ-0008-08: the ledger is read as answers, without the empty ones and the
 
 test("REQ-0008-08: an old answer is refused under any card, and a bare nothing or a new sentence is not", () => {
   const config = parseConfig(JSON.stringify({ ledger: true }), deck);
-  const kept = keptAnswers(OLD, "known-unknowns", deck.cards);
+  const kept = keptAnswers(entriesIn(OLD, "known-unknowns"), deck.cards);
   const open = (body) =>
     judge({ deck, config, files: [], number: 9, kept, body }).open.map((r) => [r.card.id, r.status, r.keptIn]);
   const rest = "\n### KU-15\nNo test covers this.\n### KU-16\nNothing.";
@@ -179,19 +187,25 @@ test("REQ-0008-08: the entries of a pull request are known by the number in fron
   assert.deepEqual(entriesOf([{ path: "docs/7-x.md" }], "known-unknowns", 7), []);
 });
 
+test("REQ-0008-08: a note is known by the number in its first line", () => {
+  assert.equal(numberIn("# 41: Export orders\n\n### KU-14\n"), 41);
+  for (const other of ["", "Notes by somebody", "## 41: x", " # 41: x", "# Export 41: x"])
+    assert.equal(numberIn(other), 0);
+});
+
 test("REQ-0008-17: a workflow that saves the answers is found, and one that only looks like it is not", () => {
   const saves = (text) => savesAnswers([{ path: ".github/workflows/x.yml", text }]);
   for (const step of [
-    "      - uses: vicenteopaso/ku-cards-gate/save@v0.3.0",
-    "        uses: vicenteopaso/ku-cards-gate/save@0123abc # v0.3.0",
+    "      - uses: vicenteopaso/ku-cards-gate/save@v0.4.0",
+    "        uses: vicenteopaso/ku-cards-gate/save@0123abc # v0.4.0",
     '      - uses: "acme/ku-cards-gate/save@main"',
     "      - uses: ./save",
     "      - uses: ./.github/actions/ku-cards-gate/save",
   ])
     assert.ok(saves(`steps:\n${step}\n`), step);
   for (const step of [
-    "      - uses: vicenteopaso/ku-cards-gate@v0.3.0",
-    "      # - uses: vicenteopaso/ku-cards-gate/save@v0.3.0",
+    "      - uses: vicenteopaso/ku-cards-gate@v0.4.0",
+    "      # - uses: vicenteopaso/ku-cards-gate/save@v0.4.0",
     "      - uses: actions/cache/save@v5",
     "      - run: echo uses: ./save",
   ])

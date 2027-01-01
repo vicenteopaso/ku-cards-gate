@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
+import { execFile } from "node:child_process";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 
 import { renderJUnit } from "../../src/ui/report.mjs";
+import { comment, fakeGitHub } from "../../test/support/fake-github.mjs";
 import { repository } from "../../test/support/repository.mjs";
 import { compare, unread, verdictOf } from "../compare-readers.mjs";
 
@@ -39,24 +40,34 @@ describe("compare-readers", () => {
     for (const result of ["pass", "advise", "skipped"]) assert.equal(unread({ result }), "");
   });
 
-  it("gives the command the description that the action reads, also when the ledger is on", () => {
+  it("gives the command the answers that the action reads, also when the ledger is on", async () => {
     const repo = repository({ ".github/ku-cards.json": '{ "ledger": true }\n' });
     try {
       repo.commit({ "notes.txt": "Something new.\n" });
       repo.git("update-ref", "refs/remotes/origin/main", "main");
-      const run = (body, RESULT, OPEN = "") => {
-        repo.commit({ "event.json": JSON.stringify({ pull_request: { body } }) });
-        const env = { ...process.env, RESULT, OPEN, NUMBER: "41", BASE: "main", GITHUB_EVENT_PATH: "event.json" };
-        return spawnSync(process.execPath, [SCRIPT], { cwd: repo.root, env, encoding: "utf8" });
+      repo.commit({ "event.json": JSON.stringify({ pull_request: { user: { login: "ana" } } }) });
+      const run = async (comments, RESULT, OPEN = "") => {
+        const api = await fakeGitHub({ comments });
+        const github = { GITHUB_API_URL: api.url, GITHUB_REPOSITORY: "acme/shop", GITHUB_TOKEN: "test-token" };
+        const about = { RESULT, OPEN, NUMBER: "41", BASE: "main", GITHUB_EVENT_PATH: "event.json" };
+        const env = { ...process.env, ...github, ...about };
+        const ended = await new Promise((resolve) => {
+          execFile(process.execPath, [SCRIPT], { cwd: repo.root, env }, (error, stdout, stderr) =>
+            resolve({ status: error ? error.code : 0, stdout, stderr }),
+          );
+        });
+        await api.close();
+        return ended;
       };
       const answers =
         "### KU-14\nThat nobody reads the notes by machine.\n\n### KU-15\nNo test covers a text file.\n\n### KU-16\nNothing.\n";
-      const same = run(answers, "pass");
+      const same = await run([comment(1, answers)], "pass");
       assert.equal(same.status, 0, same.stdout + same.stderr);
       assert.match(same.stdout, /both say "pass"/);
-      // an empty description is null in the event
-      assert.match(run(null, "advise", "KU-14,KU-15,KU-16").stdout, /both say "advise KU-14,KU-15,KU-16"/);
-      assert.equal(run(null, "pass").status, 1);
+      // a stranger may say what they want
+      const ignored = await run([comment(1, answers, { by: "eve" })], "advise", "KU-14,KU-15,KU-16");
+      assert.match(ignored.stdout, /both say "advise KU-14,KU-15,KU-16"/);
+      assert.equal((await run([], "pass")).status, 1);
     } finally {
       repo.remove();
     }

@@ -1,5 +1,5 @@
-name: KU Cards gate, save the answers
-description: After a merge, saves the answers from the description of the pull request as a file in the repository. Optional, for the setting "ledger".
+name: KU Cards gate, keep the answers
+description: After a merge, keeps the answers of the pull request as a Git note on the merged commit. Optional, for the setting "ledger".
 author: Vicente Opaso
 branding:
   icon: help-circle
@@ -12,7 +12,7 @@ inputs:
     description: Path of the settings file. It is read from the default branch.
     default: .github/ku-cards.json
   github-token:
-    description: Token used to find the merged pull request and to add the file.
+    description: Token used to find the merged pull request, to read its comments and to write the note.
     default: ${{ github.token }}
 runs:
   using: node24

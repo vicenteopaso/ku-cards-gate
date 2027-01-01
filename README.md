@@ -17,12 +17,12 @@ A confident guess that nobody flagged is harder to catch than a bug, because it 
 | Word | Meaning |
 | --- | --- |
 | **Card** | A question. |
-| **Answer** | What the agent or author writes in the pull request description. |
+| **Answer** | What the agent, the author or a reviewer writes in a comment on the pull request. |
 | **Gate** | This check. It reads the answers next to the diff. |
 
 ## What the reviewer sees
 
-One comment, updated in place. This is what the gate really writes for a [sample pull request](./examples) with three good answers and four open questions:
+One comment with the cards, updated in place. **It is the only place with questions and answers.** Nobody edits it. You reply to the pull request with a comment, the gate moves your answer onto its card, and folds your comment. This is what the gate really writes for a [sample pull request](./examples) with three good answers and four open questions:
 
 <!-- example:start -->
 
@@ -31,6 +31,8 @@ One comment, updated in place. This is what the gate really writes for a [sample
 ## Known unknowns for this PR
 
 3 of 7 questions answered. Still open: **KU-01**, **KU-04**, **KU-11** and **KU-15**. **2 answers call for action.**
+
+<sub>White on a card is what nobody has said yet. An answer fills it in.</sub>
 
 ### Call for action
 
@@ -45,54 +47,97 @@ The words above say that something was not tried, is missing or is left to do, a
 
 Not yours to decide? Write `Follow-up: open` and who decides. Then it stays at the top until somebody has.
 
-### The answers
-
-**What happens when the service you now call says no?** <sub>KU-03. In the diff: `api.stripe.com`</sub>
-> If `api.stripe.com` still fails after three tries, the customer sees "Payment not completed" and nothing is charged. I did not test what happens when Stripe answers after our own timeout.
-
-**What did you assume and never check?** <sub>KU-14</sub>
-> That Stripe treats two requests with the same idempotency key as one. Their documentation says so. I did not try it.
-
-**What did you add that nobody asked for?** <sub>KU-16</sub>
-> I also moved the timeout to a constant. It is not needed for this change.
-
 ### Still open
 
 <table>
-<tr><td width="186"><a href="https://github.com/vicenteopaso/ku-cards/blob/v0.1.0/cards/01-new-dependency.md"><img src="https://raw.githubusercontent.com/vicenteopaso/ku-cards/v0.1.0/dist/png/KU-01.png" width="160" alt="Card KU-01"></a></td><td>
+<tr><td width="146" valign="top"><a href="https://github.com/vicenteopaso/ku-cards/blob/v0.1.0/cards/01-new-dependency.md"><img src="https://raw.githubusercontent.com/vicenteopaso/ku-cards/v0.1.0/dist/png/KU-01.png" width="120" alt="Card KU-01"></a></td><td valign="top">
 
-**KU-01: What did you add that someone else maintains?**
+**What did you add that someone else maintains?**<br><sub>KU-01</sub>
 
 The diff adds `p-retry` (`package.json:16`), and the answer does not name it.
 
 </td></tr>
-<tr><td width="186"><a href="https://github.com/vicenteopaso/ku-cards/blob/v0.1.0/cards/04-silenced-test.md"><img src="https://raw.githubusercontent.com/vicenteopaso/ku-cards/v0.1.0/dist/png/KU-04.png" width="160" alt="Card KU-04"></a></td><td>
+<tr><td width="146" valign="top"><a href="https://github.com/vicenteopaso/ku-cards/blob/v0.1.0/cards/04-silenced-test.md"><img src="https://raw.githubusercontent.com/vicenteopaso/ku-cards/v0.1.0/dist/png/KU-04.png" width="120" alt="Card KU-04"></a></td><td valign="top">
 
-**KU-04: Which test did you silence, and what was it checking?**
+**Which test did you silence, and what was it checking?**<br><sub>KU-04</sub>
 
 The answer says nothing, but the diff skips `refunds a cancelled order once` (`src/payments/charge.test.ts:32`).
 
 </td></tr>
-<tr><td width="186"><a href="https://github.com/vicenteopaso/ku-cards/blob/v0.1.0/cards/11-limit-change.md"><img src="https://raw.githubusercontent.com/vicenteopaso/ku-cards/v0.1.0/dist/png/KU-11.png" width="160" alt="Card KU-11"></a></td><td>
+<tr><td width="146" valign="top"><a href="https://github.com/vicenteopaso/ku-cards/blob/v0.1.0/cards/11-limit-change.md"><img src="https://raw.githubusercontent.com/vicenteopaso/ku-cards/v0.1.0/dist/png/KU-11.png" width="120" alt="Card KU-11"></a></td><td valign="top">
 
-**KU-11: What happens at ten times the load?**
+**What happens at ten times the load?**<br><sub>KU-11</sub>
 
 The diff sets `TIMEOUT` (`src/payments/charge.ts:4`) and `retries` (`src/payments/charge.ts:9`). There is no answer yet.
 
 </td></tr>
-</table>
+<tr><td width="146" valign="top"><a href="https://github.com/vicenteopaso/ku-cards/blob/v0.1.0/cards/15-failing-test.md"><img src="https://raw.githubusercontent.com/vicenteopaso/ku-cards/v0.1.0/dist/png/KU-15.png" width="120" alt="Card KU-15"></a></td><td valign="top">
 
-**KU-15: Which test would fail if you were wrong, and did you run it?**
+**Which test would fail if you were wrong, and did you run it?**<br><sub>KU-15</sub>
 
 There is no answer yet.
 
-To answer, edit the description of this pull request and write under a heading such as `### KU-01`. The check then runs again.
+</td></tr>
+</table>
+
+### How to answer
+
+Reply to this pull request with a comment. Copy the text, and write below each heading.
+
+```markdown
+### KU-01 What did you add that someone else maintains?
+
+
+### KU-04 Which test did you silence, and what was it checking?
+
+
+### KU-11 What happens at ten times the load?
+
+
+### KU-15 Which test would fail if you were wrong, and did you run it?
+
+
+```
+
+The answers then move onto the cards here, your comment is folded, and the check runs again. Nothing else in CI runs for it. To correct an answer, edit your comment or write a new one: the newest counts. An agent adds a last line with its name, such as `Answered-by: Claude`.
+
+### The answers
+
+<table>
+<tr><td width="146" valign="top"><a href="https://github.com/vicenteopaso/ku-cards/blob/v0.1.0/cards/03-new-external-service.md"><img src="https://raw.githubusercontent.com/vicenteopaso/ku-cards-gate/main/vendor/ku-cards/answered/KU-03.png" width="120" alt="Card KU-03"></a></td><td valign="top">
+
+**What happens when the service you now call says no?**<br><sub>KU-03 · Claude, posted by [ana](https://github.com/acme/shop/pull/41#issuecomment-1) · in the diff: `api.stripe.com`</sub>
+
+> If `api.stripe.com` still fails after three tries, the customer sees "Payment not completed" and nothing is charged. I did not test what happens when Stripe answers after our own timeout.
+
+</td></tr>
+<tr><td width="146" valign="top"><a href="https://github.com/vicenteopaso/ku-cards/blob/v0.1.0/cards/14-unchecked-assumption.md"><img src="https://raw.githubusercontent.com/vicenteopaso/ku-cards-gate/main/vendor/ku-cards/answered/KU-14.png" width="120" alt="Card KU-14"></a></td><td valign="top">
+
+**What did you assume and never check?**<br><sub>KU-14 · Claude, posted by [ana](https://github.com/acme/shop/pull/41#issuecomment-1)</sub>
+
+> That Stripe treats two requests with the same idempotency key as one. Their documentation says so. I did not try it.
+
+</td></tr>
+<tr><td width="146" valign="top"><a href="https://github.com/vicenteopaso/ku-cards/blob/v0.1.0/cards/16-unrequested-addition.md"><img src="https://raw.githubusercontent.com/vicenteopaso/ku-cards-gate/main/vendor/ku-cards/answered/KU-16.png" width="120" alt="Card KU-16"></a></td><td valign="top">
+
+**What did you add that nobody asked for?**<br><sub>KU-16 · Claude, posted by [ana](https://github.com/acme/shop/pull/41#issuecomment-1)</sub>
+
+> I also moved the timeout to a constant. It is not needed for this change.
+
+</td></tr>
+</table>
 
 ### A question you could ask the author
 
-**What must the next person know before changing this?** <sub>KU-32</sub>
+<table>
+<tr><td width="146" valign="top"><a href="https://github.com/vicenteopaso/ku-cards/blob/v0.1.0/cards/32-next-person.md"><img src="https://raw.githubusercontent.com/vicenteopaso/ku-cards/v0.1.0/dist/png/KU-32.png" width="120" alt="Card KU-32"></a></td><td valign="top">
+
+**What must the next person know before changing this?**<br><sub>KU-32</sub>
 
 Optional and not checked. Ask it in your review if the answer would change your decision.
+
+</td></tr>
+</table>
 
 <sub>This check sees that each question has an answer and that the answer names what the diff contains. It cannot see whether the answer is true. That part is for the reviewer. If the check itself is wrong, [tell its makers](https://github.com/vicenteopaso/ku-cards-gate/issues/new/choose). [KU Cards](https://github.com/vicenteopaso/ku-cards/tree/v0.1.0) 0.1.0 by Vicente Opaso, CC BY-NC 4.0.</sub>
 
@@ -104,7 +149,7 @@ The check itself fails with one line for each open card, such as `KU-01 New depe
 
 ## Set it up
 
-**With an agent:** paste [this prompt](./templates/install-prompt.md) into Claude Code, Codex, Copilot or another coding agent, in your repository. It finds out which of the three setups below you need, asks you five things, and opens a pull request for you to review.
+**With an agent:** paste [this prompt](./templates/install-prompt.md) into Claude Code, Codex, Copilot or another coding agent, in your repository. It finds out which of the three setups below you need, asks you six things, and opens a pull request for you to review.
 
 | Setup | For | Where the questions appear |
 | --- | --- | --- |
@@ -129,16 +174,16 @@ The check itself fails with one line for each open card, such as `KU-01 New depe
      ku-cards:
        runs-on: ubuntu-latest
        steps:
-         - uses: vicenteopaso/ku-cards-gate@v0.3.0 # better: pin the commit of the release
+         - uses: vicenteopaso/ku-cards-gate@v0.4.0 # better: pin the commit of the release
    ```
 
-2. Copy [`templates/.github/ku-cards.md`](./templates/.github/ku-cards.md). It tells agents and people which cards to answer and how.
-3. Point your agents to that file: add [these two lines](./templates/AGENTS.md) to `AGENTS.md`. Codex, GitHub Copilot and most other agents read it. Claude Code reads it [from version 2.1.277](https://code.claude.com/docs/en/memory), but only while there is no `CLAUDE.md`. If you have one that does not import `AGENTS.md`, add the lines there too.
+2. Copy [`ku-cards-answers.yml`](./templates/.github/workflows/ku-cards-answers.yml) next to it. When somebody answers in a comment, it puts the answer on its card and brings the check up to date. **No other workflow runs for an answer.** It needs `actions: write` for that, and runs nothing from the pull request.
+3. Copy [`templates/.github/ku-cards.md`](./templates/.github/ku-cards.md). It tells agents and people which cards to answer and how.
+4. Point your agents to that file: add [these two lines](./templates/AGENTS.md) to `AGENTS.md`. Codex, GitHub Copilot and most other agents read it. Claude Code reads it [from version 2.1.277](https://code.claude.com/docs/en/memory), but only while there is no `CLAUDE.md`. If you have one that does not import `AGENTS.md`, add the lines there too.
 
-4. Optional: copy the [pull request template](./templates/.github/PULL_REQUEST_TEMPLATE.md).
 5. To stop a merge, and not only show a red cross, make the check **required** in your branch rules.
 
-Start with `mode: advise` if you want to see it work first. It comments and never fails.
+Start with `{ "mode": "advise" }` in `.github/ku-cards.json` if you want to see it work first. It comments and never fails.
 
 ### GitLab
 
@@ -208,6 +253,7 @@ I assumed the export is always UTF-8. I found nothing that promises it.
 - **When the diff triggers a card, the answer has to name what the diff contains.** If the diff adds `date-fns`, the answer to KU-01 has to say `date-fns`. With several, name each. From six on, five are enough.
 - **A bare "nothing"** is fine for KU-14 and KU-16, unless the diff plainly says otherwise, for example with a new comment such as `// assuming UTC`. It is never fine on a card that the diff triggered.
 - **"I do not know"** is a good answer, as long as it says what is not known.
+- **Who may answer:** the author of the pull request, bots, and everyone who may write to the repository. The newest answer to a card counts.
 
 **When an answer calls for action,** such as "I did not test the refund", the comment starts with it. Change it in the pull request, open an issue, or say below the answer why it can stay:
 
@@ -231,6 +277,8 @@ None are needed. To change something, add `.github/ku-cards.json`:
 
 ```json
 {
+  "mode": "advise",
+  "answeredBy": { "default": "ai", "KU-05": "human" },
   "cards": { "KU-06": "off", "KU-27": "required" },
   "ignore": ["docs/**", "*.md"],
   "only": { "labels": ["agent"] },
@@ -240,20 +288,34 @@ None are needed. To change something, add `.github/ku-cards.json`:
 }
 ```
 
-This turns one card off, requires another, leaves documentation alone, checks only pull requests with the label `agent`, and adds a card for one folder. With `"shuffle": true` two of the three standing questions change from one pull request to the next. All settings are in [docs/CONFIGURATION.md](./docs/CONFIGURATION.md).
+This warns and does not fail, turns one card off, requires another, leaves documentation alone, checks only pull requests with the label `agent`, and adds a card for one folder. With `"shuffle": true` two of the three standing questions change from one pull request to the next. All settings are in [docs/CONFIGURATION.md](./docs/CONFIGURATION.md).
+
+### Who has to answer
+
+Decide with `"answeredBy"` whether a person has to answer (`"human"`), an agent (`"ai"`), or either of them (`"either"`, the default). It counts for all cards, or for one. In the example above, the agent answers, and a person says who gets new access.
+
+- **Agents sign** with a line such as `Answered-by: Claude`, and people with `Answered-by: human`. What a bot or an app posts is always by an agent.
+- **An answer from the wrong one is a draft.** It stays in the comment, and the card stays open.
+- **The limit:** an agent that works with the account of a person and signs as one cannot be told apart. Give your agents an account of their own if that matters. [More about this](./docs/CONFIGURATION.md#who-has-to-answer).
 
 ## Keep the answers
 
-What nobody checked matters most months later, when something breaks. With `"ledger": true` the answers do not end with the pull request. The author still answers in the description. After the merge, a second workflow saves the answers as a file, such as `known-unknowns/41-order-export.md`.
+What nobody checked matters most months later, when something breaks. With `"ledger": true` the answers do not end with the pull request. After the merge, a workflow attaches them to the commit as a [Git note](https://git-scm.com/docs/git-notes). **There is no second pull request, no commit on your branch, and no CI run.**
+
+To read them, next to the code they are about:
+
+```bash
+git fetch origin refs/notes/ku-cards:refs/notes/ku-cards
+git log --notes=ku-cards
+```
 
 - **Everyone who can read the repository can read them,** in a public one the whole world. People write differently when they know that.
-- **Nobody rewrites them.** The check fails when a pull request changes, moves or deletes an older entry. A correction is a new entry.
 - **Nobody copies them.** An answer of more than eight words that is already in the ledger, word for word, does not count for the next pull request.
-- **They stay on your default branch.** If it takes only pull requests, the workflow opens one, and the answers of later pull requests join it until you merge it.
+- **GitHub does not show notes on its pages,** and a clone does not bring them along. That is the price for leaving your branches alone.
 
-To set it up on GitHub, add `"ledger": true` to `.github/ku-cards.json` and copy [`ku-cards-save.yml`](./templates/.github/workflows/ku-cards-save.yml) into `.github/workflows/`. **This second workflow may write to your repository** (`contents: write` and `pull-requests: write`). It runs after the merge, and runs nothing from the pull request. The check itself keeps its two permissions.
+To set it up on GitHub, add `"ledger": true` to `.github/ku-cards.json` and copy [`ku-cards-save.yml`](./templates/.github/workflows/ku-cards-save.yml) into `.github/workflows/`. **This workflow may write to your repository** (`contents: write`). It runs after the merge, and runs nothing from the pull request.
 
-This repository keeps [its own ledger](./known-unknowns). [All the details](./docs/CONFIGURATION.md#keep-the-answers-for-good).
+This repository keeps its own ledger this way, and its older answers [in a folder](./known-unknowns). [All the details](./docs/CONFIGURATION.md#keep-the-answers-for-good).
 
 ## Safe to run
 
@@ -263,8 +325,9 @@ This repository keeps [its own ledger](./known-unknowns). [All the details](./do
 - **It treats that text as hostile.** In the comment it cannot mention people, make links, close issues or add HTML. Known kinds of secrets are masked.
 - **Settings come from the base branch,** so a pull request cannot loosen its own gate.
 - **No diff, no pass.** If the diff cannot be read in full, the check says "Not checked" and fails.
-- **The check cannot change your code.** Its token reads the repository and writes the comment. Only the workflow that [keeps the answers](#keep-the-answers) may write files, and you add that one yourself.
-- **Forks work.** Their token cannot comment, so the same text goes to the job summary. Pass or fail stays correct.
+- **The check cannot change your code.** Its token reads the repository and writes the comment. The workflow for answers can also start runs again, and it does that with the check only. The one that [keeps the answers](#keep-the-answers) may write to the repository, and you add it only if you want a ledger.
+- **A stranger cannot answer.** In a public repository anyone can comment. Only the author, bots, and people who may write to the repository count.
+- **Forks work.** Their token cannot comment, so the same text goes to the job summary at first. The comment appears with the first answer. Pass or fail stays correct.
 
 More in [SECURITY.md](./SECURITY.md).
 

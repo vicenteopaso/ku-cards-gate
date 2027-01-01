@@ -97,7 +97,11 @@ export default tseslint.config(
     "Adapters know the domain, not the app or the comment.",
   ),
   layer(["src/infra/git.mjs"], ["**/ui/**", "**/app/**"], "The only module that starts a process (ADR-0013)."),
-  layer(["src/app/**", "src/main.mjs", "src/cli.mjs"], ["node:*"], "I/O belongs in src/infra."),
+  layer(
+    ["src/app/**", "src/main.mjs", "src/answer.mjs", "src/save.mjs", "src/cli.mjs"],
+    ["node:*"],
+    "I/O belongs in src/infra.",
+  ),
 
   // Repository automation and tests start processes on purpose, with fixed commands.
   { files: ["scripts/**", "test/**"], rules: { "security/detect-child-process": "off" } },

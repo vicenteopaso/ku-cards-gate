@@ -1,10 +1,12 @@
-// The comment, the same text for the job summary, and the message of a failing check.
+// The one comment of the gate: every card that is asked, with its answer. Also the same text for
+// the job summary, and the message of a failing check.
 
 import { splitFollowUp } from "../domain/followup.mjs";
 import { MUST_NAME } from "../domain/judge.mjs";
 import { code, inert, oneLine, quote, REPORT_URL } from "../domain/text.mjs";
+import { layOut } from "./cards.mjs";
 
-/** @typedef {import("../../types/index.d.ts").Card} Card */
+/** @typedef {import("../../types/index.d.ts").Comment} Comment */
 /** @typedef {import("../../types/index.d.ts").Config} Config */
 /** @typedef {import("../../types/index.d.ts").Deck} Deck */
 /** @typedef {import("../../types/index.d.ts").Finding} Finding */
@@ -13,20 +15,18 @@ import { code, inert, oneLine, quote, REPORT_URL } from "../domain/text.mjs";
 /** @typedef {import("../../types/index.d.ts").Mode} Mode */
 /** @typedef {import("../../types/index.d.ts").Place} Place */
 /** @typedef {import("../../types/index.d.ts").Row} Row */
-/** @typedef {{ deck: Deck, config: Config, result: Judgement, mode: Mode, notes?: string[], ledger?: LedgerPart, place?: Place, waits?: Row[] }} CommentInput */
+/** @typedef {import("../../types/index.d.ts").Said} Said */
+/** @typedef {{ deck: Deck, config: Config, result: Judgement, mode: Mode, notes?: string[], ledger?: LedgerPart, place?: Place, waits?: Row[], pictures?: string }} CommentInput */
 /** @typedef {(text: string, max?: number) => string} Show prints one name, as code or as plain text */
 
 export const MARKER = "<!-- ku-cards-gate -->";
 const TITLE = "## Known unknowns for this PR";
-const MAX_IMAGES = 3; // more would push the text off the screen
 const MAX_NAMES = MUST_NAME;
+/** Where the answered cards are when nobody says which version runs. */
+const PICTURES = "https://raw.githubusercontent.com/vicenteopaso/ku-cards-gate/main/vendor/ku-cards/answered";
 
-/** @param {Deck} deck @param {{ files?: { png: string } }} card */
-const imageUrl = (deck, card) =>
-  `${deck.repository.replace("https://github.com/", "https://raw.githubusercontent.com/")}/${deck.tag}/${card.files?.png}`;
-
-/** @param {Deck} deck @param {Card} card */
-const cardUrl = (deck, card) => `${deck.repository}/blob/${deck.tag}/${card.source}`;
+/** Is this the comment of the gate? A person can copy the marker, but not be a bot. @param {Comment} comment */
+export const isOwn = ({ isBot, body }) => isBot && body.startsWith(MARKER);
 
 /** @param {number} n @param {string} one */
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
@@ -60,14 +60,31 @@ const howDealt = (dealt) => {
   return dealt?.how === "drawn" ? "Drawn for this pull request. " : "";
 };
 
+/** The line with which a writer signs. */
+const SIGNED = { human: "Answered-by: human", ai: "Answered-by: Claude" };
+
+/** Why an answer does not count although there is one. @param {Row} row @param {Show} show */
+const wrongWriter = ({ wanted, said }, show) => {
+  const [who, other] = wanted === "human" ? ["A person", "a person"] : ["An agent", "an agent"];
+  if (said?.by.kind === "unsaid") {
+    const line = wanted === "human" ? SIGNED.human : `a line such as ${show(SIGNED.ai)}`;
+    return `${who} has to answer this card, and this answer does not say who wrote it. If ${other} did, add ${wanted === "human" ? `the line ${show(line)}` : line}.`;
+  }
+  const by = said?.by.kind === "agent" ? show(said.by.name ?? "an agent") : "a person";
+  return `${who} has to answer this card, and ${by} wrote this. It is a draft until ${other} has answered.`;
+};
+
 /** What is wrong with an open card, and what to do. @param {Row} row @param {Show} show @param {{ places?: boolean }} [options] */
-export const explain = ({ status, findings, dealt, keptIn = "", unnamed = [] }, show, options) => {
+export const explain = (row, show, options) => {
+  const { status, findings, dealt, wanted, keptIn = "", unnamed = [] } = row;
   const diff = (/** @type {Finding[]} */ f) => `the diff ${describe(f, show, options)}`;
   const upper = (/** @type {string} */ s) => s.charAt(0).toUpperCase() + s.slice(1);
   const why = findings.length ? `${upper(diff(findings))}. ` : howDealt(dealt);
   switch (status) {
     case "missing":
-      return `${why}There is no answer yet.`;
+      return `${why}There is no answer yet.${wanted ? ` ${wanted === "human" ? "A person" : "An agent"} has to give it.` : ""}`;
+    case "writer":
+      return `${why}${wrongWriter(row, show)}`;
     case "placeholder":
       return `${why}The answer is a placeholder.`;
     case "copied":
@@ -87,32 +104,42 @@ export const explain = ({ status, findings, dealt, keptIn = "", unnamed = [] }, 
   }
 };
 
+/** The account behind an answer, with a link to what it wrote. @param {Said} said */
+const accountOf = ({ login = "", url = "" }) => {
+  const name = inert(oneLine(login.replace(/\[bot\]$/, ""), 60));
+  return name && /^https:\/\/[\w.:/#?=&%-]+$/.test(url) ? `[${name}](${url})` : name;
+};
+
+/** Who wrote an answer, as far as anyone can tell. @param {Said | undefined} said */
+const signature = (said) => {
+  if (!said) return "";
+  const account = accountOf(said);
+  const agent = said.by.kind === "agent" ? inert(oneLine(said.by.name ?? "an agent", 60)) : "";
+  if (agent)
+    return ` · ${agent}${account && !account.startsWith(`[${agent}]`) ? `, posted by ${account}` : account && ` (${account.replace(/^\[[^\]]*\]/, "[comment]")})`}`;
+  if (said.by.kind === "person") return ` · a person${account && `, ${account}`}`;
+  return account && ` · ${account}`;
+};
+
 /** @param {Row} row @param {{ chars: number, where?: string }} options */
-const answeredBlock = ({ card, answer, findings, nothing, unfit }, { chars, where }) => {
+const answeredText = ({ card, answer, said, findings, nothing, unfit }, { chars, where }) => {
   const seen = findings.length
-    ? `. In the diff: ${findings
+    ? ` · in the diff: ${findings
         .slice(0, MAX_NAMES)
         .map((f) => code(f.name))
         .join(", ")}${findings.length > MAX_NAMES ? ` and ${findings.length - MAX_NAMES} more` : ""}`
     : "";
   // "Nothing" with a follow-up is more than nothing
   const plain = nothing && splitFollowUp(answer ?? "").followUp === null;
-  return `**${inert(card.question)}** <sub>${card.id}${seen}</sub>\n${plain ? `> ${unfit ? "Does not apply" : "Nothing"}.` : quote(answer ?? "", { chars, where })}`;
+  return `**${inert(card.question)}**<br><sub>${card.id}${signature(said)}${seen}</sub>\n\n${plain ? `> ${unfit ? "Does not apply" : "Nothing"}.` : quote(answer ?? "", { chars, where })}`;
 };
 
-/** @param {Row} row */
-const openText = (row) => `**${row.card.id}: ${inert(row.card.question)}**\n\n${explain(row, code, { places: true })}`;
-
-/** The first open cards with their picture, the others as text. The text alone says everything. @param {Row[]} open @param {{ deck: Deck, images: boolean }} options */
-const openBlocks = (open, { deck, images }) => {
-  const pictured = images ? open.filter((r) => r.card.files).slice(0, MAX_IMAGES) : [];
-  const rows = pictured.map((row) => {
-    const { card } = row;
-    const picture = `<a href="${cardUrl(deck, card)}"><img src="${imageUrl(deck, card)}" width="160" alt="Card ${card.id}"></a>`;
-    return `<tr><td width="186">${picture}</td><td>\n\n${openText(row)}\n\n</td></tr>`;
-  });
-  const table = rows.length ? [`<table>\n${rows.join("\n")}\n</table>`] : [];
-  return [...table, ...open.filter((r) => !pictured.includes(r)).map(openText)];
+/** @param {Row} row @param {{ chars: number, where?: string }} options */
+const openText = (row, options) => {
+  const { card, answer, said, status } = row;
+  // an answer from the wrong one is worth reading, so it stays in sight
+  const draft = status === "writer" ? `\n\n${quote(answer ?? "", options)}` : "";
+  return `**${inert(card.question)}**<br><sub>${card.id}${draft && signature(said)}</sub>\n\n${explain(row, code, { places: true })}${draft}`;
 };
 
 /** @param {Judgement} result */
@@ -157,7 +184,7 @@ export const followUpMessage = ({ card, calls }) =>
 /** What the ledger cannot take, in one sentence. @param {LedgerPart["problems"][number]} p @param {Show} show */
 export const explainLedger = ({ path, problem, restore }, show) => {
   if (problem === "secret") {
-    const [where, shown] = path ? [show(path, 120), "the branch"] : ["The description", "this page"];
+    const [where, shown] = path ? [show(path, 120), "the branch"] : ["One of the answers", "this page"];
     return `${where} holds what looks like a key or a password, and the answers are kept for good. Take it out before the merge, and replace that key: ${shown} has already shown it.`;
   }
   // a revert removes the entry that came with the change, and this is how to get it back
@@ -168,12 +195,42 @@ export const explainLedger = ({ path, problem, restore }, show) => {
 /** One line for the check itself. @param {LedgerPart["problems"][number]} p */
 export const ledgerMessage = (p) => `Ledger: ${explainLedger(p, plainText)}`;
 
-/** Where to write an answer, and what starts the check again. @param {string} id @param {Place} place @param {LedgerPart | undefined} ledger */
-export const howToAnswer = (id, place, ledger) => {
-  const under = `under a heading such as \`### ${id}\``;
+/** What somebody can copy, with room for the answers. @param {Row[]} rows @param {string} [signed] */
+const toFillIn = (rows, signed) =>
+  [
+    "```markdown",
+    ...rows.map(({ card }) => `### ${card.id} ${oneLine(card.question, 200).replaceAll("`", "'")}\n\n`),
+    ...(signed ? [signed] : []),
+    "```",
+  ].join("\n");
+
+/** How to answer in a comment. Each writer gets a text to copy. @param {Row[]} open */
+const howToReply = (open) => {
+  const groups = [
+    { rows: open.filter((r) => !r.wanted), signed: undefined, who: "An agent or a person can answer" },
+    { rows: open.filter((r) => r.wanted === "human"), signed: SIGNED.human, who: "A person has to answer" },
+    {
+      rows: open.filter((r) => r.wanted === "ai"),
+      signed: SIGNED.ai,
+      who: "An agent has to answer, and signs with its name",
+    },
+  ].filter(({ rows }) => rows.length);
+  const [first] = groups;
+  return [
+    "Reply to this pull request with a comment. Copy the text, and write below each heading.",
+    ...groups.flatMap(({ rows, signed, who }) => [
+      ...(groups.length > 1 || first?.signed ? [`**${who}:**`] : []),
+      toFillIn(rows, signed),
+    ]),
+    `The answers then move onto the cards here, your comment is folded, and the check runs again. Nothing else in CI runs for it. To correct an answer, edit your comment or write a new one: the newest counts.${first?.signed ? "" : ` An agent adds a last line with its name, such as ${code(SIGNED.ai)}.`}`,
+  ].join("\n\n");
+};
+
+/** Where to write an answer, and what starts the check again. @param {Row[]} open @param {Place} place @param {LedgerPart | undefined} ledger */
+export const howToAnswer = (open, place, ledger) => {
+  if (place === "comment") return howToReply(open);
+  const under = `under a heading such as \`### ${open[0]?.card.id ?? ""}\``;
   if (place === "description")
-    return `To answer, edit the description of this pull request and write ${under}. The check then runs again.`;
-  if (place === "description, then run again")
     return `To answer, edit the description and write ${under}. Then run this job again: the edit alone starts nothing.`;
   const [entry] = ledger?.entries ?? [];
   const add = `add a file such as ${code(`${ledger?.folder}/${ledger?.number}-short-name.md`, 120)} to`;
@@ -181,7 +238,7 @@ export const howToAnswer = (id, place, ledger) => {
   return `To answer, ${file} this branch and write ${under}. Then push, and the check runs again. The answers are merged with the change and stay in the repository.`;
 };
 
-const SECOND_WORKFLOW = "https://github.com/vicenteopaso/ku-cards-gate#keep-the-answers";
+const KEEP = "https://github.com/vicenteopaso/ku-cards-gate#keep-the-answers";
 
 /** What becomes of the answers after the merge. @param {LedgerPart} ledger @param {Place} place */
 export const whatIsKept = ({ folder, entries, saved }, place) => {
@@ -189,13 +246,13 @@ export const whatIsKept = ({ folder, entries, saved }, place) => {
   if (entries.length) said.push(`Kept in the ledger: ${list(entries.map((path) => code(path, 120)))}.`);
   if (saved) {
     said.push(
-      `After the merge, the answers in the description stay in the repository, in ${code(folder, 120)}. Leave out keys, passwords and personal data.`,
+      "After the merge, these answers stay with the commit, as a Git note. Leave out keys, passwords and personal data.",
+    );
+  } else if (saved === false && place === "comment" && !entries.length) {
+    said.push(
+      `**These answers will not be kept.** The ledger is on, but no workflow on the base branch keeps them after the merge. [Add that workflow](${KEEP}).`,
     );
   } else if (saved === false && place === "description" && !entries.length) {
-    said.push(
-      `**These answers will not be kept.** The ledger is on, but no workflow on the base branch saves them after the merge. [Add the second workflow](${SECOND_WORKFLOW}).`,
-    );
-  } else if (saved === false && place === "description, then run again" && !entries.length) {
     said.push(
       `**These answers will not be kept.** The ledger is on, but outside GitHub nothing saves the description yet. To keep an answer, add it as a file in ${code(folder, 120)}.`,
     );
@@ -221,41 +278,53 @@ export const renderComment = (input) => {
 };
 
 /** @param {CommentInput} input @param {number} chars */
-const render = ({ deck, config, result, mode, notes = [], ledger, place = "description", waits = [] }, chars) => {
+const render = (input, chars) => {
+  const { deck, config, result, mode, notes = [], ledger, place = "comment", waits = [], pictures = PICTURES } = input;
   const { answered, open, followUps, suggestion, beforeRelease } = result;
+  const { images } = config;
+  const album = { deck, images, pictures };
+  const options = { chars, where: { comment: "in the comment", description: undefined, file: "in the ledger" }[place] };
   const parts = [MARKER, TITLE, headline(result)];
+  if (open.length && images)
+    parts.push("<sub>White on a card is what nobody has said yet. An answer fills it in.</sub>");
   if (followUps.length) {
     const isAwaited = waits.length > 0 && mode === "block";
     parts.push(`### ${FOLLOW_UPS}`, followUps.map((row) => `- ${whatCalls(row, code, isAwaited)}`).join("\n"));
     parts.push(...waysToFollowUp(isAwaited));
-    if (answered.length) parts.push("### The answers");
   }
   for (const n of notes) parts.push(`**Note:** ${n}`);
-  // answers with something in them first: that is what a reviewer came for
-  // and those nobody asked for last
-  const rank = (/** @type {Row} */ r) => (r.extra ? 2 : Number(Boolean(r.nothing)));
-  const order = [...answered].sort((a, b) => rank(a) - rank(b));
-  const where = place === "file" ? "in the ledger" : undefined;
-  parts.push(...order.map((row) => answeredBlock(row, { chars, where })));
   if (open.length) {
-    parts.push("### Still open");
-    parts.push(...openBlocks(open, { deck, images: config.images }));
     parts.push(
-      `${howToAnswer(open[0]?.card.id ?? "", place, ledger)}${mode === "advise" ? " It only advises here and does not block." : ""}`,
+      "### Still open",
+      ...layOut(
+        open.map((row) => ({ card: row.card, text: openText(row, options) })),
+        album,
+      ),
     );
+    parts.push(
+      "### How to answer",
+      `${howToAnswer(open, place, ledger)}${mode === "advise" ? " It only advises here and does not block." : ""}`,
+    );
+  }
+  if (answered.length) {
+    // answers with something in them first: that is what a reviewer came for
+    // and those nobody asked for last
+    const rank = (/** @type {Row} */ r) => (r.extra ? 2 : Number(Boolean(r.nothing)));
+    const order = [...answered].sort((a, b) => rank(a) - rank(b));
+    if (open.length || followUps.length) parts.push("### The answers");
+    const shown = order.map((row) => ({ card: row.card, isAnswered: true, text: answeredText(row, options) }));
+    parts.push(...layOut(shown, album));
   }
   if (ledger?.problems.length) {
     parts.push("### The ledger", ...ledger.problems.map((p) => explainLedger(p, code)));
   } else if (ledger) parts.push(...whatIsKept(ledger, place));
   if (suggestion) {
-    parts.push(
-      "### A question you could ask the author",
-      `**${inert(suggestion.question)}** <sub>${suggestion.id}</sub>`,
-      "Optional and not checked. Ask it in your review if the answer would change your decision.",
-    );
+    const text = `**${inert(suggestion.question)}**<br><sub>${suggestion.id}</sub>\n\nOptional and not checked. Ask it in your review if the answer would change your decision.`;
+    parts.push("### A question you could ask the author", ...layOut([{ card: suggestion, text }], album));
   }
   if (beforeRelease) {
-    parts.push("### Before it ships", `**${inert(beforeRelease.question)}** <sub>${beforeRelease.id}</sub>`);
+    const text = `**${inert(beforeRelease.question)}**<br><sub>${beforeRelease.id}</sub>`;
+    parts.push("### Before it ships", ...layOut([{ card: beforeRelease, text }], album));
   }
   parts.push(footer(deck));
   return `${parts.join("\n\n")}\n`;

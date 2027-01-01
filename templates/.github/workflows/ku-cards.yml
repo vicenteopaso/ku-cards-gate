@@ -1,3 +1,5 @@
+# The check. Keep it in a file of its own: when an answer changes its verdict, GitHub runs this
+# file again, and nothing else. ku-cards-answers.yml does that.
 name: Known unknowns
 
 on:
@@ -6,7 +8,7 @@ on:
 
 permissions:
   contents: read # settings, and files too large for a diff
-  pull-requests: write # the comment
+  pull-requests: write # the comment with the cards
 
 concurrency:
   group: ku-cards-${{ github.event.pull_request.number || github.ref }}
@@ -19,6 +21,5 @@ jobs:
     steps:
       # No checkout: the gate reads the diff through the API and never runs code from the pull request.
       # Pin this to the commit of the release you reviewed.
-      - uses: vicenteopaso/ku-cards-gate@v0.3.0
-        with:
-          mode: block # or "advise"
+      # It blocks unless .github/ku-cards.json says "mode": "advise".
+      - uses: vicenteopaso/ku-cards-gate@v0.4.0
