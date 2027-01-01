@@ -1,0 +1,35 @@
+name: KU Cards, answers
+
+# This repository answers its own questions in comments (ADR-0016). Only the check
+# known-unknowns runs again for an answer.
+on:
+  issue_comment:
+    types: [created, edited, deleted]
+
+permissions:
+  contents: read
+
+jobs:
+  answers:
+    name: answers
+    if: >-
+      github.event.issue.pull_request && (
+      contains(github.event.comment.body, 'KU-') ||
+      contains(github.event.changes.body.from, 'KU-'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: write
+      actions: write
+    concurrency:
+      group: ku-cards-answers-${{ github.event.issue.number }}
+    steps:
+      # The action as it is on main, never as a pull request leaves it. Users of the action need no checkout.
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Put the answers on the cards
+        uses: ./answer

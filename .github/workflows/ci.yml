@@ -170,4 +170,5 @@ jobs:
           OPEN: ${{ steps.action.outputs.open }}
           NUMBER: ${{ github.event.pull_request.number }}
           BASE: ${{ github.event.pull_request.base.ref }}
+          GITHUB_TOKEN: ${{ github.token }} # to read the comments with the answers
         run: node scripts/compare-readers.mjs
