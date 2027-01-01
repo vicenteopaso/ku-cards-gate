@@ -6,7 +6,7 @@
 | Tier       | 2 |
 | Owner      | @vicenteopaso |
 | Created    | 2026-12-26 |
-| Related    | SPEC-0006, SPEC-0008, ADR-0013, ADR-0014 |
+| Related    | SPEC-0006, SPEC-0008, ADR-0013, ADR-0018 |
 
 ## 1. Problem
 
@@ -18,7 +18,7 @@ Many teams do not build on GitHub Actions. They use GitLab, Jenkins, CircleCI, A
 
 - Three setups that cover nearly everybody: GitHub, GitLab, and any other pipeline
 - One command behind the last two, with the same questions and the same verdict as on GitHub
-- On GitLab, answers in the description of the merge request, as on GitHub
+- On GitLab, answers in the description of the merge request, because the check cannot write a comment there
 
 **Non-goals** (deliberately out of scope)
 
@@ -79,4 +79,4 @@ Many teams do not build on GitHub Actions. They use GitLab, Jenkins, CircleCI, A
 
 ## 8. References
 
-[ADR-0013](../../adr/0013-one-command-for-every-other-pipeline.md) · [ADR-0014](../../adr/0014-the-gate-keeps-the-answers.md) · [Merge request pipelines in GitLab](https://docs.gitlab.com/ci/pipelines/merge_request_pipelines/) · [What a job token can read](https://docs.gitlab.com/ci/jobs/ci_job_token/) · [`templates/pipelines/`](../../../templates/pipelines) · [Configuration](../../CONFIGURATION.md)
+[ADR-0013](../../adr/0013-one-command-for-every-other-pipeline.md) · [ADR-0018](../../adr/0018-the-ledger-as-git-notes.md) · [Merge request pipelines in GitLab](https://docs.gitlab.com/ci/pipelines/merge_request_pipelines/) · [What a job token can read](https://docs.gitlab.com/ci/jobs/ci_job_token/) · [`templates/pipelines/`](../../../templates/pipelines) · [Configuration](../../CONFIGURATION.md)

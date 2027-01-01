@@ -2,7 +2,7 @@
 
 |                |                                        |
 | -------------- | -------------------------------------- |
-| **Status**     | Accepted                               |
+| **Status**     | Superseded by ADR-0016 (where the answers are) and ADR-0018 (how they are kept) |
 | **Date**       | 2026-12-31                             |
 | **Deciders**   | vicenteopaso                           |
 | **Area**       | Product, security                      |
