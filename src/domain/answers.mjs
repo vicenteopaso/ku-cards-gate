@@ -126,7 +126,7 @@ const startsOf = (cards) =>
  * @param {{ card: Card, marked: RegExp }[]} starts @param {string} line @param {Forms} [forms]
  */
 const findStart = (starts, line, { isLoose = true, isQuoted = true } = {}) => {
-  if (!isQuoted && /^\s{0,3}>/.test(line)) return null;
+  if (!line.trim() || (!isQuoted && /^\s{0,3}>/.test(line))) return null;
   for (const { card, marked } of starts) {
     const m = marked.exec(line);
     if (!m || !(isLoose || m[1]?.startsWith("#"))) continue;
