@@ -6,7 +6,7 @@
 
 import { readFileSync, writeFileSync } from "node:fs";
 
-import { fakeGitHub, pullRequest, runAction } from "../test/support/fake-github.mjs";
+import { comment, fakeGitHub, pullRequest, runAction } from "../test/support/fake-github.mjs";
 
 const at = (name) => new URL(`../examples/${name}`, import.meta.url);
 const read = (name) => readFileSync(at(name), "utf8");
@@ -35,16 +35,18 @@ export const filesFrom = (diff) =>
 
 const run = async (name) => {
   const files = filesFrom(read(`source/${name}.diff`));
-  const api = await fakeGitHub({ files });
+  const pull = pullRequest({ body: "", files });
+  const comments = [comment(1, read(`source/${name}.answers.md`))];
+  const api = await fakeGitHub({ files, comments, pull: pull.pull_request });
   try {
-    const result = await runAction(api, pullRequest({ body: read(`source/${name}.description.md`), files }));
+    const result = await runAction(api, pull);
     // what the runner shows in the list of checks: the message without the command around it
     const log = result.stdout
       .trim()
       .split("\n")
       .map((l) => l.replace(/^::(\w+) [^:]*::/, (_, level) => `${level}: `))
       .join("\n");
-    return { comment: api.comments[0].body, check: `exit code ${result.code}\n${log}\n` };
+    return { comment: api.comments[1].body, check: `exit code ${result.code}\n${log}\n` };
   } finally {
     await api.close();
   }

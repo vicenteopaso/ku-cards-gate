@@ -126,7 +126,7 @@ test("REQ-0005-03, REQ-0005-04: settings: off, required, custom cards, no pictur
   assert.equal(gate([file("src/pay/a/b.ts", "+x")], ALWAYS, custom).status["PAY-01"], "missing");
   assert.match(
     gate([], "").comment,
-    /<img src="https:\/\/raw\.githubusercontent\.com\/vicenteopaso\/ku-cards\/v0\.1\.0\/dist\/png\/KU-14\.png" width="160" alt="Card KU-14">/,
+    /<img src="https:\/\/raw\.githubusercontent\.com\/vicenteopaso\/ku-cards\/v0\.1\.0\/dist\/png\/KU-14\.png" width="120" alt="Card KU-14">/,
   );
   assert.doesNotMatch(gate([], "", { images: false }).comment, /<img|<table/);
 });
@@ -225,8 +225,8 @@ test("REQ-0004-03: the comment stays small, even with everything open", () => {
     "",
   );
   assert.equal(g.open.length, 7);
-  assert.equal(g.comment.match(/<img /g).length, 3);
-  assert.ok(g.comment.length < 5000, `${g.comment.length} characters`);
+  assert.equal(g.comment.match(/<img /g).length, 8); // and the card for the reviewer
+  assert.ok(g.comment.length < 8000, `${g.comment.length} characters`);
 });
 
 test("REQ-0004-07: the comment never outgrows what GitHub accepts", () => {
@@ -277,7 +277,7 @@ test("REQ-0005-12: cards for releases stay out of the way until a team says what
   }
   assert.match(
     gate([], body, settings, 3, { baseBranch: "production" }).comment,
-    /### Before it ships\n\n\*\*[^*]+\?\*\* <sub>KU-\d+<\/sub>/,
+    /### Before it ships\n\n<table>[^\n]*\n<tr>.*alt="Card KU-\d+".*\n\n\*\*[^*]+\?\*\*<br><sub>KU-\d+<\/sub>/,
   );
 });
 

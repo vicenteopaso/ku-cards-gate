@@ -1,34 +1,51 @@
 // One run of the gate: read the settings and the diff, judge, report.
 
+import { readText } from "../domain/answers.mjs";
 import { ConfigError, parseConfig, reasonToSkip } from "../domain/config.mjs";
 import { borrowed, copyrightHolders } from "../domain/detect/borrowed.mjs";
 import { declaredIn, dependency, isManifest } from "../domain/detect/dependency.mjs";
 import { env, namesInDotenv } from "../domain/detect/env.mjs";
 import { compareTexts, makeFile, matchesAny, readFiles } from "../domain/diff.mjs";
 import { judge } from "../domain/judge.mjs";
-import { entriesOf, FOLDER, keptAnswers, ledgerProblems, readLedger, savesAnswers } from "../domain/ledger.mjs";
+import {
+  entriesIn,
+  entriesOf,
+  FOLDER,
+  keptAnswers,
+  ledgerProblems,
+  numberIn,
+  readLedger,
+  savesAnswers,
+} from "../domain/ledger.mjs";
+import { toFold } from "../domain/replies.mjs";
 import { oneLine } from "../domain/text.mjs";
 import { ApiError, MAX_FILES } from "../infra/github.mjs";
 import {
   failureMessage,
   followUpMessage,
+  isOwn,
   ledgerMessage,
-  MARKER,
   renderComment,
   renderNotChecked,
 } from "../ui/comment.mjs";
+import { readReplies } from "./replies.mjs";
 
 /** @typedef {import("../../types/index.d.ts").Api} Api */
+/** @typedef {import("../../types/index.d.ts").Card} Card */
 /** @typedef {import("../../types/index.d.ts").ChangedFile} ChangedFile */
 /** @typedef {import("../../types/index.d.ts").Config} Config */
 /** @typedef {import("../../types/index.d.ts").Deck} Deck */
 /** @typedef {import("../../types/index.d.ts").GateEvent} GateEvent */
+/** @typedef {import("../../types/index.d.ts").Judged} Judged */
+/** @typedef {import("../../types/index.d.ts").Judgement} Judgement */
 /** @typedef {import("../../types/index.d.ts").ListedFile} ListedFile */
 /** @typedef {import("../../types/index.d.ts").Mode} Mode */
 /** @typedef {import("../../types/index.d.ts").Outcome} Outcome */
 /** @typedef {import("../../types/index.d.ts").Place} Place */
 /** @typedef {import("../../types/index.d.ts").PullRequest} PullRequest */
+/** @typedef {import("../../types/index.d.ts").Reply} Reply */
 /** @typedef {import("../../types/index.d.ts").Reporter} Reporter */
+/** @typedef {import("../../types/index.d.ts").Said} Said */
 
 const TITLE = "Known unknowns";
 
@@ -37,6 +54,19 @@ class NotChecked extends Error {}
 
 /** @param {unknown} error */
 const messageOf = (error) => (error instanceof Error ? error.message : String(error));
+
+/**
+ * The pull request as it is now. A check that runs again gets the event of back then.
+ *
+ * @param {Api} api @param {PullRequest} pr
+ */
+const findPull = async (api, { number }) => {
+  try {
+    return await api.pull(number);
+  } catch (error) {
+    throw new NotChecked(`The pull request could not be read. ${messageOf(error)}.`);
+  }
+};
 
 /**
  * The base branch as it is now. What it says about the check counts for every pull request,
@@ -52,13 +82,13 @@ const findTip = async (api, { baseBranch }) => {
   }
 };
 
-/** @param {Api} api @param {PullRequest} pr @param {string} tip @param {string} path @param {Deck} deck */
-const readConfig = async (api, pr, tip, path, deck) => {
+/** @param {Api} api @param {Place} place @param {string} tip @param {string} path @param {Deck} deck */
+const readConfig = async (api, place, tip, path, deck) => {
   try {
     // from the base branch, so a pull request cannot loosen its own gate
     const config = parseConfig(await api.optional(path, tip), deck);
     // where nothing can read the description, the ledger is the only place for the answers
-    return pr.body === null && !config.ledger ? { ...config, ledger: FOLDER } : config;
+    return place === "file" && !config.ledger ? { ...config, ledger: FOLDER } : config;
   } catch (error) {
     throw new NotChecked(
       error instanceof ConfigError
@@ -129,22 +159,49 @@ const readEntries = async (api, pr, paths) => {
  * be read, the comment says so: a large ledger must not stop every pull request.
  *
  * @param {Api} api @param {string} tip @param {Config} config
- * @param {{ number: number, added: string[] }} own its number and its entries, which the base
- *   branch has as well once it is merged
+ * @param {{ number: number, added: string[], hasNotes: boolean }} own its number and its entries,
+ *   which the base branch has as well once it is merged
  * @param {Deck} deck @param {Reporter} say
  * @returns {Promise<Map<string, string> | null>}
  */
-const readKept = async (api, tip, { ledger, custom }, { number, added }, deck, say) => {
+const readKept = async (api, tip, { ledger, custom }, { number, added, hasNotes }, deck, say) => {
   if (!ledger) return new Map();
   try {
     const files = await api.folder(ledger, tip);
     const own = [...added, ...entriesOf(files, ledger, number).map((f) => f.path)];
-    const older = files.filter((f) => !own.includes(f.path));
-    return keptAnswers(older, ledger, [...deck.cards, ...custom]);
+    const older = entriesIn(files, ledger).filter((f) => !own.includes(f.path));
+    const notes = (hasNotes ? await api.notes() : [])
+      .map(({ text }) => ({ text, about: numberIn(text) }))
+      .filter(({ about }) => about !== number)
+      .map(({ text, about }) => ({ text, path: `pull request ${about}` }));
+    return keptAnswers([...notes, ...older], [...deck.cards, ...custom]);
   } catch (error) {
     say.warning(TITLE, `The older entries of the ledger could not be read. ${messageOf(error)}.`);
     return null;
   }
+};
+
+/** @param {Api} api @param {PullRequest} pr @param {Config} config @param {Deck} deck */
+const readComments = async (api, pr, config, deck) => {
+  try {
+    return await readReplies(api, { number: pr.number, author: pr.author ?? "" }, config, [
+      ...deck.cards,
+      ...config.custom,
+    ]);
+  } catch (error) {
+    throw new NotChecked(`The comments with the answers could not be read. ${messageOf(error)}.`);
+  }
+};
+
+/** Answers in the description, which count no more. They would stand there twice. @param {PullRequest} pr @param {Card[]} cards */
+const noteOnTheDescription = ({ body }, cards) => {
+  const { answers } = readText(body ?? "", cards, { isLoose: false });
+  const ids = [...answers].filter(([, { text }]) => text).map(([id]) => id);
+  return ids.length
+    ? [
+        `the description answers ${ids.join(", ")}. Answers count in a comment only. Post them as one, and take them out of the description.`,
+      ]
+    : [];
 };
 
 const WORKFLOWS = ".github/workflows";
@@ -222,7 +279,7 @@ const readHolders = async (api, tip, files, owner) => {
  */
 const publish = async (api, number, body) => {
   try {
-    const own = await api.findComment(number, MARKER);
+    const own = (await api.comments(number)).find(isOwn);
     if (!own) await api.createComment(number, body);
     else if (own.body.trim() !== body.trim()) await api.updateComment(own.id, body);
     return null;
@@ -234,16 +291,28 @@ const publish = async (api, number, body) => {
   }
 };
 
+/** Fold the comments that the board now stands in for. Nobody loses anything when that fails. @param {Api} api @param {Reply[]} replies @param {Judgement} result @param {Reporter} say */
+const foldReplies = async (api, replies, result, say) => {
+  for (const { node, url } of toFold(replies, result)) {
+    try {
+      await api.fold(node);
+    } catch (error) {
+      say.notice(TITLE, `The comment ${url} could not be folded. ${messageOf(error)}.`);
+    }
+  }
+};
+
 /** @param {ListedFile} f */
 const bothNames = (f) => [f.filename, f.previousFilename ?? f.filename];
 
 /**
- * @param {{ event: GateEvent, api: Api, deck: Deck, mode: Mode, configPath: string, workflowPath: string, say: Reporter, restarts?: boolean }} input
- *   restarts: an edit of the description starts this check again
+ * @param {{ event: GateEvent, api: Api, deck: Deck, mode: Mode | null, configPath: string, workflowPath: string, pictures?: string, say: Reporter, place: Place }} input
+ *   mode: null leaves it to the settings; pictures: where the answered cards are; place: where
+ *   the answers are
  * @returns {Promise<Outcome>}
  */
-export const run = async ({ event, api, deck, mode, configPath, workflowPath, say, restarts = true }) => {
-  const pr = event.pullRequest;
+export const run = async ({ event, api, deck, mode, configPath, workflowPath, pictures, say, place }) => {
+  let pr = event.pullRequest;
   if (!pr) {
     if (event.name === "merge_group") {
       say.notice(TITLE, "Nothing to do in a merge queue: the answers were checked on the pull request.");
@@ -252,16 +321,19 @@ export const run = async ({ event, api, deck, mode, configPath, workflowPath, sa
     say.error(TITLE, `The gate runs on pull_request events, not on ${oneLine(event.name) || "this one"}.`);
     return { result: "error", open: [], summary: "", failed: true };
   }
-  const block = mode === "block";
+  let block = mode !== "advise";
   /** @param {string} why @returns {Outcome} */
   const skip = (why) => {
     say.notice(TITLE, `Not checked: ${oneLine(why, 200)}.`);
     return { result: "skipped", open: [], summary: "", failed: false };
   };
 
+  const isOnGitHub = place === "comment";
   try {
+    if (isOnGitHub) pr = await findPull(api, pr);
     const tip = await findTip(api, pr);
-    const config = await readConfig(api, pr, tip, configPath, deck);
+    const config = await readConfig(api, place, tip, configPath, deck);
+    block = (mode ?? config.mode ?? "block") === "block";
     const reason = reasonToSkip(config, pr);
     if (reason) return skip(reason);
     const listed = await listFiles(api, pr);
@@ -276,7 +348,10 @@ export const run = async ({ event, api, deck, mode, configPath, workflowPath, sa
     }
     const { files, generated } = await readDiff(api, pr, config, others);
     const entries = await readEntries(api, pr, added);
-    const kept = await readKept(api, tip, config, { number: pr.number, added }, deck, say);
+    const { replies, answers } = isOnGitHub
+      ? await readComments(api, pr, config, deck)
+      : { replies: [], answers: new Map() };
+    const kept = await readKept(api, tip, config, { number: pr.number, added, hasNotes: isOnGitHub }, deck, say);
     const { owner } = event;
     const knownVariables = await readKnownVariables(api, tip, files);
     const holders = await readHolders(api, tip, files, owner);
@@ -285,7 +360,8 @@ export const run = async ({ event, api, deck, mode, configPath, workflowPath, sa
       deck,
       config,
       files,
-      body: pr.body ?? "",
+      replies: answers,
+      body: place === "description" ? (pr.body ?? "") : "",
       filed: entries.map((e) => e.text).join("\n\n"),
       number: pr.number,
       baseBranch: pr.baseBranch,
@@ -295,27 +371,33 @@ export const run = async ({ event, api, deck, mode, configPath, workflowPath, sa
     });
 
     const paths = listed.flatMap(bothNames);
-    const notes = [];
+    const notes = isOnGitHub ? noteOnTheDescription(pr, [...deck.cards, ...config.custom]) : [];
     if (paths.includes(configPath))
       notes.push("this pull request changes the settings of this check. They count after the merge.");
     if (paths.includes(workflowPath)) notes.push("this pull request changes the workflow that runs this check.");
     if (!kept)
       notes.push("the older entries of the ledger could not be read, so nobody has compared these answers with them.");
-    /** @type {Place} */
-    const place = pr.body === null ? "file" : restarts ? "description" : "description, then run again";
-    const described = config.ledger && pr.body !== null ? [{ path: "", text: pr.body }] : [];
-    const problems = ledgerProblems(rewritten, [...described, ...entries], pr.baseBranch);
-    // outside GitHub nothing saves a description yet
-    const saved = Boolean(described.length) && (restarts ? await readSaves(api, tip, say) : false);
+    const written = [...answers.values()].map(({ text }) => ({ path: "", text }));
+    if (place === "description") written.push({ path: "", text: pr.body ?? "" });
+    const problems = ledgerProblems(rewritten, config.ledger ? [...written, ...entries] : entries, pr.baseBranch);
     const ledger = config.ledger
-      ? { folder: config.ledger, number: pr.number, entries: added, problems, saved }
+      ? {
+          folder: config.ledger,
+          number: pr.number,
+          entries: added,
+          problems,
+          // outside GitHub nothing keeps a description yet
+          saved: isOnGitHub ? await readSaves(api, tip, say) : false,
+        }
       : undefined;
     // an answer that nobody asked for never fails the check
     const waits = config.followUps === "block" ? result.followUps.filter((row) => !row.extra) : [];
-    const summary = renderComment({ deck, config, result, mode, notes, ledger, place, waits });
+    const shown = block ? "block" : "advise";
+    const summary = renderComment({ deck, config, result, mode: shown, notes, ledger, place, waits, pictures });
 
     const problem = await publish(api, pr.number, summary);
     if (problem) say.notice(TITLE, `No comment was posted. ${problem} The same text is in the job summary.`);
+    else await foldReplies(api, replies, result, say);
     for (const row of result.open) say[block ? "error" : "warning"](TITLE, failureMessage(row));
     for (const row of result.followUps)
       say[block && waits.includes(row) ? "error" : "warning"](TITLE, followUpMessage(row));
@@ -323,7 +405,8 @@ export const run = async ({ event, api, deck, mode, configPath, workflowPath, sa
     const open = result.open.map((r) => r.card.id);
     if (!open.length) say.notice(TITLE, "Every question has an answer.");
     const good = !open.length && !problems.length && !waits.length;
-    const judged = { result, ledger, notes, place, waits };
+    /** @type {Judged} */
+    const judged = { result, ledger, notes, place, waits, mode: shown };
     return { result: good ? "pass" : block ? "fail" : "advise", open, summary, failed: block && !good, judged };
   } catch (error) {
     // an unexpected error is described in the log only: the comment may be public

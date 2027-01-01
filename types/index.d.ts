@@ -93,7 +93,14 @@ export interface Filter {
   authors: string[];
 }
 
+/** Who has to answer: a person, an agent, or anyone. */
+export type Wanted = "human" | "ai" | "either";
+
 export interface Config {
+  /** What the check does while a question is open. Null when the settings do not say. */
+  mode: Mode | null;
+  /** Who has to answer, for every card and for single ones. */
+  answeredBy: { all: Wanted; cards: Record<string, Wanted> };
   cards: Record<string, string>;
   custom: Card[];
   ignore: string[];
@@ -102,7 +109,7 @@ export interface Config {
   images: boolean;
   /** Ask one fixed card and draw the others for each pull request. Null asks the same ones every time. */
   shuffle: { fixed: string } | null;
-  /** The folder that keeps the answers of every pull request. Null keeps them nowhere. */
+  /** The folder with the answers that are files. Null keeps no answers at all. */
   ledger: string | null;
   /** What happens with an answer that calls for action while nobody has dealt with it: show it, or fail as well. */
   followUps: "show" | "block";
@@ -112,7 +119,23 @@ export interface Config {
 
 export type AnswerKind = "empty" | "placeholder" | "copied" | "nothing" | "vague" | "text";
 export type Status =
-  "answered" | "missing" | "placeholder" | "copied" | "vague" | "repeated" | "contradicted" | "unnamed";
+  "answered" | "missing" | "placeholder" | "copied" | "vague" | "repeated" | "contradicted" | "unnamed" | "writer";
+
+/** Who wrote an answer, as far as anyone can tell. "unsaid": nobody has said, and the account does not tell. */
+export interface Writer {
+  kind: "person" | "agent" | "unsaid";
+  /** The name of the agent. */
+  name?: string;
+}
+
+/** One answer, with everything that is known about where it comes from. */
+export interface Said {
+  text: string;
+  by: Writer;
+  /** The account that posted it, and where to read it. Only when it is a comment. */
+  login?: string;
+  url?: string;
+}
 
 /** The fixed card, one drawn for this pull request, or one dealt instead of the card with this number. */
 export interface Dealt {
@@ -125,6 +148,10 @@ export interface Row {
   extra?: boolean;
   card: Card;
   answer?: string;
+  /** Who wrote it, and where. */
+  said?: Said;
+  /** Only when the settings want a person or an agent for this card. */
+  wanted?: Wanted;
   findings: Finding[];
   status: Status;
   /** The answer is a bare "nothing", and that is fine. */
@@ -154,8 +181,11 @@ export interface Judgement {
 
 export type Mode = "block" | "advise";
 
-/** Where the author answers: in the description, or in a new file where nothing can read that. */
-export type Place = "description" | "description, then run again" | "file";
+/**
+ * Where the author answers: in a comment on GitHub. Elsewhere in the description, after which
+ * somebody runs the job again, or in a new file where nothing can read the description.
+ */
+export type Place = "comment" | "description" | "file";
 
 /** What this pull request brings to the ledger. */
 export interface LedgerPart {
@@ -163,16 +193,16 @@ export interface LedgerPart {
   number: number;
   /** Its new files, which hold answers. */
   entries: string[];
-  /** The path is "" for the description. */
+  /** The path is "" for an answer that is not in a file. */
   problems: { path: string; problem: "rewritten" | "secret"; restore?: string }[];
-  /** Are the answers in the description kept after the merge? Null when nobody can tell. */
+  /** Are the answers kept after the merge? Null when nobody can tell. */
   saved: boolean | null;
 }
 
 /** The parts of the webhook payload that the gate uses, checked. */
 export interface PullRequest {
   number: number;
-  /** Null when the pipeline did not hand over the description. The answers are in a new file then. */
+  /** Null when the pipeline did not hand over the description. Outside GitHub, the answers are in a new file then. */
   body: string | null;
   /** Null when the pipeline does not say who it is. */
   author: string | null;
@@ -191,12 +221,22 @@ export interface GateEvent {
   pullRequest?: PullRequest;
 }
 
+/** A comment that somebody wrote, changed or removed. */
+export interface ReplyEvent {
+  owner?: string;
+  /** Number of the pull request or issue it belongs to. */
+  number: number;
+  isPull: boolean;
+  isOpen: boolean;
+}
+
 /** What the command knows about the change before it reads it. */
 export interface Change {
   number: number;
   /** The branch it goes into. */
   base: string;
-  mode: Mode;
+  /** Null leaves it to the settings. */
+  mode: Mode | null;
   configPath: string;
   labels: string[] | null;
   owner?: string;
@@ -209,7 +249,40 @@ export interface FileText {
 
 export interface Comment {
   id: number;
+  /** Its name in GraphQL. */
+  node: string;
   body: string;
+  url: string;
+  /** Empty when the account is gone. */
+  login: string;
+  isBot: boolean;
+  /** The app that posted it in the name of the account, if one did. */
+  app?: string;
+  /** Why it is folded, such as "resolved" or "spam". Null when it is not. */
+  folded: string | null;
+}
+
+/** A comment that holds answers. */
+export interface Reply {
+  comment: Comment;
+  said: Map<string, Said>;
+  /** There is nothing else in it, so the board can stand in for it. */
+  isOnlyAnswers: boolean;
+}
+
+/** A run of the workflow that holds the check. */
+export interface CheckRun {
+  id: number;
+  isDone: boolean;
+  /** "success", "failure", "cancelled", "action_required" and so on. Empty until it is done. */
+  conclusion: string;
+}
+
+export interface Runs {
+  wait(ms: number): Promise<void>;
+  /** The newest run of a workflow for a commit, or null when there is none. */
+  latest(workflow: string, sha: string): Promise<CheckRun | null>;
+  again(id: number, onlyFailed: boolean): Promise<void>;
 }
 
 export interface Api {
@@ -223,9 +296,18 @@ export interface Api {
   paths(ref: string): Promise<string[]>;
   /** Every text file in a folder at a commit, three levels deep. Empty when there is no such folder. */
   folder(path: string, ref: string): Promise<FileText[]>;
+  /** A pull request as it is now. Only on GitHub. */
+  pull(number: number): Promise<PullRequest>;
   changedFiles(number: number): Promise<number>;
   files(number: number): Promise<ListedFile[]>;
-  findComment(number: number, marker: string): Promise<Comment | null>;
+  /** Every comment below a pull request, the oldest first. Only on GitHub. */
+  comments(number: number): Promise<Comment[]>;
+  /** The notes that keep the answers of merged pull requests, by commit. Only on GitHub. */
+  notes(): Promise<FileText[]>;
+  /** May this account write to the repository? */
+  mayWrite(login: string): Promise<boolean>;
+  /** Fold a comment as resolved. */
+  fold(node: string): Promise<void>;
   createComment(number: number, body: string): Promise<void>;
   updateComment(id: number, body: string): Promise<void>;
 }
@@ -244,41 +326,27 @@ export interface Merged {
   title: string;
   body: string;
   url: string;
+  /** Empty when the account is gone. */
+  author: string;
   merged: boolean;
-  /** The branches it came from and went into. */
+  /** The commit that brought it in. Empty when it is not merged. */
+  commit: string;
+  /** The branch it went into. */
   base: string;
-  head: string;
 }
 
-export type Refusal = { result: "refused"; reason: string };
-
-/** GitHub, for the action that writes entries of the ledger. */
-export interface Store extends Pick<Api, "tip" | "optional" | "folder"> {
+/** GitHub, for the action that keeps the answers as Git notes. */
+export interface Store extends Pick<Api, "tip" | "optional" | "comments" | "mayWrite"> {
   wait(ms: number): Promise<void>;
   /** For each commit, the pull requests that it belongs to. */
   pullsBehind(commits: string[]): Promise<Merged[][]>;
   pull(number: number): Promise<Merged | null>;
-  /** Add a new file. "moved": the branch got another commit in between. "gone": there is no such branch. */
-  add(
-    path: string,
-    text: string,
-    message: string,
-    branch: string,
-  ): Promise<{ result: "added" | "moved" | "exists" | "gone" } | Refusal>;
-  /** The commit that a branch points to, or null when there is no such branch. */
-  branch(name: string): Promise<string | null>;
-  /** False when it was there already. */
-  createBranch(name: string, sha: string): Promise<boolean>;
-  /** Delete a branch, but only if it still points to this commit. */
-  removeBranch(name: string, sha: string): Promise<boolean>;
-  /** The number of the open pull request from one branch into another. */
-  openPull(head: string, into: string): Promise<number | null>;
-  createPull(pull: {
-    title: string;
-    body: string;
-    head: string;
-    base: string;
-  }): Promise<{ result: "opened" } | { result: "forbidden" } | Refusal>;
+  /** The newest commit of the notes, or null when there are none yet. */
+  notesTip(): Promise<string | null>;
+  /** Has this commit a note? @param tip the newest commit of the notes */
+  hasNote(tip: string, commit: string): Promise<boolean>;
+  /** Add a note to a commit. False when somebody else was faster, and nothing was written. */
+  addNote(tip: string | null, commit: string, text: string, message: string): Promise<boolean>;
 }
 
 export type Say = (title: string, message: string) => void;
@@ -306,4 +374,5 @@ export interface Judged {
   place: Place;
   /** The follow-ups that the check waits for. */
   waits: Row[];
+  mode: Mode;
 }

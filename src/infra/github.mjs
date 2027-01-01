@@ -1,10 +1,12 @@
 // The few GitHub API calls the check needs. It talks to no other host. What writes to the
 // repository is in store.mjs, which the check never loads.
 
-import { isCommit, isObject, parseFolder, parseListedFiles } from "../domain/event.mjs";
+import { isCommit, isObject, parseComments, parseFolder, parseListedFiles, parsePull } from "../domain/event.mjs";
+import { NOTES } from "../domain/ledger.mjs";
 import { decodeText, oneLine } from "../domain/text.mjs";
 
 /** @typedef {import("../../types/index.d.ts").Api} Api */
+/** @typedef {import("../../types/index.d.ts").Comment} Comment */
 /** @typedef {import("../../types/index.d.ts").ListedFile} ListedFile */
 /** @typedef {{ url: string, graphql?: string, token: string, repo: string, fetch?: typeof globalThis.fetch, wait?: (ms: number) => Promise<void> }} Access */
 
@@ -30,6 +32,10 @@ const ENTRIES = (/** @type {string} */ inside) =>
 /** All the files of a folder in one request. One request for each file would soon reach the limit of the token. */
 const FOLDER = `query ($owner: String!, $name: String!, $at: String!) {
   repository(owner: $owner, name: $name) { object(expression: $at) { ${ENTRIES(ENTRIES(ENTRIES("")))} } }
+}`;
+
+const FOLD = `mutation ($id: ID!) {
+  minimizeComment(input: { subjectId: $id, classifier: RESOLVED }) { minimizedComment { isMinimized } }
 }`;
 
 /** @param {number} ms @returns {Promise<void>} */
@@ -128,7 +134,7 @@ export const createClient = ({
 
 /** @param {Access} access @returns {Api} */
 export const createApi = (access) => {
-  const { call, base, get, ask } = createClient(access);
+  const { call, base, get, ask, graphql } = createClient(access);
 
   /** @type {Api["raw"]} */
   const raw = async (path, ref) => {
@@ -142,6 +148,8 @@ export const createApi = (access) => {
 
   return {
     raw,
+
+    pull: async (number) => parsePull(await get(`/pulls/${number}`)),
 
     /** File text at a commit, or null when there is no such file. */
     async optional(path, ref) {
@@ -199,20 +207,38 @@ export const createApi = (access) => {
       return all;
     },
 
-    /** Our own comment: posted by a bot and starting with the marker. A person can copy the marker, but not both. */
-    async findComment(number, marker) {
+    async comments(number) {
+      /** @type {Comment[]} */
+      const all = [];
       for (let page = 1; page <= MAX_COMMENT_PAGES; page += 1) {
-        const some = await get(`/issues/${number}/comments?per_page=${PER_PAGE}&page=${page}`);
-        if (!Array.isArray(some)) throw new ApiError("GitHub sent something other than a list of comments", 0);
-        for (const c of some.filter(isObject)) {
-          const { id, body, user } = c;
-          const isBot = isObject(user) && user.type === "Bot";
-          if (isBot && typeof id === "number" && typeof body === "string" && body.startsWith(marker))
-            return { id, body };
-        }
-        if (some.length < PER_PAGE) return null;
+        const some = parseComments(await get(`/issues/${number}/comments?per_page=${PER_PAGE}&page=${page}`));
+        all.push(...some);
+        if (some.length < PER_PAGE) break;
       }
-      return null;
+      return all;
+    },
+
+    async notes() {
+      const answer = await ask(FOLDER, { at: `${NOTES}:` });
+      if (!answer) throw new ApiError("GitHub did not list the notes", 0);
+      return parseFolder(answer.object, "");
+    },
+
+    async mayWrite(login) {
+      try {
+        const answer = await get(`/collaborators/${encodeURIComponent(login)}/permission`);
+        return isObject(answer) && (answer.permission === "admin" || answer.permission === "write");
+      } catch (error) {
+        if (error instanceof ApiError && error.status === 404) return false; // no such account any more
+        throw error;
+      }
+    },
+
+    async fold(node) {
+      const answer = await (
+        await call("POST", "/graphql", { body: { query: FOLD, variables: { id: node } }, to: graphql })
+      ).json();
+      if (!isObject(answer) || answer.errors) throw new ApiError("GitHub did not fold it", 0);
     },
 
     async createComment(number, body) {

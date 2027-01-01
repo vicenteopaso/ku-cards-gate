@@ -1,0 +1,19 @@
+name: KU Cards gate, read the answers
+description: When somebody answers a question in a comment, puts the answer on its card and runs the check again if its verdict has changed. Nothing else in CI runs.
+author: Vicente Opaso
+branding:
+  icon: help-circle
+  color: yellow
+inputs:
+  workflow:
+    description: Name of the file in .github/workflows that holds the check.
+    default: ku-cards.yml
+  config-path:
+    description: Path of the optional settings file. It is read from the base branch.
+    default: .github/ku-cards.json
+  github-token:
+    description: Token used to read the comments, to update the one of the gate and to run the check again.
+    default: ${{ github.token }}
+runs:
+  using: node24
+  main: ../src/answer.mjs

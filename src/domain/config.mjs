@@ -12,9 +12,12 @@ import { slugOf } from "./suggest.mjs";
 /** @typedef {import("../../types/index.d.ts").Config} Config */
 /** @typedef {import("../../types/index.d.ts").Deck} Deck */
 /** @typedef {import("../../types/index.d.ts").Filter} Filter */
+/** @typedef {import("../../types/index.d.ts").Wanted} Wanted */
 
 /** @type {Config} */
 export const DEFAULTS = {
+  mode: null,
+  answeredBy: { all: "either", cards: {} },
   cards: {},
   custom: [],
   ignore: [],
@@ -200,6 +203,33 @@ const ledgerSettings = (value) => {
     : fail('ledger must be true, false or a folder in the repository, such as "docs/known-unknowns"');
 };
 
+/** @param {unknown} value @returns {Config["mode"]} */
+const modeSettings = (value) => {
+  if (value === undefined) return null;
+  return value === "block" || value === "advise" ? value : fail('mode must be "block" or "advise"');
+};
+
+/** @param {unknown} v @param {string} what @returns {Wanted} */
+const wanted = (v, what) =>
+  v === "human" || v === "ai" || v === "either" ? v : fail(`${what} must be "human", "ai" or "either"`);
+
+/** @param {unknown} value @param {Card[]} cards built in and custom @returns {Config["answeredBy"]} */
+const answeredBySettings = (value, cards) => {
+  if (value === undefined) return structuredClone(DEFAULTS.answeredBy);
+  if (!isObject(value)) return { all: wanted(value, "answeredBy"), cards: {} };
+  const ids = new Map(cards.map((c) => [c.id.toUpperCase(), c.id]));
+  const { default: all = "either", ...single } = value;
+  /** @type {Record<string, Wanted>} */
+  const settings = {};
+  for (const [name, who] of Object.entries(single)) {
+    const id =
+      ids.get(name.toUpperCase()) ?? fail(`answeredBy has "${name}", which is neither "default" nor one of the cards`);
+    if (settings[id]) fail(twice("answeredBy", name));
+    settings[id] = wanted(who, `answeredBy.${name}`);
+  }
+  return { all: wanted(all, "answeredBy.default"), cards: settings };
+};
+
 /** @param {unknown} value @returns {Config["followUps"]} */
 const followUpSettings = (value) => {
   if (value === undefined) return DEFAULTS.followUps;
@@ -223,9 +253,12 @@ export const parseConfig = (text, deck) => {
   refuseTwice(text);
   const value = onlyKeys(parsed, ["$schema", ...Object.keys(DEFAULTS)], "the file");
   const cards = cardSettings(value.cards ?? {}, deck);
+  const own = custom(value.custom, deck);
   return {
+    mode: modeSettings(value.mode),
+    answeredBy: answeredBySettings(value.answeredBy, [...deck.cards, ...own]),
     cards,
-    custom: custom(value.custom, deck),
+    custom: own,
     ignore: patterns(value.ignore, "ignore"),
     only: filter(value.only, "only", DEFAULTS.only),
     skip: filter(value.skip, "skip", DEFAULTS.skip),

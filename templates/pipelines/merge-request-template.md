@@ -2,7 +2,7 @@
 
 ## Known unknowns
 
-<!-- How to answer: .github/ku-cards.md. Text in comments like this one does not count. -->
+<!-- How to answer: .ku-cards.md. Text in comments like this one does not count. -->
 
 ### KU-14 What did you assume and never check?
 

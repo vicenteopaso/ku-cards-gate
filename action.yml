@@ -6,8 +6,8 @@ branding:
   color: yellow
 inputs:
   mode:
-    description: '"block" fails the check when an answer is missing or contradicted. "advise" only comments and never fails.'
-    default: block
+    description: 'Better set in the settings file, which the other workflows read too. "block" fails the check when an answer is missing or contradicted. "advise" only comments and never fails. Empty leaves it to the settings, and "block" is their default.'
+    default: ""
   config-path:
     description: Path of the optional settings file. It is read from the base branch.
     default: .github/ku-cards.json

@@ -1,5 +1,5 @@
 // Writes the files that repeat text from the cards, so that text has one source:
-// the instructions for agents, the pull request template, and the table and the sample
+// the instructions for agents, the template for merge requests, and the table and the sample
 // comment in the README.
 //
 //   node scripts/generate.mjs          write them
@@ -66,7 +66,7 @@ export const instructions = (deck) => {
 
 <!-- Written by scripts/generate.mjs in ku-cards-gate. The questions are from ${deck.name} ${deck.version} by ${deck.author}, ${deck.licence.name} with an additional permission: ${deck.repository} -->
 
-${deck.name} (short for ${deck.longName}) are questions about what the author of a change does not know. Answer them in the description of every pull request or merge request you open or update. In some pipelines they go into a file instead: see [where the answers go](#where-the-answers-go). A check reads the answers next to the diff, and the reviewer reads them first.
+${deck.name} (short for ${deck.longName}) are questions about what the author of a change does not know. Answer them on every pull request or merge request you open or update. On GitHub you do that with a comment, elsewhere in another place: see [where the answers go](#where-the-answers-go). A check reads the answers next to the diff, and the reviewer reads them first.
 
 ## Answer this every time
 
@@ -82,7 +82,7 @@ ${others.map((c) => `- ${always(c)}`).join("\n")}
 
 **With a shuffle,** the check draws two from ${pile[0].id} to ${pile.at(-1).id} for each pull request. Nobody knows them before it is open:
 
-1. Open the pull request with the answers that you can give.
+1. Open the pull request, and give the answers that you can give.
 2. Read which two the check has drawn. It fails or warns until they are answered.
 3. Add your answers. If one has nothing to say, write "Nothing" or "n/a", and the check draws another, once.
 
@@ -115,14 +115,29 @@ Use a heading with the number of the card, and write the answer under it:
 ${heading(example)}
 
 ${example.good}
+
+Answered-by: Claude
 \`\`\`
 
 - Write what you did not check, not that everything is fine. "I do not know" is a good answer when you say what it is that you do not know.
 - Never make up an answer to get past the check. The check cannot tell, but a reviewer will rely on it.
 - Say what you ran and what you only read.
 - Two or three sentences are enough.
+- Sign as the last line with \`Answered-by:\` and your name. See [who answers](#who-answers).
 - "TODO", "n/a" and text inside HTML comments do not count.
 - When you push more commits, read your answers again and correct them.
+
+## Who answers
+
+Some repositories want a person to answer, some an agent, and some leave it open. \`"answeredBy"\` in the settings of the check says which, for all cards or for one. Without it, either may answer.
+
+**If you are an agent:**
+
+- Sign every time: \`Answered-by: Claude\`, with your own name. One line at the end counts for all answers above it.
+- Never write \`Answered-by: human\`, also when you use the account of a person or they told you what to write.
+- A card that a person has to answer is not yours to close. Leave your draft, signed with your name, and tell the person which cards wait for them.
+
+**If you are a person,** write \`Answered-by: human\` where the check asks for a person. Elsewhere you need no line.
 
 ## Read your answers again
 
@@ -138,17 +153,24 @@ Read it after each push and each edit: on GitHub the comment, elsewhere the log 
 
 ## Where the answers go
 
-- **On GitHub,** into the description. An edit starts the check again, so you need no new commit.
-- **On GitLab,** into the description as well, if the job uses \`--description-file\`, as our setup does. An edit starts nothing there: run the job again.
+- **On GitHub,** into one comment on the pull request, as soon as it is open. Not into the description: nothing there counts. With the command line: \`gh pr comment 41 --body-file answers.md\`. A few seconds later the answers are on the cards in the comment of the check, and your own comment is folded. If that changes the result, the check runs again by itself. Nothing else does. To correct an answer, write a new comment with that card, or edit yours. The newest counts. Reviewers can answer in the same way, under a heading with the number of the card.
+- **On GitLab,** into the description, if the job uses \`--description-file\`, as our setup does. An edit starts nothing there: run the job again.
 - **In any other pipeline,** see whether the job uses \`--description-file\`. If it does not, the check cannot see the description. Add a file such as \`known-unknowns/41-order-export.md\`. Start it with a heading that says what the change does, then write the answers as above.
 
 ## What stays in the repository
 
-Answers in a file are merged with the change and stay. With \`"ledger"\` in the settings, answers in a description on GitHub stay too: after the merge, a workflow saves them as a file, so do not add one yourself. The folder is \`known-unknowns\`, unless \`"ledger"\` names another.
+With \`"ledger"\` in the settings, answers on GitHub stay: after the merge, a workflow attaches them to the commit as a Git note. You add nothing yourself. Answers in a file are merged with the change and stay too. Their folder is \`known-unknowns\`, unless \`"ledger"\` names another.
+
+To read what others did not know about the code you are changing, when \`git blame\` has given you a commit:
+
+\`\`\`bash
+git fetch origin refs/notes/ku-cards:refs/notes/ku-cards
+git notes --ref=ku-cards show <commit>
+\`\`\`
 
 - Everyone who can read the code can read it, for years. Leave out keys, passwords and personal data.
 - Never copy an answer from an older entry. The check compares them and refuses the same words.
-- Never change, move or delete an entry that is already there. If one turns out to be wrong, say so in an answer of yours.
+- Never change, move or delete an entry or a note that is already there. If one turns out to be wrong, say so in an answer of yours.
 `;
 };
 
@@ -165,10 +187,17 @@ export const ledger = (deck) => {
   const cards = [deck.cards.find((c) => c.kind === "always"), deck.cards.find((c) => c.trigger === "dependency")];
   return `# What we did not know
 
-Each file here belongs to one change. It holds the answers that its author gave to [${deck.name}](${deck.repository}), a few questions about what they did not know, assumed or did not check. They are saved when the change is merged, and they stay.
+Each file here belongs to one change. It holds the answers that its author gave to [${deck.name}](${deck.repository}), a few questions about what they did not know, assumed or did not check. They were merged with the change, and they stay.
 
-- **Looking into a problem?** Find the change with \`git blame\` and the number of its pull request, then read the file with that number here. The cause may be written down already.
-- **Adding a change?** Answer in the description of the pull request, and the file comes by itself after the merge. Only where the check cannot read the description, add one file with your answers. Write what you did not check, not that everything is fine. Leave out keys, passwords and personal data.
+**On GitHub, newer answers are not in this folder.** They are attached to the commit that they are about, as [Git notes](https://git-scm.com/docs/git-notes). This brings them to your copy and shows them in the log:
+
+\`\`\`bash
+git fetch origin refs/notes/ku-cards:refs/notes/ku-cards
+git log --notes=ku-cards
+\`\`\`
+
+- **Looking into a problem?** Find the commit with \`git blame\`, then read its note, or the file here with the number of its pull request. The cause may be written down already.
+- **Adding a change?** On GitHub, answer in a comment on the pull request, and add nothing here. Only where the check cannot read your answers there, add one file with them. Write what you did not check, not that everything is fine. Leave out keys, passwords and personal data.
 - **Same answer as last time?** Write it anew, for this change. A check refuses a sentence of more than eight words that is already here.
 - **Found a mistake in an old entry?** Leave it as it is and say so in a new one. A check refuses changes to older entries.
 
@@ -180,14 +209,14 @@ An answer is what its author knew that day. Nobody has confirmed that it is true
 ${cards.map((c) => `${heading(c)}\n\n${c.good}`).join("\n\n")}
 \`\`\`
 
-To read every answer to one card, run this in this folder: \`git grep -A 6 -E "^#+ ${cards[0].id}" -- .\`
+To read every answer to one card, run this in this folder: \`git grep -A 6 -E "^#+ ${cards[0].id}" -- .\` For the notes, put their name in place of the folder: \`git grep -A 6 -E "^#+ ${cards[0].id}" refs/notes/ku-cards\`
 `;
 };
 
-/** The part of a pull request template that holds the answers. */
+/** The part of a template for merge requests that holds the answers. */
 const answersPart = (deck) => {
   const of = (kind) => deck.cards.filter((c) => c.kind === kind);
-  return `<!-- How to answer: .github/ku-cards.md. Text in comments like this one does not count. -->
+  return `<!-- How to answer: .ku-cards.md. Text in comments like this one does not count. -->
 
 ${of("always")
   .map((c) => `${heading(c)}\n`)
@@ -201,6 +230,7 @@ ${of("triggered")
 -->`;
 };
 
+/** For GitLab, where the answers are in the description. On GitHub they never are. */
 export const template = (deck) => `## What changed and why
 
 ## Known unknowns
@@ -233,7 +263,7 @@ const main = () => {
   const deck = loadDeck();
   const files = {
     "templates/.github/ku-cards.md": instructions(deck),
-    "templates/.github/PULL_REQUEST_TEMPLATE.md": template(deck),
+    "templates/pipelines/merge-request-template.md": template(deck),
     "templates/AGENTS.md": pointer(
       "Add this to the AGENTS.md in the root of your repository. Codex, GitHub Copilot and other agents read it. So does Claude Code from version 2.1.277, while there is no CLAUDE.md.",
     ),
@@ -246,11 +276,6 @@ const main = () => {
     // the same text: its address is on the site and in older prompts
     "templates/pipelines/ku-cards.md": instructions(deck),
     ".github/ku-cards.md": instructions(deck),
-    ".github/PULL_REQUEST_TEMPLATE.md": between(
-      readFileSync(at(".github/PULL_REQUEST_TEMPLATE.md"), "utf8"),
-      "known-unknowns",
-      `<!-- How to answer: .github/ku-cards.md. The check draws two more questions when the pull request is open. After the merge the answers stay in known-unknowns/. -->\n\n${heading(deck.cards.find((c) => c.kind === "always"))}`,
-    ),
     "README.md": readme(deck),
   };
   if (!process.argv.includes("--check")) {

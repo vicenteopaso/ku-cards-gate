@@ -216,9 +216,14 @@ export const createRepository = ({ baseSha, forkSha, headSha }) => {
       return (await files()).length;
     },
 
-    // nobody to write to: the command shows the result in the log and in its reports
-    findComment: async () => null,
+    // there is no page to read or to write to: the command gets the answers from a file, and
+    // shows the result in the log and in its reports
+    pull: () => Promise.reject(new Error("only GitHub knows the pull request")),
+    comments: async () => [],
     createComment: async () => {},
     updateComment: async () => {},
+    fold: async () => {},
+    mayWrite: async () => false,
+    notes: async () => [],
   };
 };

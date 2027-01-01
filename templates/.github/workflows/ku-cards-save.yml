@@ -1,5 +1,9 @@
-# Only for repositories with "ledger" in .github/ku-cards.json. After a merge, this saves the
-# answers from the description of the pull request as a file in the repository.
+# Only for repositories with "ledger" in .github/ku-cards.json. After a merge, this keeps the
+# answers as a Git note on the merged commit. It adds no commit to a branch and opens no pull
+# request. To read the notes:
+#
+#   git fetch origin refs/notes/ku-cards:refs/notes/ku-cards
+#   git log --notes=ku-cards
 name: Keep the answers
 
 on:
@@ -13,8 +17,8 @@ on:
         required: true
 
 permissions:
-  contents: write # the file with the answers
-  pull-requests: write # to bring that file along if your default branch takes no direct commit
+  contents: write # the note
+  pull-requests: read # the answers
 
 # No concurrency group: a waiting run would be dropped, and its answers with it.
 jobs:
@@ -24,6 +28,6 @@ jobs:
     steps:
       # No checkout: this reads what is merged through the API and runs nothing from it.
       # Pin this to the commit of the release you reviewed.
-      - uses: vicenteopaso/ku-cards-gate/save@v0.3.0
+      - uses: vicenteopaso/ku-cards-gate/save@v0.4.0
         with:
           number: ${{ inputs.number }}

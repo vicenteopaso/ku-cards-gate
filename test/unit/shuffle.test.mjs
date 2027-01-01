@@ -134,7 +134,7 @@ test("REQ-0007-06: a fixed card that the diff triggers cannot be waved away", ()
 test("REQ-0007-07: the comment says why a card is asked, and shows what did not fit", () => {
   const g = gate(answer("KU-14", "n/a"));
   assert.match(g.comment, /Drawn for this pull request\. There is no answer yet\./);
-  assert.match(g.comment, /<sub>KU-14<\/sub>\n> Does not apply\./);
+  assert.match(g.comment, /<sub>KU-14<\/sub>\n\n> Does not apply\./);
   assert.match(g.comment, /Dealt because KU-14 had nothing to say\. There is no answer yet\./);
 });
 

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { ApiError, createApi } from "../../src/infra/github.mjs";
+import { comment } from "../support/fake-github.mjs";
 
 /** An API client whose answers are given in order. Waiting is noted, not done. */
 const client = (...answers) => {
@@ -60,7 +61,7 @@ test("REQ-0006-06: never repeats a request that adds a comment", async () => {
 
 test("REQ-0006-08: does not take an odd answer for an empty one", async () => {
   await assert.rejects(client(json({ message: "moved" })).api.files(1), /not a list/);
-  await assert.rejects(client(json({ message: "moved" })).api.findComment(1, "x"), /list of comments/);
+  await assert.rejects(client(json({ message: "moved" })).api.comments(1), /list of comments/);
   await assert.rejects(client(json([])).api.changedFiles(1), /did not say how many/);
 });
 
@@ -74,12 +75,42 @@ test("REQ-0006-05: file text by commit: missing, binary and too large", async ()
   await assert.rejects(client(new Response("x".repeat(5_000_001))).api.raw("x", "main"), /too large/);
 });
 
-test("REQ-0006-07: skips comments by people and odd entries when it looks for its own", async () => {
-  const mine = { id: 3, user: { type: "Bot" }, body: "MARK three" };
+test("REQ-0006-08: keeps only what the gate uses from a comment, and knows who wrote it", async () => {
   const { api } = client(
-    json([null, { id: 1, user: null, body: "MARK" }, { id: 2, user: { type: "User" }, body: "MARK" }, mine]),
+    json([
+      comment(1, "one"),
+      comment(2, "two", { by: "helper[bot]", folded: "RESOLVED" }),
+      comment(3, "three", { app: "Helper" }),
+      { ...comment(4, null), user: null, minimized: {} },
+    ]),
   );
-  assert.deepEqual(await api.findComment(1, "MARK"), { id: 3, body: "MARK three" });
+  const [first, bot, app, gone] = await api.comments(41);
+  assert.deepEqual(first, {
+    id: 1,
+    node: "IC_1",
+    body: "one",
+    url: "https://github.com/acme/shop/pull/41#issuecomment-1",
+    login: "ana",
+    isBot: false,
+    folded: null,
+  });
+  assert.deepEqual([bot.isBot, bot.folded, app.app, app.isBot], [true, "resolved", "Helper", false]);
+  assert.deepEqual([gone.login, gone.body, gone.folded], ["", "", "unknown"]);
+  await assert.rejects(client(json([null])).api.comments(41), /a comment is not an object/);
+});
+
+test("REQ-0001-11: asks GitHub whether an account may write, and an account that is gone may not", async () => {
+  const may = async (...answers) => client(...answers).api.mayWrite("bo");
+  assert.equal(await may(json({ permission: "admin" })), true);
+  assert.equal(await may(json({ permission: "write" })), true);
+  for (const no of [json({ permission: "read" }), json({ permission: "none" }), json([]), json({}, 404)])
+    assert.equal(await may(no), false);
+  await assert.rejects(may(json({}, 403)), ApiError);
+});
+
+test("REQ-0004-10: a comment that GitHub does not fold is no silent success", async () => {
+  await client(json({ data: { minimizeComment: {} } })).api.fold("IC_1");
+  await assert.rejects(client(json({ errors: [{ type: "FORBIDDEN" }] })).api.fold("IC_1"), /did not fold it/);
 });
 
 test("REQ-0005-08: asks for the commit that a branch points to now", async () => {

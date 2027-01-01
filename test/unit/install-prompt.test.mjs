@@ -39,8 +39,10 @@ test("REQ-0009-01: it installs the version of this repository", () => {
 
 test("REQ-0009-02: its settings are valid, and its own command says so", () => {
   const [settings] = block("json");
-  const { ledger, shuffle } = parseConfig(settings, deck);
+  const { ledger, shuffle, mode, answeredBy } = parseConfig(settings, deck);
   assert.equal(ledger, "known-unknowns");
+  assert.equal(mode, "advise");
+  assert.deepEqual(answeredBy, { all: "either", cards: {} });
   assert.equal(shuffle, null); // a shuffle makes the first check of every pull request fail
 
   const dir = mkdtempSync(join(tmpdir(), "ku-prompt-"));
@@ -65,10 +67,9 @@ test("REQ-0009-03: it announces the questions that the installing pull request r
   const lines = (path) => file(path, read(`templates/${path}`).trimEnd().replace(/^/gm, "+"), { status: "added" });
   const files = [
     ".github/workflows/ku-cards.yml",
+    ".github/workflows/ku-cards-answers.yml",
     ".github/workflows/ku-cards-save.yml",
     ".github/ku-cards.md",
-    ".github/PULL_REQUEST_TEMPLATE.md",
-    "known-unknowns/README.md",
     "AGENTS.md",
   ].map(lines);
   files.push(file(".github/ku-cards.json", block("json")[0].replace(/^/gm, "+"), { status: "added" }));
@@ -114,14 +115,17 @@ test("REQ-0009-04: it asks for a branch and a pull request, and for no more perm
   assert.match(prompt, /Never make up an answer/);
   const granted = (name) =>
     read(`templates/.github/workflows/${name}.yml`)
-      .match(/^permissions:\n((?: {2}.*\n)+)/m)[1]
+      .match(/^ *permissions:\n((?: +[\w-]+: (?:read|write).*\n)+)/m)[1]
       .match(/[\w-]+: (?:read|write)/g);
-  const [check, saving] = prompt.match(/### On GitHub\n([\s\S]*?)### On GitLab/)[1].split("**With the ledger,**");
+  const [, check, answering, saving] = prompt
+    .match(/### On GitHub\n([\s\S]*?)### On GitLab/)[1]
+    .split(/\*\*(?:The check\.|The answers\.|With the ledger,)\*\*/);
   const named = (part) => [...part.matchAll(/`([\w-]+: (?:read|write))` (?:for|to)/g)].map((m) => m[1]);
   assert.deepEqual(named(check), granted("ku-cards"));
+  assert.deepEqual(named(answering), granted("ku-cards-answers"));
   assert.deepEqual(named(saving).slice(0, 2), granted("ku-cards-save"));
   // the owner knows before the choice
-  const question = prompt.match(/^2\. \*\*Keep the answers[\s\S]*?^3\. /m)[0];
+  const question = prompt.match(/^3\. \*\*Keep the answers[\s\S]*?^4\. /m)[0];
   for (const permission of granted("ku-cards-save")) assert.ok(question.includes(`\`${permission}\``), permission);
   assert.match(read("templates/.github/workflows/ku-cards.yml"), /^ {2}ku-cards:$/m); // the name of the check
 });
@@ -169,7 +173,7 @@ test("REQ-0009-07: agents find the rules through AGENTS.md, and nobody gets a ne
 });
 
 test("REQ-0009-08: it says early when no check can stop a merge", () => {
-  const [look, ask] = prompt.split("## 2. Ask me five things");
+  const [look, ask] = prompt.split("## 2. Ask me six things");
   assert.match(look, /repos\/\{owner\}\/\{repo\}\/rulesets/);
   assert.match(look, /403[^\n]*never stop a merge\. Tell me this before your first question/);
   assert.match(ask, /If no check can stop a merge here \(step 1\), say so again/);
@@ -182,6 +186,10 @@ test("REQ-0009-09: there is one text for authors, and it promises no question th
   assert.deepEqual(part("Answer this every time").match(/KU-\d\d/g), ["KU-14"]);
   assert.match(part("Answer two more"), /\*\*With a shuffle,\*\* the check draws two from KU-15 to KU-26/);
   assert.match(part("Read what the check says, also when it passes"), /on GitHub the comment, elsewhere the log/);
-  assert.match(part("Where the answers go"), /On GitHub[^\n]*description[\s\S]*On GitLab[^\n]*run the job again/);
+  assert.match(
+    part("Where the answers go"),
+    /On GitHub[^\n]*one comment[^\n]*Not into the description[\s\S]*On GitLab[^\n]*run the job again/,
+  );
+  assert.match(part("Who answers"), /Never write `Answered-by: human`/);
   assert.match(part("What stays in the repository"), /for years\. Leave out keys, passwords and personal data/);
 });

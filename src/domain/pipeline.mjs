@@ -46,8 +46,9 @@ const branchOf = (value) => {
   return name;
 };
 
-/** @param {string | undefined} value @returns {Mode} */
-const modeOf = (value = "block") => {
+/** Null leaves it to the settings. @param {string | undefined} value @returns {Mode | null} */
+const modeOf = (value) => {
+  if (value === undefined) return null;
   if (value !== "block" && value !== "advise") throw new InputError('--mode must be "block" or "advise"');
   return value;
 };

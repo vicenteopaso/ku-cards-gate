@@ -1,0 +1,31 @@
+# When somebody answers a card in a comment, this puts the answer on the card and runs the check
+# in ku-cards.yml again if its verdict has changed. No other workflow runs for an answer.
+name: Known unknowns, answers
+
+on:
+  issue_comment:
+    types: [created, edited, deleted]
+
+permissions: {}
+
+jobs:
+  answers:
+    # A comment without the number of a card starts nothing. Do you have cards of your own, such
+    # as PAY-01? Then add a line with 'PAY-' for each of the two below.
+    if: >-
+      github.event.issue.pull_request && (
+      contains(github.event.comment.body, 'KU-') ||
+      contains(github.event.changes.body.from, 'KU-'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read # settings
+      pull-requests: write # the comment with the cards, and to fold the one with the answers
+      actions: write # to run the check again
+    # One at a time for each pull request. A newer one reads every answer anyway.
+    concurrency:
+      group: ku-cards-answers-${{ github.event.issue.number }}
+    steps:
+      # No checkout: this reads the comments through the API and runs nothing from them.
+      # Pin this to the commit of the release you reviewed.
+      - uses: vicenteopaso/ku-cards-gate/answer@v0.4.0

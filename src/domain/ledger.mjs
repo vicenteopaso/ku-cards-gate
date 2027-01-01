@@ -1,6 +1,6 @@
-// The ledger: a folder in the repository that keeps the answers of every pull request, one
-// file for each. The gate writes it after the merge (ADR-0014). Where nothing can read the
-// description, the change brings the file along. What is in the ledger is never rewritten.
+// The ledger keeps the answers of every pull request. On GitHub, the gate writes them as a Git
+// note to the commit that was merged (ADR-0018). Where it cannot, and before that, they are files
+// in a folder of the repository. What is in the folder is never rewritten.
 
 import { posix } from "node:path";
 
@@ -54,6 +54,12 @@ const numberOf = (path) => Number(/^\d+(?=[-.])/.exec(posix.basename(path))?.[0]
 export const entriesOf = (files, folder, number) =>
   files.filter(({ path }) => isIn(path, folder) && numberOf(path) === number);
 
+/** The branch-like name under which Git keeps these notes. It is not a branch: nothing builds it or merges it. */
+export const NOTES = "refs/notes/ku-cards";
+
+/** The number of the pull request that a note is about, from its first line. @param {string} text */
+export const numberIn = (text) => Number(/^# (\d{1,10}):/.exec(text)?.[1] ?? 0);
+
 /** A step that runs the action that saves the answers, wherever the repository takes it from. */
 const SAVES = /^\s*(?:-\s+)?uses:\s*["']?(?:\S*ku-cards-gate\/|\.\/)save(?:@\S+?)?["']?\s*(?:#.*)?$/m;
 
@@ -73,7 +79,7 @@ const restoreWith = (path, base) =>
  * Why the ledger cannot take these changes, in words for the check and the comment.
  *
  * @param {string[]} rewritten
- * @param {FileText[]} texts what will be kept: the entries, and the description under the path ""
+ * @param {FileText[]} texts what will be kept: the entries, and other answers under the path ""
  * @param {string} [base] the branch the change goes into
  * @returns {{ path: string, problem: "rewritten" | "secret", restore?: string }[]}
  */
@@ -86,18 +92,21 @@ export const ledgerProblems = (rewritten, texts, base = "") => [
   ...texts.filter((t) => hasSecret(t.text)).map(({ path }) => ({ path, problem: /** @type {const} */ ("secret") })),
 ];
 
+/** What is in the folder and not about the folder itself. @param {FileText[]} files @param {string} folder */
+export const entriesIn = (files, folder) =>
+  files.filter(({ path }) => isIn(path, folder) && posix.extname(path).toLowerCase() === ".md");
+
 /**
- * Every answer that the ledger already holds, by its words, with the file it is in. A bare
+ * Every answer that the ledger already holds, by its words, with the place it is in. A bare
  * "nothing" is not in it: that one may be true many times.
  *
- * @param {FileText[]} files what is in the folder on the base branch @param {string} folder @param {Card[]} cards
+ * @param {{ text: string, path: string }[]} entries @param {Card[]} cards
  * @returns {Map<string, string>}
  */
-export const keptAnswers = (files, folder, cards) => {
+export const keptAnswers = (entries, cards) => {
   /** @type {Map<string, string>} */
   const kept = new Map();
-  for (const { path, text } of files) {
-    if (!isIn(path, folder) || posix.extname(path).toLowerCase() !== ".md") continue;
+  for (const { path, text } of entries) {
     const answers = parseAnswers(text, cards);
     for (const card of cards) {
       const answer = splitFollowUp(answers.get(card.id) ?? "").text;

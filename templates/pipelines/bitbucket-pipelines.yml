@@ -10,7 +10,7 @@ pipelines:
           clone:
             depth: full # the whole history
           script:
-            - export KU_CARDS_GATE=v0.3.0 # replace it with the commit of the release, a tag can move
+            - export KU_CARDS_GATE=v0.4.0 # replace it with the commit of the release, a tag can move
             - base="$BITBUCKET_PR_DESTINATION_BRANCH"
             - git fetch --quiet origin "+refs/heads/$base:refs/remotes/origin/$base"
             - gate="$(mktemp -d)/gate"

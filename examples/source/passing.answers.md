@@ -1,9 +1,3 @@
-## What changed and why
-
-Shop owners can now download their orders as a CSV file. Closes #218.
-
-## Known unknowns
-
 ### KU-01 What did you add that someone else maintains?
 
 `csv-stringify`, to get quoting right. It is part of the node-csv project and has no dependencies of its own. I did not compare it with other libraries.
@@ -23,3 +17,5 @@ That no shop has more than about 50,000 orders. The export builds the whole file
 ### KU-16 What did you add that nobody asked for?
 
 Nothing.
+
+Answered-by: Claude

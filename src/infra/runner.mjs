@@ -4,7 +4,7 @@
 
 import { appendFileSync, readFileSync } from "node:fs";
 
-import { parseEvent, parsePush } from "../domain/event.mjs";
+import { isCommit, isObject, parseEvent, parsePush, parseReply } from "../domain/event.mjs";
 import { command, REPORT_URL } from "../domain/text.mjs";
 
 /** @typedef {import("../../types/index.d.ts").Mode} Mode */
@@ -24,7 +24,24 @@ export const reporter = { notice: print("notice"), warning: print("warning"), er
 /** The runner passes the inputs of an action as INPUT_<NAME>. @param {string} name */
 const input = (name) => (env[`INPUT_${name.toUpperCase()}`] ?? "").trim();
 
-/** What both actions need: a way in, and what has happened. */
+/** Where this gate lives, and the cards with an answer on them. */
+const HOME = "vicenteopaso/ku-cards-gate";
+
+/**
+ * The version of the gate that runs, so that a comment keeps its pictures when a later version
+ * moves them. This repository runs its gate from a folder, and then it is the change itself.
+ *
+ * @param {unknown} payload
+ */
+const picturesFor = (payload) => {
+  const { GITHUB_ACTION_REPOSITORY: from, GITHUB_ACTION_REF: version = "", GITHUB_REPOSITORY: here } = env;
+  const pull = here === HOME && isObject(payload) && isObject(payload.pull_request) ? payload.pull_request : {};
+  const head = isObject(pull.head) ? pull.head.sha : undefined;
+  const used = from === HOME && /^[\w./-]+$/.test(version) ? version : isCommit(head) ? head : "main";
+  return `https://raw.githubusercontent.com/${HOME}/${used}/vendor/ku-cards/answered`;
+};
+
+/** What all actions need: a way in, and what has happened. */
 const readRun = () => {
   const token = input("github-token");
   if (!token) throw new Error("github-token is empty");
@@ -41,19 +58,29 @@ const readRun = () => {
 };
 
 export const readSettings = () => {
-  const mode = input("mode") || "block";
-  if (mode !== "block" && mode !== "advise") throw new Error('mode must be "block" or "advise"');
+  const mode = input("mode") || null; // null leaves it to the settings
+  if (mode !== null && mode !== "block" && mode !== "advise") throw new Error('mode must be "block" or "advise"');
   const { payload, ...run } = readRun();
   return {
     ...run,
-    mode: /** @type {Mode} */ (mode),
+    mode: /** @type {Mode | null} */ (mode),
+    pictures: picturesFor(payload),
     event: parseEvent(env.GITHUB_EVENT_NAME ?? "", payload),
     // owner/repo/.github/workflows/file.yml@refs/... -> .github/workflows/file.yml
     workflowPath: env.GITHUB_WORKFLOW_REF?.split("@")[0]?.split("/").slice(2).join("/") ?? "",
   };
 };
 
-/** The settings of the action that saves the answers. */
+/** The settings of the action that an answer starts. */
+export const readAnswerSettings = () => {
+  const workflow = input("workflow") || "ku-cards.yml";
+  if (!/^[\w.-]+\.ya?ml$/.test(workflow))
+    throw new Error('workflow must be the name of a file in .github/workflows, such as "ku-cards.yml"');
+  const { payload, ...run } = readRun();
+  return { ...run, workflow, pictures: picturesFor(payload), event: parseReply(payload) };
+};
+
+/** The settings of the action that keeps the answers. */
 export const readSaveSettings = () => {
   const asked = input("number");
   if (asked && !/^[1-9]\d{0,9}$/.test(asked)) throw new Error("number must be the number of a pull request");

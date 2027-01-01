@@ -22,7 +22,7 @@ const deck = loadDeck();
 test("REQ-0008-08: a short honest answer may be given twice", () => {
   const config = parseConfig('{ "ledger": true }', deck);
   const body = "### KU-14\nI did not check.\n### KU-15\nNo test covers it.\n### KU-16\nI do not know.";
-  const kept = keptAnswers([{ path: "known-unknowns/1-a.md", text: body }], "known-unknowns", deck.cards);
+  const kept = keptAnswers([{ path: "known-unknowns/1-a.md", text: body }], deck.cards);
   assert.deepEqual(judge({ deck, config, files: [], number: 2, kept, body }).open, []);
 });
 
