@@ -56,8 +56,11 @@ Never rewrite an accepted ADR to change the decision. Write a new ADR that super
 | [0011](./0011-shuffle-by-number.md) | Shuffle by the number of the pull request | Accepted | 2026-12-26 |
 | [0012](./0012-the-ledger-travels-with-the-change.md) | The ledger travels with the change | Superseded by ADR-0014 | 2026-12-26 |
 | [0013](./0013-one-command-for-every-other-pipeline.md) | One command for every other pipeline | Accepted | 2026-12-26 |
-| [0014](./0014-the-gate-keeps-the-answers.md) | Answers in the pull request, kept by the gate | Accepted | 2026-12-31 |
+| [0014](./0014-the-gate-keeps-the-answers.md) | Answers in the pull request, kept by the gate | Superseded by ADR-0016 and ADR-0018 | 2026-12-31 |
 | [0015](./0015-follow-up-when-an-answer-calls-for-it.md) | Follow up when an answer calls for it | Accepted | 2026-12-31 |
+| [0016](./0016-answers-in-one-comment.md) | Questions and answers in one comment | Accepted | 2027-01-02 |
+| [0017](./0017-who-has-to-answer.md) | Who has to answer is a setting, and a line says who did | Accepted | 2027-01-02 |
+| [0018](./0018-the-ledger-as-git-notes.md) | The ledger as Git notes on the merged commits | Accepted | 2027-01-02 |
 
 ADRs 0001 to 0003 come from the template and were decided there. The owner accepts a record by merging the pull request that marks it as accepted.
 

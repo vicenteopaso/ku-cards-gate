@@ -36,12 +36,12 @@ Setting up the gate takes a workflow, a settings file, instructions for agents a
 - REQ-0009-01: `templates/install-prompt.md` MUST name only files that this repository has, and MUST install its current version.
 - REQ-0009-02: The settings and the commands in the prompt MUST work as they are written.
 - REQ-0009-03: The prompt MUST announce exactly the questions that the gate asks on the installing pull request.
-- REQ-0009-04: The prompt MUST ask for a branch and a pull request, MUST forbid made-up answers, and MUST NOT ask for more permissions than each workflow has. The one that writes files comes only with the ledger, and the prompt MUST say what it may do before the owner chooses.
+- REQ-0009-04: The prompt MUST ask for a branch and a pull request, MUST forbid made-up answers, and MUST NOT ask for more permissions than each workflow has. The one that writes to the repository comes only with the ledger, and the prompt MUST say what it may do before the owner chooses.
 - REQ-0009-05: The prompt MUST ask for a report when its steps did not work, and MUST NOT let the agent send one before the owner has read it.
 - REQ-0009-06: The prompt MUST start its branch from the default branch on the server, and MUST check that the pull request holds only the files of the installation.
 - REQ-0009-07: The instructions for agents MUST go into `AGENTS.md`. The prompt MUST NOT create a `CLAUDE.md`. One that exists and does not import `AGENTS.md` gets the same text.
 - REQ-0009-08: Where GitHub offers no required checks, the prompt MUST say before its first question that the check cannot stop a merge.
-- REQ-0009-09: Authors get one text, `ku-cards.md`, for every pipeline. It MUST name only the fixed card as asked every time, MUST say where the answers go, MUST ask to read the result also when the check passes, and MUST warn that saved answers stay for good.
+- REQ-0009-09: Authors get one text, `ku-cards.md`, for every pipeline. It MUST name only the fixed card as asked every time, MUST say where the answers go, MUST ask to read the result also when the check passes, MUST tell an agent to sign and never to sign as a person, and MUST warn that kept answers stay for good.
 
 ## 5. Acceptance criteria
 

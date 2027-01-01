@@ -2,88 +2,67 @@
 
 | Field  | Value |
 | ------ | ----- |
-| Spec   | [spec.md](./spec.md), with REQ-0006-10 of [SPEC-0006](../0006-untrusted-input-and-failing-closed/spec.md) and REQ-0010-04 and -09 to -11 of [SPEC-0010](../0010-run-in-any-pipeline/spec.md) |
-| ADR    | [ADR-0014](../../adr/0014-the-gate-keeps-the-answers.md) |
+| Spec   | [spec.md](./spec.md), with REQ-0006-10 of [SPEC-0006](../0006-untrusted-input-and-failing-closed/spec.md) |
+| ADR    | [ADR-0018](../../adr/0018-the-ledger-as-git-notes.md), in place of [ADR-0014](../../adr/0014-the-gate-keeps-the-answers.md) |
 | Status | approved |
 
 ## 1. Approach
 
-The check always reads the description. A second action in the same repository, `save/action.yml`, runs after a merge and writes the entries. Both run the same parser, so what the check accepted is what gets saved.
-
-The command gets the description as a file. The setup for GitLab fetches it in the job.
+An action of its own, `save/action.yml`, runs after a merge. It reads the comments with the same rules as the check, so what the check accepted is what stays. It writes one Git note to the commit of the merge, through the API and without a checkout.
 
 ## 2. Constitution check
 
 | Invariant group | Complies? | Notes |
 | --------------- | --------- | ----- |
-| Governance (01–03, 16–18) | Yes | The owner approved the ADR on 2026-12-31. Entries reach a protected `main` through a pull request. |
-| Architecture (04–07) | Yes | No new layer: `domain/entry.mjs`, `app/save.mjs`, and more calls in `infra/github.mjs` |
-| Security (08–11) | Yes | A second workflow gets `contents: write`. It runs after the merge and runs nothing from the pull request. |
+| Governance (01–03, 16–18) | Yes | Nothing reaches `main`, protected or not. The notes are next to the branches. |
+| Architecture (04–07) | Yes | No new layer. `infra/store.mjs` is the only module that writes to a repository. |
+| Security (08–11) | Yes | `contents: write` in a workflow that runs after the merge, and runs nothing from the pull request. One permission less than before. |
 | Quality (12–15) | Yes | |
-| The gate (19–22) | Yes | GitHub's API only. On GitLab the job talks to its own server, not the command. |
+| The gate (19–22) | Yes | GitHub's API only |
 
 ## 3. Design
 
-**From a push to its entries**
+**From a push to its notes**
 
 1. Read the settings at the tip of the default branch. Without `ledger` there is nothing to do.
 2. Ask GitHub which merged pull requests the commits of the push belong to. A start by hand names one instead.
-3. For each: find the answers in the description, look for secrets, and build the file (`domain/entry.mjs`).
-4. If the number has an entry already, stop there.
-5. Add the file to the default branch. "Is at … but expected …" means that the branch has moved: try again. Any other 409 is a refusal: go through a pull request.
+3. For each: read the comments, take the answers that count, look for secrets, and build the text (`domain/entry.mjs`).
+4. If the commit of the merge has a note, stop there.
+5. Add the note: a tree on top of the newest one, a commit, and `refs/notes/ku-cards` moved to it without force. If GitHub refuses because another note was faster, start again from step 4, up to twelve times.
 
-**Through a pull request**
+**What a note looks like in Git.** A file in the tree of `refs/notes/ku-cards`, with the full SHA of the commit as its name. Git spreads notes over folders when there are many, and reads both forms. So does `hasNote`.
 
-- The branch is always `ku-cards/entries`. GitHub creates a branch once and allows one open pull request for it, so two runs cannot open two.
-- After adding the file, look once more: is the pull request still open, and is the file on its branch? If it was merged in between, start again.
-- When the pull request is merged, the run for that merge deletes the branch, but only if the branch still points to the commit that was looked at (`updateRefs` with `beforeOid`). So a file that another run has just added is never deleted with it.
-
-**Layers and files**
-
-| Layer | New or changed |
-| ----- | -------------- |
-| domain | `entry.mjs` (new): name and text of a file. `ledger.mjs`, `event.mjs`, `judge.mjs`: answers from the description first, secrets in it, the event of a push |
-| app | `save.mjs` (new). `gate.mjs`: description with a ledger, and whether a workflow saves |
-| infra | `github.mjs`: the calls that write. `runner.mjs`: inputs of the second action. `terminal.mjs`: `--description-file` |
-| ui | `comment.mjs`, `report.mjs`: where to answer |
-| entry points | `src/save.mjs` and `save/action.yml` (new) |
+**How the check compares.** One GraphQL question brings all notes, and one the older files of the folder. `domain/ledger.mjs` compares the words of an answer with both.
 
 ## 4. Testing strategy
 
 | Requirement | Unit | E2E |
 | ----------- | ---- | --- |
-| REQ-0008-02, -04, -05, -08, -17 | judge, comment | the action against the local GitHub |
-| REQ-0008-10, -11, -12, -16 | entry | the second action against the local GitHub |
-| REQ-0008-13, -14, -15 | save, with an API that refuses, moves and merges in between | the same |
-| REQ-0006-10 | both workflow templates | |
-| REQ-0010-09, -10 | report | the command |
-| REQ-0010-11 | | the lines of the setup against a local server |
+| REQ-0008-02, -04, -05, -08, -17 | judge, ledger, comment | the check against the local GitHub |
+| REQ-0008-10, -11, -12, -16 | entry | the action that keeps the answers, against the local GitHub |
+| REQ-0008-13, -14, -15 | save, with an API that refuses, and several savers at once | the same |
+| REQ-0006-10 | the workflow templates | |
 
-A random test writes an entry and reads it back: the answers have to be the same.
-
-By hand, in a private scratch repository: a merge that saves directly, the way through a pull request, and three merges at once while that pull request is merged.
+By hand, in a private scratch repository: a merge, a second one on top of it, and `git log --notes=ku-cards` in a clone. The results are in [ADR-0018](../../adr/0018-the-ledger-as-git-notes.md#validation).
 
 ## 5. Risks and mitigations
 
 | Risk | Likelihood | Impact | Mitigation |
 | ---- | ---------- | ------ | ---------- |
-| GitHub words a refusal differently one day | Low | Medium | Only the words for "moved" lead to another try. Anything unknown goes through a pull request or fails, and never counts as saved. |
-| The setting that lets workflows open pull requests is off | High | Low | The run fails, names the setting, and links to the page that opens it by hand. The entry is on the branch. |
-| A repository turns the ledger on and forgets the second workflow | Medium | Medium | The comment says so on every pull request (REQ-0008-17). |
-| A secret in a description that was fine before | Low | Low | Only with a ledger. The message says what to do. |
+| Nobody knows that there are notes | High | Medium | The log of the workflow, the README of the folder, the text for agents and the install prompt all have the command. |
+| Somebody rewrites or deletes the notes | Low | Medium | The history of the notes shows a rewrite. Rules for refs under `refs/notes` do not exist on GitHub. The comments on the pull request remain. |
+| Thousands of notes make the question to GitHub slow | Low | Low | If they cannot be read, the check says that nobody compared, and goes on (REQ-0008-09). |
+| A repository turns the ledger on and forgets the workflow | Medium | Medium | The comment says so on every pull request (REQ-0008-17). |
 
 ## 6. Rollout and rollback
 
-A minor version before 1.0, with a note in the changelog. Repositories with a ledger have to add the second workflow. New files in a pull request still count for this one release.
+A minor version before 1.0, with a note in the changelog. Repositories with a ledger replace `ku-cards-save.yml`. Entries that are files stay, and are protected and compared as before.
 
-It can turn a green check red in one case: a ledger is on, and the description holds a secret of a known kind.
-
-To go back, pin the version before. Entries that are saved stay as they are.
+To go back, pin the version before and put its workflow back. Notes that are there stay, and nothing reads them then.
 
 ## 7. Documentation to update
 
-- [x] `docs/CONFIGURATION.md`, `docs/ARCHITECTURE.md`, `docs/API_PATTERNS.md`, `docs/ERROR_HANDLING.md`, `docs/components/pull-request-comment.md`
-- [x] `sdd.yaml` and the schema
-- [x] `README.md`, the templates for authors, and the README of the folder
+- [x] `docs/CONFIGURATION.md`, `docs/ARCHITECTURE.md`, `docs/API_PATTERNS.md`, `docs/ERROR_HANDLING.md`, `docs/SECURITY_POLICY.md`
+- [x] `sdd.yaml`
+- [x] `README.md`, the text for authors, the README of the folder and the install prompt
 - [x] `CHANGELOG.md`
-- The install prompt comes in a pull request of its own.

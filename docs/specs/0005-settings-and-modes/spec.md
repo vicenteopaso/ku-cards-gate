@@ -50,6 +50,7 @@ Teams differ: some want the gate on pull requests by agents only, some have a fo
 - REQ-0005-11: An unknown mode or an empty token MUST be an error, not a default.
 - REQ-0005-12: Cards of kind `release` MUST stay out of the way until the settings say what a release is, by base branch or by label. For a release the comment MUST suggest one of them, or, when the settings name cards, the gate MUST require these.
 - REQ-0005-13: A setting that can have no effect MUST be a mistake (REQ-0005-07), and the message MUST say what to write instead: a pattern that starts with `./`, `/` or `!`, ends with `/`, or has a choice such as `{a,b}`, and a setting that is there twice, of which only the last would count.
+- REQ-0005-14: The settings MUST accept `mode`, so that the check and the workflow that reads the answers act alike. The input of the action, when it is set, goes first. With neither, the mode is `block`.
 
 ## 5. Acceptance criteria
 
@@ -66,6 +67,7 @@ Teams differ: some want the gate on pull requests by agents only, some have a fo
 - AC-0005-11 (REQ-0005-11): Given the mode `blok`, when the gate starts, then it exits with 1 and names the allowed modes.
 - AC-0005-12 (REQ-0005-12): Given `"release": {"branches": ["production"], "cards": ["KU-42"]}`, when a pull request into `production` does not answer KU-42, then KU-42 is open. Into `main`, it is not asked.
 - AC-0005-13 (REQ-0005-13): Given `"ignore": ["docs/"]`, when the gate runs, then the result is `error` and the message says to write `docs/**`. Given two `skip`, then the message names `skip`.
+- AC-0005-14 (REQ-0005-14): Given `"mode": "advise"` and no input, when a question is open, then the check does not fail. Given the input `block` as well, then it does.
 
 ## 6. Cross-cutting concerns
 
