@@ -4,7 +4,7 @@ import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 
 import { renderJUnit } from "../../src/ui/report.mjs";
-import { comment, fakeGitHub } from "../../test/support/fake-github.mjs";
+import { comment, fakeGitHub, pullRequest } from "../../test/support/fake-github.mjs";
 import { repository } from "../../test/support/repository.mjs";
 import { compare, unread, verdictOf } from "../compare-readers.mjs";
 
@@ -13,6 +13,30 @@ const card = (id) => ({ id, title: "A title", question: "What is this?", reason:
 const row = (id, status) => ({ card: card(id), status, findings: [], answer: "Words." });
 const report = (open, answered, result = "fail") =>
   renderJUnit({ result, judged: { result: { open, answered }, ledger: null, notes: [], waits: [] } }, { said: [] });
+
+/** A repository with these settings and a change. */
+const changed = (settings) => {
+  const repo = repository({ ".github/ku-cards.json": `${JSON.stringify(settings)}\n` });
+  repo.commit({ "notes.txt": "Something new.\n" });
+  repo.git("update-ref", "refs/remotes/origin/main", "main");
+  return repo;
+};
+
+/** Run the script there, after an action with this result on this pull request. */
+const compareIn = async (repo, { pull = {}, comments = [], RESULT, OPEN = "" }) => {
+  const { pull_request } = pullRequest({ body: "", files: [], ...pull });
+  const api = await fakeGitHub({ pull: pull_request, comments });
+  const github = { GITHUB_API_URL: api.url, GITHUB_REPOSITORY: "acme/shop", GITHUB_TOKEN: "test-token" };
+  const about = { RESULT, OPEN, NUMBER: "41", BASE: "main" };
+  const env = { ...process.env, ...github, ...about };
+  const ended = await new Promise((resolve) => {
+    execFile(process.execPath, [SCRIPT], { cwd: repo.root, env }, (error, stdout, stderr) =>
+      resolve({ status: error ? error.code : 0, stdout, stderr }),
+    );
+  });
+  await api.close();
+  return ended;
+};
 
 describe("compare-readers", () => {
   it("reads the verdict from the report that the command writes", () => {
@@ -41,24 +65,9 @@ describe("compare-readers", () => {
   });
 
   it("gives the command the answers that the action reads, also when the ledger is on", async () => {
-    const repo = repository({ ".github/ku-cards.json": '{ "ledger": true }\n' });
+    const repo = changed({ ledger: true });
     try {
-      repo.commit({ "notes.txt": "Something new.\n" });
-      repo.git("update-ref", "refs/remotes/origin/main", "main");
-      repo.commit({ "event.json": JSON.stringify({ pull_request: { user: { login: "ana" } } }) });
-      const run = async (comments, RESULT, OPEN = "") => {
-        const api = await fakeGitHub({ comments });
-        const github = { GITHUB_API_URL: api.url, GITHUB_REPOSITORY: "acme/shop", GITHUB_TOKEN: "test-token" };
-        const about = { RESULT, OPEN, NUMBER: "41", BASE: "main", GITHUB_EVENT_PATH: "event.json" };
-        const env = { ...process.env, ...github, ...about };
-        const ended = await new Promise((resolve) => {
-          execFile(process.execPath, [SCRIPT], { cwd: repo.root, env }, (error, stdout, stderr) =>
-            resolve({ status: error ? error.code : 0, stdout, stderr }),
-          );
-        });
-        await api.close();
-        return ended;
-      };
+      const run = (comments, RESULT, OPEN) => compareIn(repo, { comments, RESULT, OPEN });
       const answers =
         "### KU-14\nThat nobody reads the notes by machine.\n\n### KU-15\nNo test covers a text file.\n\n### KU-16\nNothing.\n";
       const same = await run([comment(1, answers)], "pass");
@@ -68,6 +77,36 @@ describe("compare-readers", () => {
       const ignored = await run([comment(1, answers, { by: "eve" })], "advise", "KU-14,KU-15,KU-16");
       assert.match(ignored.stdout, /both say "advise KU-14,KU-15,KU-16"/);
       assert.equal((await run([], "pass")).status, 1);
+    } finally {
+      repo.remove();
+    }
+  });
+
+  it("expects that the action skips what the settings skip, and nothing else", async () => {
+    const OPEN = "KU-14,KU-15,KU-16";
+    const repo = changed({ skip: { labels: ["trivial"], authors: ["dependabot[bot]"] } });
+    try {
+      for (const pull of [{ author: "dependabot[bot]" }, { labels: ["Trivial"] }]) {
+        const skipped = await compareIn(repo, { pull, RESULT: "skipped" });
+        assert.equal(skipped.status, 0, skipped.stdout + skipped.stderr);
+        assert.match(skipped.stdout, /skips this pull request, as the settings say/);
+        const asked = await compareIn(repo, { pull, RESULT: "advise", OPEN });
+        assert.equal(asked.status, 1);
+        assert.match(asked.stderr, /the settings skip this pull request, but the action says "advise"/);
+      }
+      const other = await compareIn(repo, { RESULT: "skipped" });
+      assert.equal(other.status, 1, "nothing in the settings skips this one");
+      assert.match(other.stderr, /the action says "skipped" and the command says "advise KU-14,KU-15,KU-16"/);
+    } finally {
+      repo.remove();
+    }
+  });
+
+  it("knows without settings that Dependabot is skipped", async () => {
+    const repo = changed({});
+    try {
+      const pull = { author: "dependabot[bot]" };
+      assert.equal((await compareIn(repo, { pull, RESULT: "skipped" })).status, 0);
     } finally {
       repo.remove();
     }
