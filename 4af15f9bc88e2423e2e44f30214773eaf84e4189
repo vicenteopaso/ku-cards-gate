@@ -1,0 +1,67 @@
+# 24: feat: answers in one comment, by a person or an agent, kept as Git notes
+
+The answers of [pull request 24](https://github.com/vicenteopaso/ku-cards-gate/pull/24).
+
+### KU-03: What happens when the service you now call says no?
+
+The address `api.github.com` in `scripts/compare-readers.mjs` is only the default for a script that runs in our CI. If GitHub does not answer, that CI job fails and says so. Nobody who uses the gate runs this script.
+
+Answered-by: Claude (vicenteopaso)
+
+### KU-04: Which test did you silence, and what was it checking?
+
+None is skipped. `REQ-0008-12: a saved entry is found again by its number` in `test/unit/entry.test.mjs` and about twenty others are replaced, because what they tested is gone: entries saved as files, and a branch and a pull request for them. The new ones check the same promises for Git notes: written once, never with a secret, and every note is kept when two runs overlap.
+
+Answered-by: Claude (vicenteopaso)
+
+### KU-05: Who can do something now that they could not do before?
+
+`ku-cards-answers.yml` gets `actions: write` and `pull-requests: write`, to run the check again and to fold comments. GitHub has no smaller permission for a re-run, so that token could also cancel any other run. The workflow starts on a comment by anybody, checks out the default branch and never the pull request. `ku-cards-save.yml` keeps `contents: write` and loses the right to open pull requests.
+
+Answered-by: Claude (vicenteopaso)
+
+### KU-08: What does the pipeline no longer stop?
+
+`pr-checks.yml` no longer skips pull requests from the branch `ku-cards/entries`, because nothing opens them any more. It stops more than before, not less.
+
+Answered-by: Claude (vicenteopaso)
+
+### KU-09: What did you delete, and how do you know nobody needs it?
+
+`BRANCH` and `entryPath`, the name of the branch and of the files for the old ledger. Nothing in this repository imports them. The package is not published, so only a fork could. Old entries in `known-unknowns/` still count and are still protected.
+
+Answered-by: Claude (vicenteopaso)
+
+### KU-11: What happens at ten times the load?
+
+`per_page` is 1, because only the newest run of the check counts. Ten answers at once start ten runs of the answers workflow, one after the other. GitHub keeps one waiting run for each pull request and drops the others, and the last one reads every comment. I tried one answer with other comments right behind it, not ten answers at once.
+
+Answered-by: Claude (vicenteopaso)
+
+### KU-13: Where does this code come from, and may you use it?
+
+`vendor/ku-cards/answered` has pictures, not code: the cards of KU Cards with their white part filled in, made by `scripts/pictures.mjs`. Same licence, CC BY-NC 4.0 with the additional permission. The README next to them says that they are changed copies.
+
+Answered-by: Claude (vicenteopaso)
+
+### KU-14: What did you assume and never check?
+
+That it works for a pull request from a fork. By the documentation of GitHub the check then has a token that may not write, so the cards should first appear with the first answer. I tested this only against our local stand-in for GitHub, not on a real fork.
+
+Follow-up: none, the check fails closed there and its log has the same text. The documentation says it.
+
+Answered-by: Claude (vicenteopaso)
+
+### KU-19: What would you change with one more day?
+
+I would try the ledger in a repository with many hundreds of notes. Each check reads earlier answers to find copies, and I measured that only with a few.
+
+Follow-up: none, a slow read costs seconds and not a wrong verdict.
+
+Answered-by: Claude (vicenteopaso)
+
+### KU-22: Which input would break this?
+
+A comment that writes the number without its hyphen, such as `KU14`. The workflow starts only when a comment has `KU-` in it, so nothing happens and nobody is told. The text to copy has the right form.
+
+Answered-by: Claude (vicenteopaso)
