@@ -12,10 +12,13 @@
  * pull request changes them, the two may look for the answers in different places, so there is
  * nothing to compare. Then only the action has to succeed, and this script says so.
  *
+ * Some pull requests are skipped for their author or a label, such as those of Dependabot. The
+ * command cannot know either, so here the settings say whether the action had to skip.
+ *
  * Environment:
  *   RESULT, OPEN   Outputs of the action
  *   NUMBER, BASE   Number of the pull request, and the branch it goes into
- *   GITHUB_EVENT_PATH, GITHUB_REPOSITORY, GITHUB_API_URL, GITHUB_TOKEN   To read the comments
+ *   GITHUB_REPOSITORY, GITHUB_API_URL, GITHUB_TOKEN   To read the pull request and the comments
  *                  with the answers, as the action does. The command gets them as a description
  *
  * Exit: 0 the same, 1 different or not read
@@ -29,7 +32,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { readReplies } from "../src/app/replies.mjs";
 import { underHeading } from "../src/domain/answers.mjs";
-import { parseConfig } from "../src/domain/config.mjs";
+import { parseConfig, reasonToSkip } from "../src/domain/config.mjs";
 import { loadDeck } from "../src/infra/deck.mjs";
 import { createApi } from "../src/infra/github.mjs";
 
@@ -63,19 +66,9 @@ const settingsOn = (branch) => {
 
 const SIGNED = { person: () => "human", agent: ({ name }) => name };
 
-/** The answers that count on GitHub, written the way the command reads them. @param {string} settings */
-const answersOn = async (number, settings) => {
-  const {
-    GITHUB_EVENT_PATH = "",
-    GITHUB_API_URL: url = "https://api.github.com",
-    GITHUB_REPOSITORY: repo = "",
-    GITHUB_TOKEN: token = "",
-  } = process.env;
-  const deck = loadDeck();
-  const config = parseConfig(settings, deck);
-  const cards = [...deck.cards, ...config.custom];
-  const author = JSON.parse(readFileSync(GITHUB_EVENT_PATH, "utf8")).pull_request.user.login;
-  const { answers } = await readReplies(createApi({ url, repo, token }), { number, author }, config, cards);
+/** The answers that count on GitHub, written the way the command reads them. */
+const answersOn = async (api, pull, config, cards) => {
+  const { answers } = await readReplies(api, pull, config, cards);
   return [...answers]
     .map(([id, { text, by }]) => {
       const name = SIGNED[by.kind]?.(by);
@@ -84,36 +77,51 @@ const answersOn = async (number, settings) => {
     .join("\n");
 };
 
-const main = async () => {
-  const { RESULT = "", OPEN = "", NUMBER = "", BASE = "" } = process.env;
-  const settings = readFileSync(SETTINGS, "utf8");
-  if (settingsOn(BASE) !== settings) {
-    const wrong = unread({ result: RESULT });
-    if (wrong) {
-      console.error(`compare-readers: ${wrong}`);
-      process.exitCode = 1;
-    } else console.log(`compare-readers: not compared, because this pull request changes ${SETTINGS}`);
-    return;
-  }
+/** What the command says about the same commits. @param {string} base @param {number} number @param {string} answers */
+const askCommand = (base, number, answers) => {
   const folder = mkdtempSync(join(tmpdir(), "ku-cards-"));
   try {
     const cli = fileURLToPath(new URL("../src/cli.mjs", import.meta.url));
     const description = join(folder, "description.md");
-    writeFileSync(description, await answersOn(Number(NUMBER), settings));
-    const options = ["--number", NUMBER, "--base", BASE, "--config", SETTINGS, "--mode", "advise"];
+    writeFileSync(description, answers);
+    const options = ["--number", String(number), "--base", base, "--config", SETTINGS, "--mode", "advise"];
     const files = ["--description-file", description, "--report", folder];
     execFileSync(process.execPath, [cli, ...options, ...files], { stdio: "inherit" });
-    const wrong = compare(
-      { result: RESULT, open: OPEN },
-      verdictOf(readFileSync(join(folder, "ku-cards.xml"), "utf8")),
-    );
-    if (wrong) {
-      console.error(`compare-readers: ${wrong}`);
-      process.exitCode = 1;
-    } else console.log(`compare-readers: both say "${`${RESULT} ${OPEN}`.trim()}"`);
+    return verdictOf(readFileSync(join(folder, "ku-cards.xml"), "utf8"));
   } finally {
     rmSync(folder, { recursive: true, force: true });
   }
+};
+
+/** @param {string} wrong what is wrong, or "" @param {string} fine what to say when nothing is */
+const finish = (wrong, fine) => {
+  if (!wrong) return console.log(`compare-readers: ${fine}`);
+  console.error(`compare-readers: ${wrong}`);
+  process.exitCode = 1;
+};
+
+const main = async () => {
+  const { RESULT = "", OPEN = "", NUMBER = "", BASE = "" } = process.env;
+  const {
+    GITHUB_API_URL: url = "https://api.github.com",
+    GITHUB_REPOSITORY: repo = "",
+    GITHUB_TOKEN: token = "",
+  } = process.env;
+  const action = { result: RESULT, open: OPEN };
+  const settings = readFileSync(SETTINGS, "utf8");
+  if (settingsOn(BASE) !== settings)
+    return finish(unread(action), `not compared, because this pull request changes ${SETTINGS}`);
+
+  const deck = loadDeck();
+  const config = parseConfig(settings, deck);
+  const api = createApi({ url, repo, token });
+  const pull = await api.pull(Number(NUMBER));
+  if (reasonToSkip(config, pull)) {
+    const wrong = RESULT === "skipped" ? "" : `the settings skip this pull request, but the action says "${RESULT}"`;
+    return finish(wrong, "the action skips this pull request, as the settings say");
+  }
+  const answers = await answersOn(api, pull, config, [...deck.cards, ...config.custom]);
+  return finish(compare(action, askCommand(BASE, pull.number, answers)), `both say "${`${RESULT} ${OPEN}`.trim()}"`);
 };
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) await main();
