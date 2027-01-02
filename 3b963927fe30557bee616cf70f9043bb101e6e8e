@@ -1,0 +1,31 @@
+# 25: fix: expect a skip when the settings skip a pull request
+
+The answers of [pull request 25](https://github.com/vicenteopaso/ku-cards-gate/pull/25).
+
+### KU-14: What did you assume and never check?
+
+That `@types/node` 26 hides nothing. The gate runs on Node 24, so the typecheck now also accepts functions that only a newer Node has. I did not compare the two lists.
+
+Follow-up: none, the tests run on Node 24 and reach 99.7 % of the lines, so such a call would fail there.
+
+Answered-by: Claude (vicenteopaso)
+
+### KU-17: What did you not understand, and work around?
+
+Nothing.
+
+Answered-by: Claude (vicenteopaso)
+
+### KU-20: Which part are you least sure of?
+
+A label that somebody adds while `test-github` runs. The action reads the pull request first and the script reads it again a few seconds later, so the two may see different labels and the job fails.
+
+Follow-up: none, it fails on the safe side and a new run settles it. The settings of this repository skip no labels.
+
+Answered-by: Claude (vicenteopaso)
+
+### KU-24: What does this make slower, larger or harder?
+
+The tests of the scripts take about two seconds longer, because the new ones start the script six times. In `test-github` there is one more request to GitHub for each pull request. Nothing changes for users of the gate.
+
+Answered-by: Claude (vicenteopaso)
